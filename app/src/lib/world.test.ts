@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   capitalize,
+  cycleCardSpan,
   elapsedShare,
   nodeLabel,
   splitNode,
@@ -85,5 +86,22 @@ describe("elapsedShare", () => {
     expect(
       elapsedShare("2026-09-15T00:00:00Z", "2026-09-15T00:00:00Z", 0),
     ).toBe(100);
+  });
+});
+
+describe("cycleCardSpan", () => {
+  it("stretches the last row over the six columns", () => {
+    const spans = (count: number) =>
+      Array.from({ length: count }, (_, index) => cycleCardSpan(index, count));
+
+    expect(spans(6)).toEqual(Array(6).fill("@5xl:col-span-2"));
+    expect(spans(5)).toEqual([
+      "@5xl:col-span-2",
+      "@5xl:col-span-2",
+      "@5xl:col-span-2",
+      "@5xl:col-span-3",
+      "@sm:col-span-2 @5xl:col-span-3",
+    ]);
+    expect(spans(4)).toEqual(Array(4).fill("@5xl:col-span-3"));
   });
 });

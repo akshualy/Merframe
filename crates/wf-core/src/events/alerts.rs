@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use wf_worldstate::{Fissure, RelicTier, mission_type_name, node_and_planet};
+use wf_worldstate::{EARTH_AND_CETUS, Fissure, RelicTier, mission_type_name, node_and_planet};
 
 use super::arbitrations::ArbitrationAlertSettings;
 use super::rewards::WorldRewardAlertChoices;
@@ -83,9 +83,9 @@ fn matches_value(filter: &str, value: &str) -> bool {
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum CyclePhase {
-    EarthDay,
-    EarthNight,
+    #[serde(alias = "earth_day")]
     CetusDay,
+    #[serde(alias = "earth_night")]
     CetusNight,
     VallisWarm,
     VallisCold,
@@ -103,10 +103,8 @@ pub enum CyclePhase {
 impl CyclePhase {
     pub fn of(timer: &str, phase: &str) -> Option<Self> {
         Some(match (timer, phase) {
-            ("Earth", "day") => Self::EarthDay,
-            ("Earth", "night") => Self::EarthNight,
-            ("Cetus", "day") => Self::CetusDay,
-            ("Cetus", "night") => Self::CetusNight,
+            (EARTH_AND_CETUS, "day") => Self::CetusDay,
+            (EARTH_AND_CETUS, "night") => Self::CetusNight,
             ("Orb Vallis", "warm") => Self::VallisWarm,
             ("Orb Vallis", "cold") => Self::VallisCold,
             ("Cambion Drift", "fass") => Self::CambionFass,
@@ -174,8 +172,10 @@ impl<'de> Deserialize<'de> for TimerAlerts {
             } => {
                 let mut set = BTreeSet::new();
                 let worlds = [
-                    (earth, [CyclePhase::EarthDay, CyclePhase::EarthNight]),
-                    (cetus, [CyclePhase::CetusDay, CyclePhase::CetusNight]),
+                    (
+                        earth || cetus,
+                        [CyclePhase::CetusDay, CyclePhase::CetusNight],
+                    ),
                     (vallis, [CyclePhase::VallisWarm, CyclePhase::VallisCold]),
                     (cambion, [CyclePhase::CambionFass, CyclePhase::CambionVome]),
                 ];
@@ -191,6 +191,7 @@ impl<'de> Deserialize<'de> for TimerAlerts {
                         set.remove(&phase);
                     }
                 }
+
                 Self(set)
             }
         })
@@ -411,11 +412,21 @@ mod tests {
         assert_eq!(
             parsed.timers,
             TimerAlerts::from_iter([
-                CyclePhase::EarthDay,
-                CyclePhase::EarthNight,
+                CyclePhase::CetusDay,
+                CyclePhase::CetusNight,
                 CyclePhase::VallisWarm,
                 CyclePhase::VallisCold,
             ])
+        );
+    }
+
+    #[test]
+    fn stored_earth_phase_is_cetus_phase() {
+        let settings: AlertSettings =
+            serde_json::from_str(r#"{"timers":["earth_day","vallis_warm"]}"#).unwrap();
+        assert_eq!(
+            settings.timers,
+            TimerAlerts::from_iter([CyclePhase::CetusDay, CyclePhase::VallisWarm])
         );
     }
 
@@ -433,7 +444,7 @@ mod tests {
     fn phase_toggle_map() {
         let parsed: AlertSettings = serde_json::from_str(
             r#"{"timers":{
-                "earth_day":true,"earth_night":false,"cetus_day":false,"cetus_night":true,
+                "cetus_day":false,"cetus_night":true,
                 "vallis_warm":false,"vallis_cold":false,"cambion_fass":true,"cambion_vome":false,
                 "duviri_sorrow":false,"duviri_fear":false,"duviri_joy":true,"duviri_anger":false,
                 "duviri_envy":false,"zariman_corpus":false,"zariman_grineer":true}}"#,
@@ -442,7 +453,6 @@ mod tests {
         assert_eq!(
             parsed.timers,
             TimerAlerts::from_iter([
-                CyclePhase::EarthDay,
                 CyclePhase::CetusNight,
                 CyclePhase::CambionFass,
                 CyclePhase::DuviriJoy,
@@ -464,8 +474,7 @@ mod tests {
                 subtype: FissureSubtype::SteelPath,
             }],
             timers: TimerAlerts::from_iter([
-                CyclePhase::EarthDay,
-                CyclePhase::CetusNight,
+                CyclePhase::CetusDay,
                 CyclePhase::VallisWarm,
                 CyclePhase::DuviriJoy,
                 CyclePhase::ZarimanGrineer,
@@ -486,9 +495,9 @@ mod tests {
         };
         let json = serde_json::to_string(&settings).unwrap();
         assert!(json.contains(r#""subtype":"steelPath""#));
-        assert!(json.contains(
-            r#""timers":["earth_day","cetus_night","vallis_warm","duviri_joy","zariman_grineer"]"#
-        ));
+        assert!(
+            json.contains(r#""timers":["cetus_day","vallis_warm","duviri_joy","zariman_grineer"]"#)
+        );
         assert!(json.contains(r#""fissure_notifications_enabled":true"#));
         assert!(json.contains(
             r#""arbitrations":{"enabled":true,"notify_on_start":true,"lead_minutes":10"#

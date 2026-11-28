@@ -1,11 +1,12 @@
 import { OptionTabs } from "@/components/option-tabs";
-import { CardGrid, EmptyNote, Page, Section } from "@/components/page";
+import { EmptyNote, Page, Section } from "@/components/page";
 import { useNow } from "@/hooks/use-now";
 import { useRollover } from "@/hooks/use-rollover";
 import { api, reportError } from "@/lib/bridge";
 import { secondsUntil } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useAppStore } from "@/stores/app-store";
+import { cycleCardSpan } from "@/lib/world";
+import { useAppStore, useSettings } from "@/stores/app-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import type { Fissure, FissurePath } from "@/types";
 import { WorldArbitrationCard } from "./arbitrations";
@@ -65,6 +66,9 @@ export function WorldPage() {
         new Date(left.expiry).getTime() - new Date(right.expiry).getTime(),
     );
 
+  const arbitrationShown = useSettings().alerts.arbitrations.show_on_world_page;
+  const cycleCards = (data?.timers.length ?? 0) + (arbitrationShown ? 1 : 0);
+
   const sortie = data?.sortie ?? null;
   const baro = data?.baro ?? null;
   const baroPresent = baro !== null && "Present" in baro;
@@ -75,12 +79,22 @@ export function WorldPage() {
   return (
     <Page title="World" quote="world">
       {data?.timers.length ? (
-        <CardGrid>
-          {data.timers.map((timer) => (
-            <TimerChip key={timer.name} timer={timer} now={now} />
+        <div className="grid gap-3 @sm:grid-cols-2 @5xl:grid-cols-6">
+          {data.timers.map((timer, index) => (
+            <TimerChip
+              key={timer.name}
+              timer={timer}
+              now={now}
+              className={cycleCardSpan(index, cycleCards)}
+            />
           ))}
-          <WorldArbitrationCard now={now} />
-        </CardGrid>
+          {arbitrationShown && (
+            <WorldArbitrationCard
+              now={now}
+              className={cycleCardSpan(cycleCards - 1, cycleCards)}
+            />
+          )}
+        </div>
       ) : (
         <EmptyNote>The world state has not been fetched yet.</EmptyNote>
       )}

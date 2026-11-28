@@ -541,7 +541,10 @@ mod tests {
         let now = at(VARZIA_TRADING_MS);
         let timers = timers(&world, now);
         assert!(!timers.is_empty());
-        let cetus = timers.iter().find(|timer| timer.name == "Cetus").unwrap();
+        let cetus = timers
+            .iter()
+            .find(|timer| timer.name == "Earth and Cetus")
+            .unwrap();
         assert!(cetus.state == "day" || cetus.state == "night");
         assert_eq!(
             cetus.remaining_secs,

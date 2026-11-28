@@ -1,4 +1,5 @@
 import { countdown } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const DAY_MS = 86_400_000;
 
@@ -43,4 +44,18 @@ export function elapsedShare(starts: string, ends: string, now: number) {
     return 100;
   }
   return Math.min(100, Math.max(0, ((now - from) / (to - from)) * 100));
+}
+
+export function cycleCardSpan(index: number, count: number): string {
+  const oddLast = count % 2 === 1 && index === count - 1 && "@sm:col-span-2";
+  if (count === 1) {
+    return cn(oddLast, "@5xl:col-span-6");
+  }
+
+  const lastRow = count % 3;
+  const halves = lastRow === 0 ? 0 : 6 - 2 * lastRow;
+  return cn(
+    oddLast,
+    index < count - halves ? "@5xl:col-span-2" : "@5xl:col-span-3",
+  );
 }
