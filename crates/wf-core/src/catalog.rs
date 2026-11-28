@@ -59,7 +59,7 @@ impl Catalog {
 
     pub(crate) fn recipe(&self, unique_name: &str) -> Option<&Item> {
         self.item(unique_name)
-            .filter(|item| item.components.is_some())
+            .filter(|item| recipe_of(item).is_some())
     }
 
     pub fn items(&self) -> impl Iterator<Item = &Item> {
@@ -162,6 +162,21 @@ pub(crate) fn aliased_count(unique_name: &str, counted: impl Fn(&str) -> i64) ->
     }
 
     direct
+}
+
+const ADVERSARY_TAGS: [&str; 3] = ["Kuva Lich", "Tenet", "Technocyte Coda"];
+
+pub(crate) fn is_adversary_weapon(item: &Item) -> bool {
+    item.tags
+        .iter()
+        .flatten()
+        .any(|tag| ADVERSARY_TAGS.contains(&tag.as_str()))
+}
+
+pub(crate) fn recipe_of(item: &Item) -> Option<&[Component]> {
+    item.components
+        .as_deref()
+        .filter(|_| !is_adversary_weapon(item))
 }
 
 fn builds_from_its_own_blueprint(unique_name: &str) -> bool {
@@ -523,6 +538,21 @@ mod tests {
     use super::*;
     use fixtures::{BRATON_PRIME_BARREL, TRINITY_PRIME_SYSTEMS, TRINITY_PRIME_SYSTEMS_BLUEPRINT};
     use wf_data::Refinement;
+
+    #[test]
+    fn adversary_weapons_have_no_recipe() {
+        let catalog = fixtures::catalog();
+        let braton = catalog.item(fixtures::BRATON_PRIME).unwrap();
+        let coda = Item {
+            tags: Some(vec!["Infested".to_owned(), "Technocyte Coda".to_owned()]),
+            ..braton.clone()
+        };
+
+        assert!(!is_adversary_weapon(braton));
+        assert!(recipe_of(braton).is_some());
+        assert!(is_adversary_weapon(&coda));
+        assert!(recipe_of(&coda).is_none());
+    }
 
     #[test]
     fn fixture_counts() {

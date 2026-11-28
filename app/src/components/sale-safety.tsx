@@ -18,6 +18,7 @@ import { useAsyncData } from "@/hooks/use-async-data";
 import { api } from "@/lib/bridge";
 import type { FilterOption } from "@/lib/filters";
 import { num } from "@/lib/format";
+import { OVER_LISTED_LABEL } from "@/lib/inventory-entries";
 import { cn } from "@/lib/utils";
 import { useMarketSignedIn, useSettings } from "@/stores/app-store";
 import type {
@@ -40,7 +41,7 @@ const STATES: Record<SaleSafetyKind, { tone: string; icon: LucideIcon }> = {
 export type ListedSaleSafetyKind = Exclude<SaleSafetyKind, "nothing_to_list">;
 
 export const SALE_SAFETY_FILTERS: FilterOption<ListedSaleSafetyKind>[] = [
-  { value: "over_listed", label: "Too many listed" },
+  { value: "over_listed", label: OVER_LISTED_LABEL },
   { value: "more_to_list", label: "More safe to list" },
   { value: "all_listed", label: "All listed" },
 ];
@@ -60,7 +61,7 @@ function saleSafetyLabel({ state, listed }: SaleSafety): string {
         ? `${num(state.more)} more safe to list`
         : `${num(state.more)} safe to list`;
     case "all_listed":
-      return "All listed";
+      return `${num(listed)} listed`;
     case "over_listed":
       return `${num(state.over)} too many listed`;
   }

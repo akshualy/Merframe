@@ -12,6 +12,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { counted, num, percent } from "@/lib/format";
+import { hasIncarnonForm } from "@/lib/foundry-filters";
 import { occurrenceKeys } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 import type { FoundryItem } from "@/types";
@@ -154,6 +155,9 @@ function FoundryCardInner({
             <span className="text-accent">Ready to build</span>
           )}
           <MasteryRequirement gate={item.mastery} />
+          {item.incarnon !== null && hasIncarnonForm(item.incarnon) && (
+            <span>Incarnon</span>
+          )}
           {item.helminth?.subsumed && (
             <Meta>
               <GameIcon name="helminth" size={16} />

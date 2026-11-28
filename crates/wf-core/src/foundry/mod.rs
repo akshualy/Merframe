@@ -5,13 +5,15 @@ use crate::catalog::VaultStatus;
 use crate::mastery::MasteryGate;
 
 mod acquisition;
+mod incarnon;
 mod stock;
 mod tab;
 mod tree;
 
+pub use incarnon::FoundryIncarnon;
 pub(crate) use stock::FoundryStock;
 pub(crate) use tab::{items, tab};
-pub(crate) use tree::{details, farmed_resource, is_blueprint};
+pub(crate) use tree::{details, farmed_resource, is_blueprint, recipe_tree};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
@@ -140,9 +142,10 @@ pub struct FoundryItem {
     pub progress: Progress,
     pub crafts_into: Option<Vec<String>>,
     pub mastery: MasteryGate,
-    pub incarnon: Option<bool>,
+    pub incarnon: Option<FoundryIncarnon>,
     pub helminth: Option<Helminth>,
     pub archon_shards: Option<u32>,
+    pub adversary: Option<bool>,
     pub favourite: bool,
     pub any_favourite: bool,
     pub components: Vec<FoundryComponent>,
@@ -160,6 +163,7 @@ pub struct WorldTimer {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 pub struct CraftDetails {
+    pub incarnon: Option<FoundryIncarnon>,
     pub tree: Vec<CraftNode>,
     pub summary: CraftSummary,
 }

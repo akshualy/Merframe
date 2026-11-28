@@ -5,19 +5,19 @@ use wf_data::{Component, Item, base_warframe_name, helminth_ability};
 use wf_inventory::Inventory;
 use wf_worldstate::WorldState;
 
-use crate::catalog::{Catalog, is_umbra, names_a_prime, part_name};
+use crate::catalog::{Catalog, is_adversary_weapon, is_umbra, names_a_prime, part_name, recipe_of};
 use crate::identity::ItemTable;
 use crate::mastery::{MasteryGate, includes_founders, kind_of, masterable};
 use crate::resurgence::prime_resurgence;
 use crate::view::View;
 
 use super::acquisition::{owned_relics, wiki_url};
+use super::incarnon::IncarnonWeapons;
 use super::{
     FoundryComponent, FoundryItem, FoundryTab, Helminth, PendingBuild, Prime, Progress, WorldTimer,
 };
 
-const CRAFTABLE_INTO_KINDS: [&str; 4] = ["primary", "secondary", "melee", "arch"];
-const INCARNON_KINDS: [&str; 3] = ["primary", "secondary", "melee"];
+const WEAPON_TAB_KINDS: [&str; 4] = ["primary", "secondary", "melee", "arch"];
 
 pub(crate) fn tab(
     view: &View,
@@ -73,7 +73,7 @@ pub(crate) fn items(
     } = *view;
     let inventory = &account.inventory;
     let resurgence = prime_resurgence(world, now);
-    let adapted = inventory.adapted_incarnons();
+    let incarnon_weapons = IncarnonWeapons::new(view);
     let crafts_into = crafting_parents(catalog);
     let subsumed = subsumed_warframes(inventory, catalog);
     let shards = inventory.archon_shard_index();
@@ -106,16 +106,14 @@ pub(crate) fn items(
                         ready_to_build: !components.is_empty()
                             && components.iter().all(|component| component.enough),
                     },
-                    crafts_into: CRAFTABLE_INTO_KINDS.contains(&kind).then(|| {
+                    crafts_into: WEAPON_TAB_KINDS.contains(&kind).then(|| {
                         crafts_into
                             .get(item.unique_name.as_str())
                             .cloned()
                             .unwrap_or_default()
                     }),
                     mastery: MasteryGate::of(item, inventory),
-                    incarnon: INCARNON_KINDS
-                        .contains(&kind)
-                        .then(|| adapted.contains(item.unique_name.as_str())),
+                    incarnon: incarnon_weapons.incarnon_of(item),
                     helminth: helminth(item, &subsumed),
                     archon_shards: (kind == "warframe").then(|| {
                         shards
@@ -123,6 +121,9 @@ pub(crate) fn items(
                             .copied()
                             .unwrap_or_default()
                     }),
+                    adversary: WEAPON_TAB_KINDS
+                        .contains(&kind)
+                        .then(|| is_adversary_weapon(item)),
                     favourite,
                     any_favourite: favourite
                         || components.iter().any(|component| component.favourite),
@@ -142,7 +143,7 @@ fn foundry_components(view: &View, item: &Item) -> Vec<FoundryComponent> {
         favourites,
         ..
     } = *view;
-    let recipe = item.components.as_deref().unwrap_or_default();
+    let recipe = recipe_of(item).unwrap_or_default();
     account
         .foundry
         .fill_slots(recipe)
@@ -220,7 +221,7 @@ pub(super) fn component_name(catalog: &Catalog, parent: &Item, component: &Compo
     }
     if catalog
         .item(&component.unique_name)
-        .is_some_and(|item| CRAFTABLE_INTO_KINDS.contains(&kind_of(item)))
+        .is_some_and(|item| WEAPON_TAB_KINDS.contains(&kind_of(item)))
     {
         return component.name.clone();
     }
@@ -246,8 +247,7 @@ mod tests {
 
     use super::*;
     use crate::catalog::fixtures::{
-        self, DUAL_KAMAS, EXCALIBUR, SINGLE_KAMA, at, drop_entries, entries, inventory_with,
-        push_counted,
+        self, DUAL_KAMAS, EXCALIBUR, SINGLE_KAMA, at, drop_entries, inventory_with, push_counted,
     };
     use crate::foundry::details;
     use crate::view::Fixture;
@@ -591,27 +591,6 @@ mod tests {
 
         let offline = items(&fixture.view(), None, None, at(VARZIA_TRADING_MS));
         assert!(!resurgent(&offline, BANSHEE_PRIME));
-    }
-
-    #[test]
-    fn incarnon_adapted_copy() {
-        let untouched = foundry_rows(&foundry_fixture());
-        assert_eq!(row(&untouched, SKANA).incarnon, Some(false));
-        assert_eq!(row(&untouched, BOAR).incarnon, Some(false));
-
-        let adapted = inventory_with(|value| {
-            entries(value, "Melee").push(json!({
-                "ItemType": SKANA,
-                "ItemId": { "$oid": "00000000000000000000beef" },
-                "XP": 0,
-                "SkillTree": "0121",
-            }));
-        });
-        let rows = foundry_rows(&Fixture::new(fixtures::foundry_catalog(), adapted));
-        assert_eq!(row(&rows, SKANA).incarnon, Some(true));
-        assert_eq!(row(&rows, BOAR).incarnon, Some(false));
-        assert_eq!(row(&rows, DUAL_KAMAS).incarnon, Some(false));
-        assert_eq!(row(&rows, BANSHEE_PRIME).incarnon, None);
     }
 
     #[test]

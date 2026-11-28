@@ -74,6 +74,7 @@ export type * from "./FissureInfo";
 export type * from "./FissureSubtype";
 export type * from "./FissureTier";
 export type * from "./FoundryComponent";
+export type * from "./FoundryIncarnon";
 export type * from "./FoundryItem";
 export type * from "./FoundryTab";
 export type * from "./GameStatus";

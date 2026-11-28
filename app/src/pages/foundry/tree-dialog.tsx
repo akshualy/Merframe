@@ -23,6 +23,7 @@ import type {
   CraftDetails,
   CraftNode,
   CraftSummary,
+  FoundryIncarnon,
   FoundryItem,
   NeededItem,
 } from "@/types";
@@ -40,12 +41,25 @@ function duration(seconds: number): string {
   return seconds > 0 ? countdown(seconds) : "-";
 }
 
-function Summary({ summary }: { summary: CraftSummary }) {
-  const fields: [string, string][] = [
-    ["Credits", num(summary.credits)],
-    ["Build time", duration(summary.build_secs)],
-    ["Shortest time", duration(summary.shortest_secs)],
-  ];
+const INCARNON_FIELDS: Record<FoundryIncarnon, [string, string]> = {
+  innate: ["Incarnon", "Innate"],
+  genesis_installed: ["Incarnon Genesis", "Installed"],
+  genesis_compatible: ["Incarnon Genesis", "Not installed"],
+};
+
+function Summary({ details }: { details: CraftDetails }) {
+  const { summary, incarnon, tree } = details;
+  const cost: [string, string][] =
+    tree.length > 0
+      ? [
+          ["Credits", num(summary.credits)],
+          ["Build time", duration(summary.build_secs)],
+          ["Shortest time", duration(summary.shortest_secs)],
+        ]
+      : [];
+  const fields =
+    incarnon === null ? cost : [...cost, INCARNON_FIELDS[incarnon]];
+
   return (
     <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs">
       {fields.map(([label, value]) => (
@@ -225,7 +239,7 @@ export function FoundryTreeDialog({
     api.craftTree,
     (cause): CraftDetails => {
       reportError(cause);
-      return { tree: [], summary: EMPTY_SUMMARY };
+      return { incarnon: null, tree: [], summary: EMPTY_SUMMARY };
     },
   );
   const [hideCompleted, setHideCompleted] = useState(true);
@@ -270,16 +284,18 @@ export function FoundryTreeDialog({
               <ExternalLinkButton url={item.wiki_url}>Wiki</ExternalLinkButton>
             )}
           </DialogTitle>
-          {details && details.tree.length > 0 && (
+          {details && (details.tree.length > 0 || details.incarnon) && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Summary summary={details.summary} />
-              <CheckboxField
-                id="hideCompleted"
-                checked={hideCompleted}
-                onChange={setHideCompleted}
-              >
-                Collapse parts you already own
-              </CheckboxField>
+              <Summary details={details} />
+              {details.tree.length > 0 && (
+                <CheckboxField
+                  id="hideCompleted"
+                  checked={hideCompleted}
+                  onChange={setHideCompleted}
+                >
+                  Collapse parts you already own
+                </CheckboxField>
+              )}
             </div>
           )}
         </DialogHeader>

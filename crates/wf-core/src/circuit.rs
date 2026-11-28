@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -7,7 +7,7 @@ use wf_worldstate::Circuit;
 
 use crate::account::{Account, WorldOfferOwnership};
 use crate::catalog::Catalog;
-use crate::text::contains_word;
+use crate::identity::ItemTable;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
@@ -26,8 +26,9 @@ pub struct CircuitRotation {
 
 struct CircuitChoices<'a> {
     by_choice: HashMap<String, &'a Item>,
-    adapted: Vec<&'a Item>,
+    adapted: HashSet<&'a str>,
     catalog: &'a Catalog,
+    items: &'a ItemTable,
     account: Option<&'a Account>,
 }
 
@@ -56,12 +57,13 @@ impl CircuitChoices<'_> {
         };
 
         let ownership = self.account.map(|account| {
-            let held = adapter.is_some_and(|adapter| account.owns(&adapter.unique_name));
-            let installed = self
-                .adapted
-                .iter()
-                .any(|weapon| contains_word(&weapon.name, &name));
-            if held || installed {
+            let obtained = adapter.is_some_and(|adapter| {
+                account.owns(&adapter.unique_name)
+                    || self.adapted.iter().any(|weapon| {
+                        self.items.incarnon_genesis(weapon) == Some(&adapter.unique_name)
+                    })
+            });
+            if obtained {
                 WorldOfferOwnership::Owned
             } else {
                 WorldOfferOwnership::Missing
@@ -74,6 +76,7 @@ impl CircuitChoices<'_> {
 pub(crate) fn circuit_rotation(
     circuit: Circuit,
     catalog: &Catalog,
+    items: &ItemTable,
     account: Option<&Account>,
 ) -> CircuitRotation {
     let choices = CircuitChoices {
@@ -81,15 +84,9 @@ pub(crate) fn circuit_rotation(
             .items()
             .map(|item| (item.name.replace(' ', "").replace('&', "And"), item))
             .collect(),
-        adapted: account.map_or_default(|account| {
-            account
-                .inventory
-                .adapted_incarnons()
-                .into_iter()
-                .filter_map(|item_type| catalog.item(item_type))
-                .collect()
-        }),
+        adapted: account.map_or_default(|account| account.inventory.adapted_incarnons()),
         catalog,
+        items,
         account,
     };
     CircuitRotation {
@@ -122,6 +119,8 @@ mod tests {
          "category":"Melee","type":"Melee","tradable":false,"masterable":true},
         {"uniqueName":"/Lotus/Weapons/Tenno/Melee/LongSword/PrismaSkana","name":"Prisma Skana",
          "category":"Melee","type":"Melee","tradable":false,"masterable":true},
+        {"uniqueName":"/Lotus/Types/Items/MiscItems/IncarnonAdapters/Melee/SkanaIncarnonUnlocker",
+         "name":"Skana Incarnon Genesis","category":"Misc","type":"Equipment Adapter","tradable":false},
         {"uniqueName":"/Lotus/Types/Items/MiscItems/IncarnonAdapters/Secondary/AtomosIncarnonUnlocker",
          "name":"Atomos Incarnon Genesis","category":"Misc","type":"Equipment Adapter","tradable":false}
     ]"#;
@@ -148,8 +147,9 @@ mod tests {
     #[test]
     fn warframes_and_incarnon_adapters() {
         let catalog = Catalog::from_json(CATALOG, "[]", "[]").unwrap();
-        let account = Account::new(inventory(), &catalog, &ItemTable::build(&catalog));
-        let rotation = circuit_rotation(circuit(), &catalog, Some(&account));
+        let items = ItemTable::build(&catalog);
+        let account = Account::new(inventory(), &catalog, &items);
+        let rotation = circuit_rotation(circuit(), &catalog, &items, Some(&account));
         assert_eq!(
             rewards(&rotation.normal),
             vec![
@@ -174,11 +174,11 @@ mod tests {
                 "SkillTree": "0121",
             }));
         });
-        let account = Account::new(installed, &catalog, &ItemTable::build(&catalog));
-        let rotation = circuit_rotation(circuit(), &catalog, Some(&account));
+        let account = Account::new(installed, &catalog, &items);
+        let rotation = circuit_rotation(circuit(), &catalog, &items, Some(&account));
         assert_eq!(rotation.hard[2].ownership, Some(WorldOfferOwnership::Owned));
 
-        let offline = circuit_rotation(circuit(), &catalog, None);
+        let offline = circuit_rotation(circuit(), &catalog, &items, None);
         assert_eq!(offline.hard[1].ownership, None);
     }
 }
