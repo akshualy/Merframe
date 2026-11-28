@@ -602,7 +602,7 @@ mod tests {
     fn timer_inside_lead_window() {
         let world = world();
         let settings = AlertSettings {
-            timers: TimerAlerts::from_iter([CyclePhase::EarthDay, CyclePhase::EarthNight]),
+            timers: TimerAlerts::from_iter([CyclePhase::CetusDay, CyclePhase::CetusNight]),
             timer_lead_secs: 86_400,
             ..AlertSettings::default()
         };
@@ -617,7 +617,7 @@ mod tests {
                 remaining_secs,
                 ..
             } => {
-                assert_eq!(name, "Earth");
+                assert_eq!(name, "Earth and Cetus");
                 assert!(next_state == "day" || next_state == "night");
                 assert!(*remaining_secs >= 0);
             }
@@ -651,7 +651,6 @@ mod tests {
         assert!(!TimerAlerts::default().enabled("Duviri", "joy"));
         assert!(
             !TimerAlerts::from_iter([
-                CyclePhase::EarthDay,
                 CyclePhase::CetusNight,
                 CyclePhase::VallisCold,
                 CyclePhase::CambionFass,

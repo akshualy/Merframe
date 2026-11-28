@@ -14,21 +14,23 @@ import {
 } from "@/lib/arbitrations";
 import { api } from "@/lib/bridge";
 import { secondsUntil } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { timeLeft } from "@/lib/world";
 import { TierBadge } from "@/pages/arbitrations/schedule";
-import { useSettings } from "@/stores/app-store";
 
-export function WorldArbitrationCard({ now }: { now: number }) {
-  const shown = useSettings().alerts.arbitrations.show_on_world_page;
+export function WorldArbitrationCard({
+  now,
+  className,
+}: {
+  now: number;
+  className?: string;
+}) {
   const { data } = useAsyncData(
     "arbitrations",
     api.arbitrations,
     ARBITRATION_RELOAD_EVENTS,
   );
   const navigate = useNavigate();
-  if (!shown) {
-    return null;
-  }
 
   const schedule = data?.schedule ?? null;
   const current = currentSlot(liveSlots(schedule, now), now);
@@ -36,7 +38,7 @@ export function WorldArbitrationCard({ now }: { now: number }) {
   const remaining = current ? secondsUntil(current.ends, now) : 0;
   return (
     <Surface
-      className="cursor-pointer px-4 py-3 @sm:col-span-full"
+      className={cn("cursor-pointer px-4 py-3", className)}
       role="link"
       tabIndex={0}
       title="Open the Arbitration schedule"

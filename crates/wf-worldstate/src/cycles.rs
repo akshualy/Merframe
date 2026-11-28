@@ -59,6 +59,8 @@ fn round_div(numerator: i64, denominator: i64) -> i64 {
     }
 }
 
+pub const EARTH_AND_CETUS: &str = "Earth and Cetus";
+
 const BOUNTY_ROTATION_MS: i64 = 9_000_000;
 
 fn upcoming_bounty_expiry(bounty_expiry_ms: i64, now_ms: i64) -> i64 {
@@ -75,24 +77,6 @@ fn floor_minutes_ms(epoch_ms: i64) -> i64 {
 
 fn round_minutes_ms(epoch_ms: i64) -> i64 {
     round_div(epoch_ms, 60_000) * 60_000
-}
-
-fn earth_window(now_ms: i64) -> CycleWindow {
-    const EARTH_CYCLE_MS: i64 = 28_800_000;
-    const EARTH_DAY_MS: i64 = 14_400_000;
-    const EARTH_NIGHT_MS: i64 = EARTH_CYCLE_MS - EARTH_DAY_MS;
-    let cycle_ms = now_ms.rem_euclid(EARTH_CYCLE_MS);
-    let is_day = cycle_ms < EARTH_DAY_MS;
-    let remaining_ms = if is_day {
-        EARTH_DAY_MS - cycle_ms
-    } else {
-        EARTH_CYCLE_MS - cycle_ms
-    };
-    CycleWindow::alternating(
-        [("day", EARTH_DAY_MS), ("night", EARTH_NIGHT_MS)],
-        is_day,
-        now_ms + remaining_ms,
-    )
 }
 
 fn cetus_window(bounty_expiry_ms: i64, now_ms: i64) -> CycleWindow {
@@ -184,12 +168,11 @@ fn zariman_window(bounty_expiry_ms: i64, now_ms: i64) -> CycleWindow {
 
 pub fn timers(syndicate_missions: &[SyndicateMission], now: DateTime<Utc>) -> Vec<Timer> {
     let now_ms = now.timestamp_millis();
-    let mut timers = Vec::with_capacity(6);
-    timers.extend(earth_window(now_ms).timer("Earth"));
+    let mut timers = Vec::with_capacity(5);
 
     if let Some(bounty_expiry_ms) = expiry_for_tag(syndicate_missions, "CetusSyndicate") {
         let cetus = cetus_window(bounty_expiry_ms, now_ms);
-        timers.extend(cetus.timer("Cetus"));
+        timers.extend(cetus.timer(EARTH_AND_CETUS));
         timers.extend(cambion_window(&cetus).timer("Cambion Drift"));
     }
 
@@ -227,7 +210,10 @@ mod tests {
         let now = at(1_788_807_069_000);
         let missions = vec![syndicate("CetusSyndicate", 1_788_816_031_915)];
         let all = timers(&missions, now);
-        let cetus = all.iter().find(|timer| timer.name == "Cetus").unwrap();
+        let cetus = all
+            .iter()
+            .find(|timer| timer.name == "Earth and Cetus")
+            .unwrap();
         assert!(cetus.state == "day" || cetus.state == "night");
         assert!(cetus.ends > now);
         assert!(all.iter().any(|timer| timer.name == "Cambion Drift"));
@@ -239,23 +225,26 @@ mod tests {
         let missions = vec![syndicate("CetusSyndicate", night_end_ms)];
         let find = |now_ms: i64, name: &str| timer(&missions, at(now_ms), name);
 
-        let night = find(night_end_ms - 60_000, "Cetus");
+        let night = find(night_end_ms - 60_000, "Earth and Cetus");
         assert_eq!(night.state, "night");
         assert_eq!(night.ends.timestamp_millis(), night_end_ms);
 
-        let day = find(night_end_ms + 60_000, "Cetus");
+        let day = find(night_end_ms + 60_000, "Earth and Cetus");
         assert_eq!(day.state, "day");
         assert_eq!(day.ends.timestamp_millis(), night_end_ms + 6_000_000);
         assert_eq!(find(night_end_ms + 60_000, "Cambion Drift").state, "fass");
 
-        let next_night = find(night_end_ms + 6_060_000, "Cetus");
+        let next_night = find(night_end_ms + 6_060_000, "Earth and Cetus");
         assert_eq!(next_night.state, "night");
         assert_eq!(
             next_night.ends.timestamp_millis(),
             night_end_ms + BOUNTY_ROTATION_MS
         );
 
-        let two_rotations_on = find(night_end_ms + 2 * BOUNTY_ROTATION_MS + 60_000, "Cetus");
+        let two_rotations_on = find(
+            night_end_ms + 2 * BOUNTY_ROTATION_MS + 60_000,
+            "Earth and Cetus",
+        );
         assert_eq!(two_rotations_on.state, "day");
     }
 
@@ -281,36 +270,8 @@ mod tests {
         let all = timers(&[], now);
         assert!(all.iter().any(|timer| timer.name == "Orb Vallis"));
         assert!(all.iter().any(|timer| timer.name == "Duviri"));
-        assert!(!all.iter().any(|timer| timer.name == "Cetus"));
+        assert!(!all.iter().any(|timer| timer.name == "Earth and Cetus"));
         assert!(!all.iter().any(|timer| timer.name == "Zariman"));
-    }
-
-    #[test]
-    fn earth_window_bounded() {
-        for now_ms in [
-            1_788_807_069_000_i64,
-            1_788_800_000_000,
-            1_788_818_000_000,
-            1_788_825_599_999,
-            0,
-        ] {
-            let now = at(now_ms);
-            let earth = timer(&[], now, "Earth");
-            assert!(earth.state == "day" || earth.state == "night");
-            assert!(earth.ends > now);
-            assert!(earth.ends.timestamp_millis() - now_ms <= 14_400_000);
-        }
-    }
-
-    #[test]
-    fn earth_epoch_formula() {
-        let day = timer(&[], at(1_788_807_069_000), "Earth");
-        assert_eq!(day.state, "day");
-        assert_eq!(day.ends.timestamp_millis(), 1_788_811_200_000);
-
-        let night = timer(&[], at(1_788_818_000_000), "Earth");
-        assert_eq!(night.state, "night");
-        assert_eq!(night.ends.timestamp_millis(), 1_788_825_600_000);
     }
 
     #[test]
@@ -321,30 +282,34 @@ mod tests {
             syndicate("ZarimanSyndicate", 1_788_816_031_915),
         ];
         let all = timers(&missions, now);
-        assert_eq!(all.len(), 6);
+        assert_eq!(all.len(), 5);
         for timer in &all {
             assert!(timer.starts <= now, "{} starts in the future", timer.name);
             assert!(timer.ends > now, "{} already ended", timer.name);
             assert_ne!(timer.state, timer.next_state, "{}", timer.name);
         }
-        let earth = all.iter().find(|timer| timer.name == "Earth").unwrap();
-        assert_eq!((earth.ends - earth.starts).num_milliseconds(), 14_400_000);
         let duviri = all.iter().find(|timer| timer.name == "Duviri").unwrap();
         assert_eq!((duviri.ends - duviri.starts).num_seconds(), 7200);
         let cambion = all
             .iter()
             .find(|timer| timer.name == "Cambion Drift")
             .unwrap();
-        let cetus = all.iter().find(|timer| timer.name == "Cetus").unwrap();
+        let cetus = all
+            .iter()
+            .find(|timer| timer.name == "Earth and Cetus")
+            .unwrap();
         assert_eq!(cambion.ends, cetus.ends);
         assert_eq!(cambion.starts, cetus.starts);
     }
 
     #[test]
-    fn earth_first() {
+    fn earth_and_cetus_first() {
         let now = at(1_788_807_069_000);
         let missions = vec![syndicate("CetusSyndicate", 1_788_816_031_915)];
-        assert_eq!(timers(&missions, now).first().unwrap().name, "Earth");
+        assert_eq!(
+            timers(&missions, now).first().unwrap().name,
+            "Earth and Cetus"
+        );
     }
 
     #[test]

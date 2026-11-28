@@ -8,14 +8,7 @@ const TIMERS: {
   phases: { value: CyclePhase; label: string }[];
 }[] = [
   {
-    world: "Earth",
-    phases: [
-      { value: "earth_day", label: "Day" },
-      { value: "earth_night", label: "Night" },
-    ],
-  },
-  {
-    world: "Cetus",
+    world: "Earth and Cetus",
     phases: [
       { value: "cetus_day", label: "Day" },
       { value: "cetus_night", label: "Night" },

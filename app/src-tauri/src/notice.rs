@@ -5,7 +5,7 @@ use wf_core::{
     ArbitrationAlert, ArbitrationRun, CoreEvent, FissureInfo, InventorySummary, WorldRewardAlert,
     counted, thousands,
 };
-use wf_worldstate::WorldRewardSource;
+use wf_worldstate::{EARTH_AND_CETUS, WorldRewardSource};
 
 use crate::settings::InGameToast;
 
@@ -182,7 +182,7 @@ impl Notice {
 
     pub fn timer(name: &str, next_state: &str, remaining_secs: i64) -> Self {
         Self {
-            title: format!("{name} turns {next_state}"),
+            title: format!("{name} {} {next_state}", turning(name)),
             body: format!("in {}", countdown(remaining_secs)),
             tone: Tone::Warning,
             in_game: Some(InGameToast::Timer),
@@ -191,6 +191,14 @@ impl Notice {
 
     pub fn webhook_message(&self) -> String {
         format!("{}\n{}", self.title, self.body)
+    }
+}
+
+fn turning(timer: &str) -> &'static str {
+    if timer == EARTH_AND_CETUS {
+        "are turning"
+    } else {
+        "turns"
     }
 }
 
@@ -274,10 +282,17 @@ mod tests {
 
     #[test]
     fn timer_and_webhook_message() {
-        let notice = Notice::timer("Cetus", "night", 300);
-        assert_eq!(notice.title, "Cetus turns night");
+        let notice = Notice::timer("Earth and Cetus", "night", 300);
+        assert_eq!(notice.title, "Earth and Cetus are turning night");
         assert_eq!(notice.body, "in 5m 00s");
-        assert_eq!(notice.webhook_message(), "Cetus turns night\nin 5m 00s");
+        assert_eq!(
+            Notice::timer("Orb Vallis", "cold", 300).title,
+            "Orb Vallis turns cold"
+        );
+        assert_eq!(
+            notice.webhook_message(),
+            "Earth and Cetus are turning night\nin 5m 00s"
+        );
     }
 
     #[test]

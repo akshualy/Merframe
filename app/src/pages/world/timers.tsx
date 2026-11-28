@@ -4,14 +4,23 @@ import { Surface } from "@/components/page";
 import { Hint } from "@/components/ui/hint";
 import { Progress } from "@/components/ui/progress";
 import { secondsUntil } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { capitalize, elapsedShare } from "@/lib/world";
 import type { Timer } from "@/types";
 
-export function TimerChip({ timer, now }: { timer: Timer; now: number }) {
+export function TimerChip({
+  timer,
+  now,
+  className,
+}: {
+  timer: Timer;
+  now: number;
+  className?: string;
+}) {
   const icon = cycleIcon(timer.state);
   const remaining = secondsUntil(timer.ends, now);
   return (
-    <Surface className="px-4 py-3">
+    <Surface className={cn("px-4 py-3", className)}>
       <div className="flex items-center gap-3">
         <span className="bg-secondary/50 flex size-11 shrink-0 items-center justify-center rounded-full">
           {icon && <GameIcon name={icon} size={28} alt={timer.state} />}

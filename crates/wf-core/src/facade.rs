@@ -1581,7 +1581,7 @@ mod tests {
                 tier: "Lith".to_owned(),
                 ..FissureFilter::default()
             }],
-            timers: TimerAlerts::from_iter([CyclePhase::EarthDay, CyclePhase::EarthNight]),
+            timers: TimerAlerts::from_iter([CyclePhase::CetusDay, CyclePhase::CetusNight]),
             timer_lead_secs: 86_400,
             ..AlertSettings::default()
         });

@@ -33,7 +33,7 @@ pub use archon::{ArchonHunt, ArchonMission};
 pub use calendar::CalendarSeason;
 pub use circuit::Circuit;
 pub use clan_vault::ClanVaultBonusWeek;
-pub use cycles::Timer;
+pub use cycles::{EARTH_AND_CETUS, Timer};
 pub use daily_deal::DailyDeal;
 pub use error::{Result, WorldStateError};
 #[cfg(feature = "fetch")]
@@ -314,7 +314,10 @@ mod tests {
     fn cetus_timer() {
         let state = WorldState::parse(FIXTURE).unwrap();
         let timers = state.timers(now());
-        let cetus = timers.iter().find(|timer| timer.name == "Cetus").unwrap();
+        let cetus = timers
+            .iter()
+            .find(|timer| timer.name == "Earth and Cetus")
+            .unwrap();
         assert!(cetus.state == "day" || cetus.state == "night");
     }
 
