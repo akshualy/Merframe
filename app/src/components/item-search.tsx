@@ -16,10 +16,12 @@ interface Searchable {
 export function ItemSearch<T extends Searchable>({
   items,
   placeholder,
+  disabled,
   onPick,
 }: {
   items: readonly T[];
   placeholder: string;
+  disabled?: boolean;
   onPick: (item: T) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -68,6 +70,7 @@ export function ItemSearch<T extends Searchable>({
           }}
           aria-expanded={listed}
           placeholder={placeholder}
+          disabled={disabled}
           className="w-full"
         />
       </CommandInput>

@@ -257,7 +257,7 @@ const INVASION_WEAPONS: [&str; 7] = [
 
 pub(crate) const OPTICOR_VANDAL: &str = "/Lotus/Weapons/Corpus/LongGuns/CrpBFG/Vandal/VandalCrpBFG";
 
-fn is_weapon_or_part(unique_name: &str) -> bool {
+pub(crate) fn is_reward_weapon(unique_name: &str) -> bool {
     unique_name.starts_with("/Lotus/Types/Recipes/Weapons/")
         || unique_name.starts_with("/Lotus/Weapons/")
 }
@@ -274,7 +274,7 @@ fn is_invasion_weapon_part(unique_name: &str) -> bool {
 }
 
 pub(crate) fn is_unusual_reward_weapon(unique_name: &str) -> bool {
-    is_weapon_or_part(unique_name)
+    is_reward_weapon(unique_name)
         && !is_invasion_weapon_part(unique_name)
         && unique_name != OPTICOR_VANDAL
 }

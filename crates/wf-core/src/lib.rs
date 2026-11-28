@@ -49,7 +49,7 @@ pub use events::{
     ArbitrationAlertSettings, ArbitrationSchedule, ArbitrationSlot, CoreEvent, CyclePhase,
     FissureFilter, FissureInfo, FissureSubtype, InventorySummary, ScannedRewards, ScannedTrade,
     ScannedTradeItem, TimerAlerts, WorldRewardAlert, WorldRewardAlertChoices,
-    WorldRewardAlertGroup, tier_name,
+    WorldRewardAlertGroup, WorldRewardAlertWeapons, tier_name,
 };
 pub use facade::{Core, RelicPlannerTab, StatsTab};
 pub use favourites::Favourites;

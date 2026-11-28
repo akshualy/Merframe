@@ -264,6 +264,7 @@ export type * from "./WorldOfferOwnership";
 export type * from "./WorldRewardAlert";
 export type * from "./WorldRewardAlertChoices";
 export type * from "./WorldRewardAlertGroup";
+export type * from "./WorldRewardAlertWeapons";
 export type * from "./WorldRewardSource";
 export type * from "./WorldStateView";
 export type * from "./WorldTimer";
