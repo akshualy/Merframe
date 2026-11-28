@@ -13,6 +13,7 @@ use crate::view::View;
 
 use super::acquisition::{owned_relics, wiki_url};
 use super::incarnon::incarnon_of;
+use super::progenitor::progenitor_copies;
 use super::{
     FoundryComponent, FoundryItem, FoundryTab, Helminth, PendingBuild, Prime, Progress, WorldTimer,
 };
@@ -74,6 +75,7 @@ pub(crate) fn items(
     let inventory = &account.inventory;
     let resurgence = prime_resurgence(world, now);
     let adapted = inventory.adapted_incarnons();
+    let progenitor = progenitor_copies(view);
     let crafts_into = crafting_parents(catalog);
     let subsumed = subsumed_warframes(inventory, catalog);
     let shards = inventory.archon_shard_index();
@@ -124,6 +126,10 @@ pub(crate) fn items(
                     adversary: WEAPON_TAB_KINDS
                         .contains(&kind)
                         .then(|| is_adversary_weapon(item)),
+                    progenitor_copies: progenitor
+                        .get(item.unique_name.as_str())
+                        .cloned()
+                        .unwrap_or_default(),
                     favourite,
                     any_favourite: favourite
                         || components.iter().any(|component| component.favourite),

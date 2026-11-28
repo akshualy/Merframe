@@ -2,5 +2,6 @@
 import type { CraftNode } from "./CraftNode";
 import type { CraftSummary } from "./CraftSummary";
 import type { FoundryIncarnon } from "./FoundryIncarnon";
+import type { FoundryProgenitorCopy } from "./FoundryProgenitorCopy";
 
-export type CraftDetails = { incarnon: FoundryIncarnon | null, tree: Array<CraftNode>, summary: CraftSummary, };
+export type CraftDetails = { incarnon: FoundryIncarnon | null, progenitor_copies: Array<FoundryProgenitorCopy>, tree: Array<CraftNode>, summary: CraftSummary, };

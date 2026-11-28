@@ -6,11 +6,13 @@ use crate::mastery::MasteryGate;
 
 mod acquisition;
 mod incarnon;
+mod progenitor;
 mod stock;
 mod tab;
 mod tree;
 
 pub use incarnon::FoundryIncarnon;
+pub use progenitor::{FoundryProgenitorBonus, FoundryProgenitorCopy, ProgenitorElement};
 pub(crate) use stock::FoundryStock;
 pub(crate) use tab::{items, tab};
 pub(crate) use tree::{details, farmed_resource, is_blueprint, recipe_tree};
@@ -146,6 +148,7 @@ pub struct FoundryItem {
     pub helminth: Option<Helminth>,
     pub archon_shards: Option<u32>,
     pub adversary: Option<bool>,
+    pub progenitor_copies: Vec<FoundryProgenitorCopy>,
     pub favourite: bool,
     pub any_favourite: bool,
     pub components: Vec<FoundryComponent>,
@@ -164,6 +167,7 @@ pub struct WorldTimer {
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 pub struct CraftDetails {
     pub incarnon: Option<FoundryIncarnon>,
+    pub progenitor_copies: Vec<FoundryProgenitorCopy>,
     pub tree: Vec<CraftNode>,
     pub summary: CraftSummary,
 }
