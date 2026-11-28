@@ -597,6 +597,26 @@ mod tests {
     }
 
     #[test]
+    fn doubled_forma_keeps_its_name() {
+        let relics = fixtures::RELICS.replace(
+            r#""name": "Forma Blueprint""#,
+            r#""name": "2X Forma Blueprint""#,
+        );
+        let catalog =
+            crate::Catalog::from_json(fixtures::ITEMS, &relics, fixtures::COMPONENTS).unwrap();
+        let fixture = Fixture::new(catalog, fixtures::inventory()).with_prices(prices());
+        let plans = plan(&fixture.view(), &[], 1, true, None);
+
+        let forma: Vec<&str> = plans[0]
+            .rewards
+            .iter()
+            .filter(|reward| reward.forma)
+            .map(|reward| reward.name.as_str())
+            .collect();
+        assert_eq!(forma, ["2X Forma Blueprint"]);
+    }
+
+    #[test]
     fn chances_per_refinement() {
         let fixture = fixture(fixtures::inventory());
         let catalog = fixtures::catalog();

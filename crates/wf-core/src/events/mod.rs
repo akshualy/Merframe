@@ -16,7 +16,9 @@ pub use arbitrations::{
 };
 pub(crate) use engine::{Engine, inventory_events};
 pub(crate) use rewards::world_reward_alerts;
-pub use rewards::{WorldRewardAlert, WorldRewardAlertChoices, WorldRewardAlertGroup};
+pub use rewards::{
+    WorldRewardAlert, WorldRewardAlertChoices, WorldRewardAlertGroup, WorldRewardAlertWeapons,
+};
 
 use crate::arbitration_runs::ArbitrationRun;
 use crate::relic_planner::RewardScreen;

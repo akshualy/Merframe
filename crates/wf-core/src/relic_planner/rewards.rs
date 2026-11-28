@@ -69,10 +69,15 @@ pub(super) fn reward_breakdown(
         },
     };
 
+    let forma = record.name.contains("Forma");
     RewardBreakdown {
-        forma: record.name.contains("Forma"),
+        forma,
         unique_name: unique_name.clone(),
-        name: record.name.clone(),
+        name: if forma {
+            reward.item_name.clone()
+        } else {
+            record.name.clone()
+        },
         image_name: record.image_name.clone(),
         rarity: rarity_name(reward.rarity),
         plat: reward
