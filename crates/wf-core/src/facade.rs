@@ -202,7 +202,6 @@ impl Core {
         Some(circuit_rotation(
             circuit,
             &self.catalog,
-            &self.items,
             self.account.as_ref(),
         ))
     }

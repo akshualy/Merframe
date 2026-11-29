@@ -3,8 +3,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 use wf_data::Item;
 
-use crate::identity::ItemTable;
-use crate::view::View;
+use crate::identity::takes_incarnon_genesis;
 
 const INNATE_TAG: &str = "Incarnon";
 
@@ -17,36 +16,19 @@ pub enum FoundryIncarnon {
     GenesisCompatible,
 }
 
-pub(crate) struct IncarnonWeapons<'a> {
-    items: &'a ItemTable,
-    adapted: HashSet<&'a str>,
-}
-
-impl<'a> IncarnonWeapons<'a> {
-    pub(crate) fn new(view: &View<'a>) -> Self {
-        Self {
-            items: view.items,
-            adapted: view.account.inventory.adapted_incarnons(),
-        }
+pub(crate) fn incarnon_of(item: &Item, adapted: &HashSet<&str>) -> Option<FoundryIncarnon> {
+    let innate = item.tags.iter().flatten().any(|tag| tag == INNATE_TAG);
+    if innate {
+        return Some(FoundryIncarnon::Innate);
     }
 
-    pub(crate) fn incarnon_of(&self, item: &Item) -> Option<FoundryIncarnon> {
-        let innate = item
-            .tags
-            .iter()
-            .flatten()
-            .any(|tag| tag.eq_ignore_ascii_case(INNATE_TAG));
-        if innate {
-            return Some(FoundryIncarnon::Innate);
-        }
-
-        self.items.incarnon_genesis(&item.unique_name)?;
-        Some(if self.adapted.contains(item.unique_name.as_str()) {
+    takes_incarnon_genesis(&item.unique_name).then(|| {
+        if adapted.contains(item.unique_name.as_str()) {
             FoundryIncarnon::GenesisInstalled
         } else {
             FoundryIncarnon::GenesisCompatible
-        })
-    }
+        }
+    })
 }
 
 #[cfg(test)]
@@ -57,69 +39,52 @@ mod tests {
     use super::*;
     use crate::catalog::Catalog;
     use crate::catalog::fixtures::{entries, inventory, inventory_with};
-    use crate::view::Fixture;
 
+    const PRISMA_SKANA: &str = "/Lotus/Weapons/VoidTrader/PrismaSkana";
     const CATALOG: &str = r#"[
-        {"uniqueName":"/Lotus/Powersuits/Loki/LokiPrime","name":"Loki Prime",
-         "category":"Warframes","type":"Warframe","tradable":false,"masterable":true},
         {"uniqueName":"/Lotus/Weapons/VoidTrader/PrismaSkana","name":"Prisma Skana",
-         "category":"Melee","type":"Melee","tradable":false,"masterable":true},
-        {"uniqueName":"/Lotus/Weapons/Tenno/Melee/DualShortSword/DualShortSword","name":"Dual Skana",
          "category":"Melee","type":"Melee","tradable":false,"masterable":true},
         {"uniqueName":"/Lotus/Weapons/Syndicates/PerrinSequence/Pistols/PSDualCestra",
          "name":"Secura Dual Cestra",
          "category":"Secondary","type":"Pistol","tradable":false,"masterable":true},
         {"uniqueName":"/Lotus/Weapons/Tenno/Zariman/Pistols/HeavyPistol/ZarimanHeavyPistol","name":"Laetum",
          "category":"Secondary","type":"Pistol","tradable":false,"masterable":true,
-         "tags":["Zariman","Incarnon"]},
-        {"uniqueName":"/Lotus/Types/Items/MiscItems/IncarnonAdapters/Melee/SkanaIncarnonUnlocker",
-         "name":"Skana Incarnon Genesis","category":"Misc","type":"Equipment Adapter","tradable":false},
-        {"uniqueName":"/Lotus/Types/Items/MiscItems/IncarnonAdapters/Secondary/CestraIncarnonUnlocker",
-         "name":"Cestra Incarnon Genesis","category":"Misc","type":"Equipment Adapter","tradable":false}
+         "tags":["Zariman","Incarnon"]}
     ]"#;
 
-    fn incarnon(inventory: Inventory, name: &str) -> Option<FoundryIncarnon> {
-        let fixture = Fixture::new(Catalog::from_json(CATALOG, "[]", "[]").unwrap(), inventory);
-        let item = fixture
-            .catalog
-            .items()
-            .find(|item| item.name == name)
-            .unwrap();
-        IncarnonWeapons::new(&fixture.view()).incarnon_of(item)
-    }
-
-    fn with_skill_tree(category: &str, name: &str) -> Inventory {
+    fn incarnon(inventory: &Inventory, name: &str) -> Option<FoundryIncarnon> {
         let catalog = Catalog::from_json(CATALOG, "[]", "[]").unwrap();
         let item = catalog.items().find(|item| item.name == name).unwrap();
-        inventory_with(|value| {
-            entries(value, category).push(json!({
-                "ItemType": item.unique_name,
+        incarnon_of(item, &inventory.adapted_incarnons())
+    }
+
+    #[test]
+    fn genesis_fits_listed_weapons_only() {
+        let inventory = inventory();
+        assert_eq!(
+            incarnon(&inventory, "Prisma Skana"),
+            Some(FoundryIncarnon::GenesisCompatible)
+        );
+        assert_eq!(incarnon(&inventory, "Secura Dual Cestra"), None);
+    }
+
+    #[test]
+    fn innate_and_installed() {
+        assert_eq!(
+            incarnon(&inventory(), "Laetum"),
+            Some(FoundryIncarnon::Innate)
+        );
+
+        let installed = inventory_with(|value| {
+            entries(value, "Melee").push(json!({
+                "ItemType": PRISMA_SKANA,
                 "ItemId": { "$oid": "00000000000000000000beef" },
                 "XP": 0,
                 "SkillTree": "0121",
             }));
-        })
-    }
-
-    #[test]
-    fn genesis_fits_weapons_named_after_the_adapter() {
-        let compatible = Some(FoundryIncarnon::GenesisCompatible);
-        assert_eq!(incarnon(inventory(), "Prisma Skana"), compatible);
-        assert_eq!(incarnon(inventory(), "Secura Dual Cestra"), compatible);
-        assert_eq!(incarnon(inventory(), "Dual Skana"), None);
-        assert_eq!(incarnon(inventory(), "Loki Prime"), None);
-    }
-
-    #[test]
-    fn innate_before_installed_before_compatible() {
-        let innate = Some(FoundryIncarnon::Innate);
-        assert_eq!(incarnon(inventory(), "Laetum"), innate);
+        });
         assert_eq!(
-            incarnon(with_skill_tree("Pistols", "Laetum"), "Laetum"),
-            innate
-        );
-        assert_eq!(
-            incarnon(with_skill_tree("Melee", "Prisma Skana"), "Prisma Skana"),
+            incarnon(&installed, "Prisma Skana"),
             Some(FoundryIncarnon::GenesisInstalled)
         );
     }

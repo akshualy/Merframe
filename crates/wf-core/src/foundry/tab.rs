@@ -12,7 +12,7 @@ use crate::resurgence::prime_resurgence;
 use crate::view::View;
 
 use super::acquisition::{owned_relics, wiki_url};
-use super::incarnon::IncarnonWeapons;
+use super::incarnon::incarnon_of;
 use super::{
     FoundryComponent, FoundryItem, FoundryTab, Helminth, PendingBuild, Prime, Progress, WorldTimer,
 };
@@ -73,7 +73,7 @@ pub(crate) fn items(
     } = *view;
     let inventory = &account.inventory;
     let resurgence = prime_resurgence(world, now);
-    let incarnon_weapons = IncarnonWeapons::new(view);
+    let adapted = inventory.adapted_incarnons();
     let crafts_into = crafting_parents(catalog);
     let subsumed = subsumed_warframes(inventory, catalog);
     let shards = inventory.archon_shard_index();
@@ -113,7 +113,7 @@ pub(crate) fn items(
                             .unwrap_or_default()
                     }),
                     mastery: MasteryGate::of(item, inventory),
-                    incarnon: incarnon_weapons.incarnon_of(item),
+                    incarnon: incarnon_of(item, &adapted),
                     helminth: helminth(item, &subsumed),
                     archon_shards: (kind == "warframe").then(|| {
                         shards

@@ -17,6 +17,7 @@ use crate::catalog::{
 };
 use crate::inventory_view::ItemSummary;
 
+pub(crate) use incarnon::{incarnon_genesis_weapons, takes_incarnon_genesis};
 pub use listing::market_name;
 pub(crate) use listing::traded_as;
 pub use naming::market_slug;
@@ -243,7 +244,6 @@ pub struct ItemTable {
     by_market_slug: HashMap<String, ItemRef>,
     by_game_ref: HashMap<String, ItemRef>,
     listing_by_name: HashMap<String, String>,
-    genesis_adapters: HashMap<String, String>,
     catalogued: usize,
 }
 
@@ -332,7 +332,6 @@ impl ItemTable {
                 table.insert(record);
             }
         }
-        table.genesis_adapters = incarnon::genesis_adapters(items);
         table.catalogued = table.records.len();
         table.index_slugs();
         table
@@ -489,10 +488,6 @@ impl ItemTable {
         self.by_unique_name
             .get(unique_name)
             .map(|&item| &self[item])
-    }
-
-    pub(crate) fn incarnon_genesis(&self, weapon: &str) -> Option<&str> {
-        self.genesis_adapters.get(weapon).map(String::as_str)
     }
 
     pub fn variant(&self, unique_name: &str, variant: Variant) -> Option<&ItemRecord> {

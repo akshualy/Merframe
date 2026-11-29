@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use wf_data::{Component, Item};
 
 use super::acquisition::{component_drops, node_market, wiki_url};
-use super::incarnon::IncarnonWeapons;
+use super::incarnon::incarnon_of;
 use super::stock::FoundryStock;
 use super::tab::component_name;
 use super::{CraftDetails, CraftNode, CraftSummary, NeededItem};
@@ -33,7 +33,7 @@ pub(crate) fn details(view: &View, unique_name: &str) -> Option<CraftDetails> {
     let item = view.catalog.item(unique_name)?;
     let (tree, summary) = recipe_tree(view, unique_name).unwrap_or_default();
     Some(CraftDetails {
-        incarnon: IncarnonWeapons::new(view).incarnon_of(item),
+        incarnon: incarnon_of(item, &view.account.inventory.adapted_incarnons()),
         tree,
         summary,
     })
