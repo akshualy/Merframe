@@ -20,6 +20,7 @@ import { NotificationChannels } from "./notifications";
 import { WorldRewardAlertSettings } from "./rewards";
 import { SaleSafetySetting } from "./sale-safety";
 import { CycleTimers } from "./timers";
+import { TraySetting } from "./tray";
 
 type SettingsTab = "general" | "market" | "notifications" | "alerts";
 
@@ -118,6 +119,7 @@ export function SettingsPage() {
           <DisplaySetting draft={draft} patch={patch} />
           <StatsTabSetting draft={draft} patch={patch} />
           <UpdateCheckSetting draft={draft} patch={patch} />
+          <TraySetting draft={draft} patch={patch} />
           <EventFeed draft={draft} patch={patch} />
           <DangerZone />
         </TabsContent>

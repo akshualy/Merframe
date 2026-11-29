@@ -124,6 +124,16 @@ pub enum Motion {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
+pub enum WindowCloseBehavior {
+    #[default]
+    Ask,
+    MinimizeToTray,
+    Quit,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
 pub enum RecommendationRefinement {
     #[default]
     Radiant,
@@ -156,6 +166,7 @@ pub struct Settings {
     pub log_file_path: Option<PathBuf>,
     pub text_size: TextSize,
     pub motion: Motion,
+    pub window_close_behavior: WindowCloseBehavior,
     #[serde(flatten)]
     pub event_feed: EventFeedSettings,
     #[serde(flatten)]
@@ -508,6 +519,7 @@ impl Default for Settings {
             log_file_path: None,
             text_size: TextSize::default(),
             motion: Motion::default(),
+            window_close_behavior: WindowCloseBehavior::default(),
             event_feed: EventFeedSettings::default(),
             reset_checklist: ResetChecklistSettings::default(),
             first_start_disclosure: FirstStartDisclosure::Pending,
@@ -1027,6 +1039,7 @@ mod tests {
         assert_eq!(settings.overlays.overlay_opacity, 100);
         assert_eq!(settings.text_size, TextSize::Small);
         assert_eq!(settings.motion, Motion::System);
+        assert_eq!(settings.window_close_behavior, WindowCloseBehavior::Ask);
         assert_eq!(settings.overlays.overlay_recommendation_count, 6);
         assert_eq!(settings.overlays.overlay_mode, OverlayMode::Auto);
         assert!(settings.overlays.overlay_only_while_game_active);

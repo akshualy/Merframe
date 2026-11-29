@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: archlinux:base-devel
     steps:
-      - run: pacman -Syu --noconfirm git webkit2gtk-4.1 gtk3 hicolor-icon-theme cargo nodejs pnpm
+      - run: pacman -Syu --noconfirm git webkit2gtk-4.1 gtk3 hicolor-icon-theme libayatana-appindicator cargo nodejs pnpm
       - uses: actions/checkout@v7
       - run: |
           useradd -m builder

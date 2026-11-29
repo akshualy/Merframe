@@ -17,6 +17,7 @@ pub mod settings;
 pub mod state;
 #[cfg(test)]
 pub(crate) mod test_support;
+pub mod tray;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -29,8 +30,10 @@ use tracing_subscriber::fmt::writer::MakeWriterExt;
 use crate::event_feed::EventFeed;
 use crate::state::{AppState, AppStateCell};
 
+const MAIN_WINDOW: &str = "main";
+
 pub fn closes_app(label: &str) -> bool {
-    label == "main"
+    label == MAIN_WINDOW
 }
 
 pub fn is_own_page(url: &Url) -> bool {
@@ -146,6 +149,9 @@ fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool {
         commands::app::pick_log_file,
         commands::app::settings_get,
         commands::app::settings_set,
+        commands::app::tray_available,
+        commands::app::close_window,
+        commands::app::window_close_dialog_opened,
         commands::app::test_notifications,
         commands::market::market_login,
         commands::market::market_logout,
@@ -195,7 +201,10 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     let startup = overlay::adopt_xwayland();
     let builder = tauri::Builder::default()
-        .plugin(reset::first_plugin())
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            tray::show_main_window(app);
+        }))
+        .plugin(reset::plugin())
         .plugin(navigation_guard())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
@@ -211,10 +220,20 @@ pub fn run() {
         )
         .invoke_handler(commands())
         .on_window_event(|window, event| {
-            if matches!(event, tauri::WindowEvent::Destroyed) && closes_app(window.label()) {
-                window.app_handle().exit(0);
+            if !closes_app(window.label()) {
+                return;
+            }
+
+            match event {
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    tray::on_close_requested(window, api);
+                }
+                tauri::WindowEvent::Destroyed => window.app_handle().exit(0),
+                _ => {}
             }
         })
+        .on_menu_event(|app, event| tray::on_menu_event(app, &event))
+        .on_tray_icon_event(|app, event| tray::on_icon_event(app, &event))
         .setup(move |app| {
             app.manage(EventFeed::default());
 
@@ -229,7 +248,7 @@ pub fn run() {
             tracing::info!(
                 session = ?startup.session,
                 x_display = startup.x_display,
-                gdk_backend_set = startup.gdk_backend_set,
+                gdk_backend = ?startup.gdk_backend,
                 overlays_wanted = startup.overlays_wanted,
                 xwayland = startup.adopted,
                 "Overlay backend chosen"

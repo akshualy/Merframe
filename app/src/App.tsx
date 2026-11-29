@@ -11,6 +11,7 @@ import { StartupScreen } from "@/components/startup-screen";
 import { StatusBar } from "@/components/status-bar";
 import { Toaster } from "@/components/ui/sonner";
 import { UpdateDialog } from "@/components/update-dialog";
+import { WindowCloseDialog } from "@/components/window-close-dialog";
 import { useDisplayPreferences } from "@/hooks/use-display-preferences";
 import { useLatestAttempt } from "@/hooks/use-latest-attempt";
 import { api, logError } from "@/lib/bridge";
@@ -130,6 +131,7 @@ function MainWindow() {
   return (
     <>
       <EventBridge />
+      <WindowCloseDialog />
       {!ready ? (
         <StartupScreen error={bootError} onRetry={retry} />
       ) : accepted ? (

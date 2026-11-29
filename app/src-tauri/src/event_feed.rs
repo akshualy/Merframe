@@ -163,7 +163,8 @@ impl FeedEvent {
             | AppEvent::MarketBulkProgress(_)
             | AppEvent::MarketSessionRejected
             | AppEvent::MarketPresence(_)
-            | AppEvent::OverlayState(_) => None,
+            | AppEvent::OverlayState(_)
+            | AppEvent::WindowCloseRequested => None,
         }
     }
 

@@ -70,7 +70,7 @@ fn finish_pending<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
     clear_then_unmark(&data, &identifier_dirs(app)?)
 }
 
-pub fn first_plugin<R: Runtime>() -> TauriPlugin<R> {
+pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     tauri::plugin::Builder::new("reset")
         .setup(|app, _| {
             if let Err(error) = finish_pending(app) {

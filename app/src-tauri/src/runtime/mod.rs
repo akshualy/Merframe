@@ -54,10 +54,11 @@ pub enum AppEvent {
     MarketSessionRejected,
     MarketPresence(MarketPresence),
     OverlayState(Box<OverlayState>),
+    WindowCloseRequested,
 }
 
 const RIVEN_DATA_KEY: &str = "riven_data";
-const APP_TITLE: &str = "Merframe";
+pub(crate) const APP_TITLE: &str = "Merframe";
 const NOTIFICATION_SOUND: &str = if cfg!(windows) {
     "Default"
 } else {
