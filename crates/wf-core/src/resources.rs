@@ -106,11 +106,11 @@ pub(crate) fn tab(
     let mut counted = 0;
     let mut credits = 0;
     for item in items.iter().filter(|item| selected(item, &held, query)) {
-        let Some(details) = foundry::details(view, &item.unique_name) else {
+        let Some((tree, summary)) = foundry::recipe_tree(view, &item.unique_name) else {
             continue;
         };
         let mut needed: BTreeMap<&str, (&CraftNode, i64)> = BTreeMap::new();
-        for node in &details.tree {
+        for node in &tree {
             gather(view.catalog, node, 1, &mut needed);
         }
         for (node, amount) in needed.into_values() {
@@ -138,7 +138,7 @@ pub(crate) fn tab(
             });
         }
         counted += 1;
-        credits += details.summary.credits;
+        credits += summary.credits;
     }
 
     let mut resources: Vec<ResourceRow> = rows
@@ -386,6 +386,21 @@ mod tests {
         assert!(tab.resources.is_empty());
         assert_eq!(tab.items, 0);
         assert_eq!(tab.credits, 0);
+    }
+
+    #[test]
+    fn item_without_a_recipe_is_not_counted() {
+        let catalog = fixtures::catalog_of(
+            r#"[{"uniqueName":"/Lotus/Weapons/Grineer/KuvaLich/LongGuns/Karak/KuvaKarak",
+                 "name":"Kuva Karak","category":"Primary","type":"Rifle","tradable":false,
+                 "masterable":true}]"#,
+        );
+        let tab = resources(
+            &Fixture::new(catalog, fixtures::inventory()),
+            ResourceSource::Craftable,
+            ResourceScope::All,
+        );
+        assert_eq!(tab.items, 0);
     }
 
     #[test]

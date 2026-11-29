@@ -19,6 +19,7 @@ import { useListen } from "@/hooks/use-listen";
 import { useTabParam } from "@/hooks/use-tab-param";
 import { api, logError, openExternal, reportError } from "@/lib/bridge";
 import { ago, MARKET_CHATS_URL, num } from "@/lib/format";
+import { OVER_LISTED_LABEL } from "@/lib/inventory-entries";
 import { signOutOfMarket } from "@/lib/market-session";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -311,7 +312,7 @@ export function MarketPage() {
                 }
               />
               <MarketListingFigure
-                label="Too many listed"
+                label={OVER_LISTED_LABEL}
                 value={num(totals.overListed)}
                 tone={totals.overListed > 0 ? "text-warning" : undefined}
                 title={

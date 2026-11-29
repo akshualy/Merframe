@@ -1,3 +1,4 @@
+mod incarnon;
 mod listing;
 mod naming;
 
@@ -16,6 +17,7 @@ use crate::catalog::{
 };
 use crate::inventory_view::ItemSummary;
 
+pub(crate) use incarnon::{incarnon_genesis_weapons, takes_incarnon_genesis};
 pub use listing::market_name;
 pub(crate) use listing::traded_as;
 pub use naming::market_slug;

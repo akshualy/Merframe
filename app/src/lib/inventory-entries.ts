@@ -240,6 +240,8 @@ function saleRow(entry: InventoryEntry): PartRow | SetRow | null {
   return entry.kind === "part" || entry.kind === "set" ? entry.row : null;
 }
 
+export const OVER_LISTED_LABEL = "Too many listed";
+
 export function saleSafety(entry: InventoryEntry): SaleSafety | null {
   return saleRow(entry)?.sale ?? null;
 }

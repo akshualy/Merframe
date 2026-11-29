@@ -1,5 +1,5 @@
 import { failsYesNo, passesYesNo, withYesNo, type YesNo } from "@/lib/filters";
-import type { FoundryItem } from "@/types";
+import type { FoundryIncarnon, FoundryItem } from "@/types";
 
 export const CATEGORIES = [
   ["all", "All"],
@@ -33,6 +33,7 @@ export const FILTERS = [
   { key: "subsumed", label: "Subsumed", yes: "Yes", no: "No" },
   { key: "archonShards", label: "Archon Shards", yes: "Installed", no: "None" },
   { key: "incarnon", label: "Incarnon", yes: "Yes", no: "No" },
+  { key: "adversary", label: "Adversary", yes: "Yes", no: "No" },
   {
     key: "usedCrafting",
     label: "Needed in other recipes",
@@ -45,6 +46,10 @@ export type FilterKey = (typeof FILTERS)[number]["key"];
 export type Filters = Partial<Record<FilterKey, YesNo>>;
 
 type Flag = boolean | null;
+
+export function hasIncarnonForm(incarnon: FoundryIncarnon): boolean {
+  return incarnon !== "genesis_compatible";
+}
 
 const FLAGS: Record<FilterKey, (item: FoundryItem) => Flag> = {
   prime: (item) => item.prime !== null,
@@ -62,7 +67,9 @@ const FLAGS: Record<FilterKey, (item: FoundryItem) => Flag> = {
   subsumed: (item) => (item.helminth === null ? null : item.helminth.subsumed),
   archonShards: (item) =>
     item.archon_shards === null ? null : item.archon_shards > 0,
-  incarnon: (item) => item.incarnon,
+  incarnon: (item) =>
+    item.incarnon === null ? null : hasIncarnonForm(item.incarnon),
+  adversary: (item) => item.adversary,
   usedCrafting: (item) =>
     item.crafts_into === null ? null : item.crafts_into.length > 0,
 };

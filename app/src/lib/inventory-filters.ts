@@ -10,8 +10,10 @@ import {
   type InventoryFlags,
   type InventoryTabKey,
   listableCopies,
+  OVER_LISTED_LABEL,
   rank,
   refinement,
+  saleSafety,
   sellPlat,
   setComplete,
   vault,
@@ -104,6 +106,13 @@ export const YES_NO_FILTERS = [
   {
     key: "safeToList",
     label: "Safe to list",
+    yes: "Yes",
+    no: "No",
+    tabs: SET_TABS,
+  },
+  {
+    key: "overListed",
+    label: OVER_LISTED_LABEL,
     yes: "Yes",
     no: "No",
     tabs: SET_TABS,
@@ -216,6 +225,7 @@ const TRAITS: Record<
   equipped: (entry) => equippedIn(entry).length > 0,
   orderPlaced: hasOrder,
   safeToList: (entry) => listableCopies(entry) > 0,
+  overListed: (entry) => saleSafety(entry)?.state.kind === "over_listed",
   favourite: (entry, flags) => flags.favourites.has(entry.row.item),
 };
 

@@ -55,8 +55,9 @@ pub use events::{
 pub use facade::{Core, RelicPlannerTab, StatsTab};
 pub use favourites::Favourites;
 pub use foundry::{
-    CraftDetails, CraftNode, CraftSummary, FoundryComponent, FoundryItem, FoundryTab, Helminth,
-    NeededItem, NodeDrop, OwnedRelic, PendingBuild, Prime, Progress, WorldTimer,
+    CraftDetails, CraftNode, CraftSummary, FoundryComponent, FoundryIncarnon, FoundryItem,
+    FoundryTab, Helminth, NeededItem, NodeDrop, OwnedRelic, PendingBuild, Prime, Progress,
+    WorldTimer,
 };
 pub use identity::{ItemRecord, ItemTable, market_name, market_slug};
 pub use inventory_view::{

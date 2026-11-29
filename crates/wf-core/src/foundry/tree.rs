@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use wf_data::{Component, Item};
 
 use super::acquisition::{component_drops, node_market, wiki_url};
+use super::incarnon::incarnon_of;
 use super::stock::FoundryStock;
 use super::tab::component_name;
 use super::{CraftDetails, CraftNode, CraftSummary, NeededItem};
@@ -18,12 +19,23 @@ const FARMED_TYPES: &[&str] = &[
     "Pet Resource",
 ];
 
-pub(crate) fn details(view: &View, unique_name: &str) -> Option<CraftDetails> {
+pub(crate) fn recipe_tree(
+    view: &View,
+    unique_name: &str,
+) -> Option<(Vec<CraftNode>, CraftSummary)> {
     let item = view.catalog.recipe(unique_name)?;
     let tree = craft_tree(view, item);
+    let summary = craft_summary(view.catalog, unique_name, &tree);
+    Some((tree, summary))
+}
+
+pub(crate) fn details(view: &View, unique_name: &str) -> Option<CraftDetails> {
+    let item = view.catalog.item(unique_name)?;
+    let (tree, summary) = recipe_tree(view, unique_name).unwrap_or_default();
     Some(CraftDetails {
-        summary: craft_summary(view.catalog, unique_name, &tree),
+        incarnon: incarnon_of(item, &view.account.inventory.adapted_incarnons()),
         tree,
+        summary,
     })
 }
 

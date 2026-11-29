@@ -66,6 +66,13 @@ describe("foundryMatches", () => {
     expect(foundryMatches(nova, "", { subsumed: "no" })).toBe(false);
   });
 
+  it("incarnon is innate or installed", () => {
+    const innate = { ...acceltra, incarnon: "innate" } as const;
+    const compatible = { ...acceltra, incarnon: "genesis_compatible" } as const;
+    expect(foundryMatches(innate, "", { incarnon: "yes" })).toBe(true);
+    expect(foundryMatches(compatible, "", { incarnon: "yes" })).toBe(false);
+  });
+
   it("favourite mark", () => {
     expect(
       foundryMatches(byName("Braton Prime"), "", { favourite: "yes" }),
