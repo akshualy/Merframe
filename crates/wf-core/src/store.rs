@@ -7,7 +7,8 @@ use chrono::{DateTime, Utc};
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
-use rusqlite::{Connection, OptionalExtension, Params, Row, params};
+use rusqlite::backup::NO_PROGRESS;
+use rusqlite::{Connection, MAIN_DB, OptionalExtension, Params, Row, params};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use wf_inventory::Inventory;
@@ -29,6 +30,7 @@ const MIGRATIONS: [(i64, &str); 5] = [
     ),
     (5, include_str!("sql/0005_accounts_item_history.sql")),
 ];
+const LATEST_SCHEMA: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
 const ACCOUNT_SETTING: &str = "account";
 const ACCOUNT_TABLES: [&str; 3] = ["snapshots", "trades", "relic_openings"];
 const SNAPSHOT_COLUMNS: &str = "id, taken_at, last_sync_oid, plat, credits, endo, mr";
@@ -183,6 +185,18 @@ impl Store {
         )
     }
 
+    pub fn back_up_outdated(path: &Path) -> Result<()> {
+        let connection = Connection::open(path)?;
+        let current = schema_version(&connection)?;
+        if !(1..LATEST_SCHEMA).contains(&current) {
+            return Ok(());
+        }
+
+        let backup = path.with_added_extension("backup");
+        connection.backup(MAIN_DB, &backup, NO_PROGRESS)?;
+        restrict(&backup)
+    }
+
     pub fn in_memory() -> Result<Self> {
         let connection = Connection::open_in_memory()?;
         Self::prepare(
@@ -237,18 +251,11 @@ impl Store {
     }
 
     fn migrate(&self) -> Result<()> {
-        self.connection.execute_batch(
-            "CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)",
-        )?;
-        let current: i64 = self.connection.query_row(
-            "SELECT COALESCE(MAX(version), 0) FROM migrations",
-            [],
-            |row| row.get(0),
-        )?;
-        let latest = MIGRATIONS[MIGRATIONS.len() - 1].0;
-        if current > latest {
+        let current = schema_version(&self.connection)?;
+        if current > LATEST_SCHEMA {
             return Err(CoreError::SchemaVersion(current));
         }
+
         let transaction = self.connection.unchecked_transaction()?;
         for (version, sql) in MIGRATIONS.iter().filter(|(version, _)| *version > current) {
             transaction.execute_batch(sql)?;
@@ -759,6 +766,17 @@ fn gunzip(bytes: &[u8], path: &Path) -> Result<String> {
     Ok(out)
 }
 
+fn schema_version(connection: &Connection) -> Result<i64> {
+    connection.execute_batch(
+        "CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)",
+    )?;
+    Ok(connection.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM migrations",
+        [],
+        |row| row.get(0),
+    )?)
+}
+
 fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
     let partial = path.with_extension("part");
     std::fs::write(&partial, bytes).map_err(CoreError::io(&partial))?;
@@ -1206,6 +1224,34 @@ mod tests {
             store.reset_checklist_kuva_purchases(next_week).unwrap(),
             HashMap::new()
         );
+    }
+
+    #[test]
+    fn back_up_outdated() {
+        let dir = scratch_dir("wf-core-store-backup");
+
+        let fresh = dir.join("fresh.sqlite");
+        Store::back_up_outdated(&fresh).unwrap();
+        assert!(!fresh.with_added_extension("backup").exists());
+
+        let path = dir.join("outdated.sqlite");
+        let outdated = Connection::open(&path).unwrap();
+        schema_version(&outdated).unwrap();
+        outdated.execute_batch(MIGRATIONS[0].1).unwrap();
+        outdated
+            .execute(
+                "INSERT INTO migrations (version, applied_at) VALUES (1, 0)",
+                [],
+            )
+            .unwrap();
+        drop(outdated);
+
+        Store::back_up_outdated(&path).unwrap();
+        drop(Store::open(&path).unwrap());
+        Store::back_up_outdated(&path).unwrap();
+
+        let backup = Connection::open(path.with_added_extension("backup")).unwrap();
+        assert_eq!(schema_version(&backup).unwrap(), 1);
     }
 
     #[test]
