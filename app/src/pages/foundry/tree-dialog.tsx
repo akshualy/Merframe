@@ -28,6 +28,7 @@ import type {
   NeededItem,
 } from "@/types";
 import { NodeDetails } from "./node-details";
+import { ProgenitorCopies } from "./progenitor";
 
 const EMPTY_SUMMARY: CraftSummary = {
   credits: 0,
@@ -239,7 +240,12 @@ export function FoundryTreeDialog({
     api.craftTree,
     (cause): CraftDetails => {
       reportError(cause);
-      return { incarnon: null, tree: [], summary: EMPTY_SUMMARY };
+      return {
+        incarnon: null,
+        progenitor_copies: [],
+        tree: [],
+        summary: EMPTY_SUMMARY,
+      };
     },
   );
   const [hideCompleted, setHideCompleted] = useState(true);
@@ -299,7 +305,8 @@ export function FoundryTreeDialog({
             </div>
           )}
         </DialogHeader>
-        <div className="min-h-40">
+        <div className="flex min-h-40 flex-col gap-4">
+          {details && <ProgenitorCopies copies={details.progenitor_copies} />}
           {details === null ? (
             <Skeleton className="h-40 w-full" />
           ) : details.tree.length === 0 ? (

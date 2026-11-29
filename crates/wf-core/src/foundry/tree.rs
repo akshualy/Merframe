@@ -4,6 +4,7 @@ use wf_data::{Component, Item};
 
 use super::acquisition::{component_drops, node_market, wiki_url};
 use super::incarnon::incarnon_of;
+use super::progenitor::progenitor_copies;
 use super::stock::FoundryStock;
 use super::tab::component_name;
 use super::{CraftDetails, CraftNode, CraftSummary, NeededItem};
@@ -34,6 +35,9 @@ pub(crate) fn details(view: &View, unique_name: &str) -> Option<CraftDetails> {
     let (tree, summary) = recipe_tree(view, unique_name).unwrap_or_default();
     Some(CraftDetails {
         incarnon: incarnon_of(item, &view.account.inventory.adapted_incarnons()),
+        progenitor_copies: progenitor_copies(view)
+            .remove(unique_name)
+            .unwrap_or_default(),
         tree,
         summary,
     })

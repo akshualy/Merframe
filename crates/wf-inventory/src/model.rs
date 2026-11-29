@@ -35,6 +35,18 @@ pub struct LoadoutConfig {
     pub upgrades: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct ProgenitorBuff {
+    pub tag: String,
+    pub value: u32,
+}
+
+#[derive(Deserialize)]
+struct ProgenitorFingerprint {
+    buffs: [ProgenitorBuff; 1],
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct EquipmentItem {
@@ -47,6 +59,8 @@ pub struct EquipmentItem {
     pub polarized: Option<u32>,
     pub upgrade_ver: Option<u32>,
     pub skill_tree: Option<String>,
+    pub upgrade_type: Option<String>,
+    pub upgrade_fingerprint: Option<String>,
     #[serde(default)]
     pub modular_parts: Vec<String>,
     #[serde(default)]
@@ -56,6 +70,7 @@ pub struct EquipmentItem {
     pub(crate) upgrades_expiry: Option<MongoDate>,
 }
 
+const PROGENITOR_UPGRADE: &str = "/Lotus/Weapons/Grineer/KuvaLich/Upgrades/InnateDamageRandomMod";
 const OROKIN_UPGRADE: u32 = 1;
 const EXILUS_ADAPTER: u32 = 2;
 
@@ -88,6 +103,16 @@ impl EquipmentItem {
 
     pub fn has_exilus_adapter(&self) -> bool {
         self.features.unwrap_or_default() & EXILUS_ADAPTER != 0
+    }
+
+    pub fn progenitor_buff(&self) -> Option<ProgenitorBuff> {
+        if self.upgrade_type.as_deref() != Some(PROGENITOR_UPGRADE) {
+            return None;
+        }
+
+        let ProgenitorFingerprint { buffs: [buff] } =
+            serde_json::from_str(self.upgrade_fingerprint.as_deref()?).ok()?;
+        Some(buff)
     }
 
     pub fn archon_shards(&self) -> u32 {
@@ -441,7 +466,7 @@ impl Inventory {
 
 #[cfg(test)]
 mod tests {
-    use super::EquipmentItem;
+    use super::{EquipmentItem, PROGENITOR_UPGRADE};
     use crate::views::tests::patched;
 
     #[test]
@@ -472,6 +497,20 @@ mod tests {
             equipment(r#","ItemName":"/Lotus/Language/Weapons/KuvaKohm|TEST NAME""#).custom_name(),
             Some("TEST NAME")
         );
+    }
+
+    #[test]
+    fn progenitor_buff() {
+        let fingerprint = r#","UpgradeFingerprint":"{\"buffs\":[{\"Tag\":\"InnateHeatDamage\",\"Value\":536870911}]}""#;
+        let rolled = equipment(&format!(
+            r#","UpgradeType":"{PROGENITOR_UPGRADE}"{fingerprint}"#
+        ));
+        let buff = rolled.progenitor_buff().unwrap();
+        assert_eq!(
+            (buff.tag.as_str(), buff.value),
+            ("InnateHeatDamage", 536_870_911)
+        );
+        assert_eq!(equipment(fingerprint).progenitor_buff(), None);
     }
 
     #[test]

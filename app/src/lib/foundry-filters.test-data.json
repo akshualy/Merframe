@@ -26,6 +26,7 @@
       },
       "archon_shards": 2,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": [
@@ -67,6 +68,7 @@
       },
       "archon_shards": 0,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": [
@@ -108,6 +110,7 @@
       "helminth": null,
       "archon_shards": 0,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": [
@@ -149,6 +152,7 @@
       "helminth": null,
       "archon_shards": 0,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": [
@@ -187,6 +191,7 @@
       "helminth": null,
       "archon_shards": null,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": [
@@ -225,6 +230,7 @@
       "helminth": null,
       "archon_shards": null,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": [
@@ -266,6 +272,7 @@
       "helminth": null,
       "archon_shards": null,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": true,
       "components": [
@@ -304,6 +311,7 @@
       "helminth": null,
       "archon_shards": null,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": [
@@ -342,6 +350,7 @@
       "helminth": null,
       "archon_shards": null,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": [
@@ -380,6 +389,7 @@
       "helminth": null,
       "archon_shards": null,
       "adversary": null,
+      "progenitor_copies": [],
       "favourite": false,
       "any_favourite": false,
       "components": []

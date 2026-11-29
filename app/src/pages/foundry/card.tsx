@@ -16,6 +16,7 @@ import { hasIncarnonForm } from "@/lib/foundry-filters";
 import { occurrenceKeys } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 import type { FoundryItem } from "@/types";
+import { ProgenitorBonuses } from "./progenitor";
 
 function ComponentTile({
   component,
@@ -128,6 +129,7 @@ function FoundryCardInner({
             {item.components.map((component, position) => (
               <ComponentTile key={keys[position]} component={component} />
             ))}
+            <ProgenitorBonuses copies={item.progenitor_copies} />
           </div>
         </div>
         <div className="text-muted-foreground flex min-h-5 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
