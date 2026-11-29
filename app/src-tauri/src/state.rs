@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::{Mutex as AsyncMutex, Notify, SetOnce, watch};
-use tracing::info;
+use tracing::{info, warn};
 use wf_core::{
     Catalog, Core, Ducatering, MarketWindow, PriceCache, PriceSource, Snapshot, Store, Turnover,
 };
@@ -121,6 +121,7 @@ pub struct GameStatus {
     pub trades_remaining: Option<u32>,
     pub overlay_support: OverlaySupport,
     pub event_feed: EventFeedStatus,
+    pub store_backup_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -217,6 +218,13 @@ pub fn owner_only_file() -> std::fs::OpenOptions {
     options
 }
 
+fn back_up_outdated_store(store_path: &Path) -> Option<String> {
+    let error = Store::back_up_outdated(store_path).err()?;
+    warn!(%error, "Local store not backed up before its update");
+
+    Some(error.to_string())
+}
+
 async fn load_catalog(dir: &Path, http: &reqwest::Client) -> anyhow::Result<Catalog> {
     let started = Instant::now();
     let game_data = load_or_fetch(dir, http)
@@ -264,6 +272,7 @@ impl AppState {
             .try_exists()
             .context("Checking for the local store")?;
         let settings = settings::load(app, first_start)?;
+        let store_backup_error = back_up_outdated_store(&store_path);
         let store = Store::open(&store_path).context("Opening the local store")?;
 
         let prices = Arc::new(SharedPrices::default());
@@ -280,6 +289,7 @@ impl AppState {
         let status = GameStatus {
             market_account: settings::account(app)?,
             overlay_support: crate::overlay::probe(),
+            store_backup_error,
             ..GameStatus::default()
         };
 

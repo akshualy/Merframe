@@ -1,6 +1,7 @@
 import { check } from "@tauri-apps/plugin-updater";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router";
+import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DisclosureScreen } from "@/components/disclosure";
@@ -95,6 +96,14 @@ function useBoot() {
         setStatus(status);
         setSettings(settings);
         setReady(true);
+
+        if (status.store_backup_error) {
+          toast.error("Your local data was not backed up before this update", {
+            description: status.store_backup_error,
+            duration: Number.POSITIVE_INFINITY,
+            closeButton: true,
+          });
+        }
       },
       failed: setBootError,
       quiet: true,
