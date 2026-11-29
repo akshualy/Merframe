@@ -70,12 +70,14 @@ export function Disclosure() {
   );
 }
 
-export function DisclosureScreen() {
+export function DisclosureScreen({ onAccepted }: { onAccepted: () => void }) {
   const saveSettings = useAppStore((state) => state.saveSettings);
-  const handleAccept = useCallback(
-    () => saveSettings({ first_start_disclosure: "accepted" }),
-    [saveSettings],
-  );
+  const handleAccept = useCallback(async () => {
+    const failure = await saveSettings({ first_start_disclosure: "accepted" });
+    if (failure === null) {
+      onAccepted();
+    }
+  }, [saveSettings, onAccepted]);
 
   const handleQuit = useCallback(() => exit(0).catch(reportError), []);
 

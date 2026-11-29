@@ -1,10 +1,11 @@
 import { check } from "@tauri-apps/plugin-updater";
-import { lazy, Suspense, useCallback, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DisclosureScreen } from "@/components/disclosure";
 import { EventBridge } from "@/components/event-bridge";
+import { InventorySyncIntroDialog } from "@/components/inventory-sync-intro-dialog";
 import { MarketPanel } from "@/components/market-panel";
 import { OverlayWindow } from "@/components/overlay-window";
 import { StartupScreen } from "@/components/startup-screen";
@@ -118,6 +119,8 @@ function MainWindow() {
     })),
   );
   const setItems = useMarketItemsStore((state) => state.setItems);
+  const [syncIntroOpen, setSyncIntroOpen] = useState(false);
+  const openSyncIntro = useCallback(() => setSyncIntroOpen(true), []);
 
   useEffect(() => {
     if (!ready) {
@@ -135,16 +138,25 @@ function MainWindow() {
       {!ready ? (
         <StartupScreen error={bootError} onRetry={retry} />
       ) : accepted ? (
-        <Shell />
+        <Shell
+          syncIntroOpen={syncIntroOpen}
+          onSyncIntroOpenChange={setSyncIntroOpen}
+        />
       ) : (
-        <DisclosureScreen />
+        <DisclosureScreen onAccepted={openSyncIntro} />
       )}
       <Toaster />
     </>
   );
 }
 
-function Shell() {
+function Shell({
+  syncIntroOpen,
+  onSyncIntroOpenChange,
+}: {
+  syncIntroOpen: boolean;
+  onSyncIntroOpenChange: (open: boolean) => void;
+}) {
   const settings = useSettings();
   const setUpdate = useAppStore((state) => state.setUpdate);
   useDisplayPreferences(settings);
@@ -205,7 +217,11 @@ function Shell() {
         </main>
       </div>
       <MarketPanel />
-      <UpdateDialog />
+      <InventorySyncIntroDialog
+        open={syncIntroOpen}
+        onOpenChange={onSyncIntroOpenChange}
+      />
+      {!syncIntroOpen && <UpdateDialog />}
     </div>
   );
 }
