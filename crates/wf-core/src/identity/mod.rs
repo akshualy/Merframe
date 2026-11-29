@@ -541,6 +541,16 @@ impl ItemTable {
         ItemSummary::from(&*self.resolve(item_type))
     }
 
+    pub fn multiplied_summary(&self, item_type: &str, count: u32) -> ItemSummary {
+        let mut record = self.resolve(item_type);
+        if count > 1 {
+            let name = format!("{count}X {}", record.name);
+            record.to_mut().name = name;
+        }
+
+        ItemSummary::from(&*record)
+    }
+
     pub fn name(&self, item_type: &str) -> String {
         self.resolve(item_type).name.clone()
     }
@@ -699,6 +709,17 @@ mod tests {
         );
         assert!(relic.vault.is_some());
         assert!(table.get("/Lotus/Nope").is_none());
+    }
+
+    #[test]
+    fn multiplied_reward_named_like_its_tile() {
+        const FORMA: &str = "/Lotus/StoreItems/Types/Recipes/Components/FormaBlueprint";
+        let table = ItemTable::build(&fixtures::catalog());
+        assert_eq!(table.multiplied_summary(FORMA, 1).name, "Forma Blueprint");
+        assert_eq!(
+            table.multiplied_summary(FORMA, 2).name,
+            "2X Forma Blueprint"
+        );
     }
 
     #[test]

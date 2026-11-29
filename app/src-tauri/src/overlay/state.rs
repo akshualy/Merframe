@@ -72,6 +72,7 @@ pub struct OverlayState {
     pub notification: Option<NotificationTrigger>,
     pub arbitration: Option<Box<ArbitrationRun>>,
     pub preview: Option<Kind>,
+    pub broken: Vec<Kind>,
     pub monitors: Vec<OverlayMonitor>,
 }
 
@@ -92,6 +93,7 @@ impl Default for OverlayState {
             notification: None,
             arbitration: None,
             preview: None,
+            broken: Vec::new(),
             monitors: Vec::new(),
         }
     }

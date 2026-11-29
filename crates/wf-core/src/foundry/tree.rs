@@ -7,7 +7,7 @@ use super::incarnon::incarnon_of;
 use super::progenitor::progenitor_copies;
 use super::stock::FoundryStock;
 use super::tab::component_name;
-use super::{CraftDetails, CraftNode, CraftSummary, NeededItem};
+use super::{CraftDetails, CraftNode, CraftRecipeTree, CraftSummary, NeededItem};
 use crate::catalog::{Catalog, RECIPE_PREFIX};
 use crate::view::View;
 
@@ -20,26 +20,21 @@ const FARMED_TYPES: &[&str] = &[
     "Pet Resource",
 ];
 
-pub(crate) fn recipe_tree(
-    view: &View,
-    unique_name: &str,
-) -> Option<(Vec<CraftNode>, CraftSummary)> {
+pub(crate) fn recipe_tree(view: &View, unique_name: &str) -> Option<CraftRecipeTree> {
     let item = view.catalog.recipe(unique_name)?;
-    let tree = craft_tree(view, item);
-    let summary = craft_summary(view.catalog, unique_name, &tree);
-    Some((tree, summary))
+    let nodes = craft_tree(view, item);
+    let summary = craft_summary(view.catalog, unique_name, &nodes);
+    Some(CraftRecipeTree { nodes, summary })
 }
 
 pub(crate) fn details(view: &View, unique_name: &str) -> Option<CraftDetails> {
     let item = view.catalog.item(unique_name)?;
-    let (tree, summary) = recipe_tree(view, unique_name).unwrap_or_default();
     Some(CraftDetails {
         incarnon: incarnon_of(item, &view.account.inventory.adapted_incarnons()),
         progenitor_copies: progenitor_copies(view)
             .remove(unique_name)
             .unwrap_or_default(),
-        tree,
-        summary,
+        recipe: recipe_tree(view, unique_name),
     })
 }
 
@@ -376,7 +371,7 @@ mod tests {
     }
 
     fn tree_of(fixture: &Fixture, unique_name: &str) -> Vec<CraftNode> {
-        details(&fixture.view(), unique_name).unwrap().tree
+        recipe_tree(&fixture.view(), unique_name).unwrap().nodes
     }
 
     #[test]
@@ -510,13 +505,13 @@ mod tests {
     #[test]
     fn summary_credits_and_time() {
         let empty = stocked(&[], &[]);
-        let bare = details(&empty.view(), DUAL_KAMAS).unwrap();
+        let bare = recipe_tree(&empty.view(), DUAL_KAMAS).unwrap();
         assert_eq!(bare.summary.credits, 60_000);
         assert_eq!(bare.summary.build_secs, 129_600);
         assert_eq!(bare.summary.shortest_secs, 86_400);
 
         let both_kamas = stocked(&[("Melee", SINGLE_KAMA), ("Melee", SINGLE_KAMA)], &[]);
-        let stocked = details(&both_kamas.view(), DUAL_KAMAS).unwrap();
+        let stocked = recipe_tree(&both_kamas.view(), DUAL_KAMAS).unwrap();
         assert_eq!(stocked.summary.credits, 20_000);
         assert_eq!(stocked.summary.build_secs, 43_200);
         assert_eq!(stocked.summary.shortest_secs, 43_200);
@@ -525,7 +520,7 @@ mod tests {
     #[test]
     fn summary_shopping_list() {
         let empty = stocked(&[], &[]);
-        let bare = details(&empty.view(), DUAL_KAMAS).unwrap();
+        let bare = recipe_tree(&empty.view(), DUAL_KAMAS).unwrap();
         let named = |list: &[NeededItem]| -> Vec<(String, i64)> {
             list.iter()
                 .map(|needed| (needed.name.clone(), needed.amount))
@@ -572,7 +567,7 @@ mod tests {
         );
 
         let both_kamas = stocked(&[("Melee", SINGLE_KAMA), ("Melee", SINGLE_KAMA)], &[]);
-        let stocked = details(&both_kamas.view(), DUAL_KAMAS).unwrap();
+        let stocked = recipe_tree(&both_kamas.view(), DUAL_KAMAS).unwrap();
         assert!(
             !named(&stocked.summary.blueprints_needed)
                 .iter()
@@ -628,10 +623,10 @@ mod tests {
     #[test]
     fn lua_lens_summary() {
         let fixture = stocked(&[], &[]);
-        let lens = details(&fixture.view(), LUA_LENS).unwrap();
+        let lens = recipe_tree(&fixture.view(), LUA_LENS).unwrap();
         let morphics = child(
             &child(
-                &child(&child(&lens.tree, EIDOLON_LENS).children, GREATER_LENS).children,
+                &child(&child(&lens.nodes, EIDOLON_LENS).children, GREATER_LENS).children,
                 FORMA_ITEM,
             )
             .children,
@@ -641,5 +636,16 @@ mod tests {
         assert_eq!(lens.summary.credits, 25_000 + 25_000 + 25_000 + 35_000);
         assert_eq!(lens.summary.build_secs, 86_400 * 3 + 82_800);
         assert_eq!(lens.summary.shortest_secs, 86_400 * 3 + 82_800);
+    }
+
+    #[test]
+    fn details_without_a_recipe() {
+        const KUVA_KOHM: &str = "/Lotus/Weapons/Grineer/KuvaLich/LongGuns/Kohm/KuvaKohm";
+        let catalog = fixtures::catalog_of(&format!(
+            r#"[{{"uniqueName":"{KUVA_KOHM}","name":"Kuva Kohm","category":"Primary",
+                 "type":"Shotgun","tradable":false}}]"#
+        ));
+        let fixture = Fixture::new(catalog, fixtures::inventory());
+        assert_eq!(details(&fixture.view(), KUVA_KOHM).unwrap().recipe, None);
     }
 }

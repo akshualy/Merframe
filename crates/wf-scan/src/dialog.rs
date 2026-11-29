@@ -1,12 +1,18 @@
 use wf_mem::MemoryReader;
 
 use crate::lua::{LuaState, LuaTable};
+use crate::shape::ScreenScript;
 
 const DIALOG_SCRIPT: &str = "OnGiftRecipient";
 const ITEM: &str = "ITEM";
 const FINGERPRINT: &str = "UpgradeFingerprint";
 const STORE_ITEM: &str = "StoreItemInfo";
 const FULL_NAME: &str = "FullName";
+pub const RIVEN_DIALOG_SCRIPT: ScreenScript = ScreenScript {
+    function: DIALOG_SCRIPT,
+    locals: &[&[ITEM]],
+    global: None,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DialogRiven {

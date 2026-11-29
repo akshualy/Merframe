@@ -255,7 +255,7 @@ mod tests {
     use crate::catalog::fixtures::{
         self, DUAL_KAMAS, EXCALIBUR, SINGLE_KAMA, at, drop_entries, inventory_with, push_counted,
     };
-    use crate::foundry::details;
+    use crate::foundry::{details, recipe_tree};
     use crate::view::Fixture;
 
     const BANSHEE_PRIME: &str = "/Lotus/Powersuits/Banshee/BansheePrime";
@@ -416,9 +416,9 @@ mod tests {
         assert_eq!(trinity.mastered, Some(true));
         assert!(trinity.prime.is_some());
 
-        let tree = details(&fixture.view(), &excalibur.unique_name)
+        let tree = recipe_tree(&fixture.view(), &excalibur.unique_name)
             .unwrap()
-            .tree;
+            .nodes;
         let cell = tree
             .iter()
             .find(|node| node.name == "Orokin Cell")
@@ -533,9 +533,9 @@ mod tests {
         let excalibur = rows.iter().find(|row| row.name == "Excalibur").unwrap();
         assert!(excalibur.progress.ready_to_build);
         assert!(
-            details(&fixture.view(), &excalibur.unique_name)
+            recipe_tree(&fixture.view(), &excalibur.unique_name)
                 .unwrap()
-                .tree
+                .nodes
                 .iter()
                 .all(|node| node.stocked)
         );

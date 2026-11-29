@@ -168,7 +168,13 @@ pub struct WorldTimer {
 pub struct CraftDetails {
     pub incarnon: Option<FoundryIncarnon>,
     pub progenitor_copies: Vec<FoundryProgenitorCopy>,
-    pub tree: Vec<CraftNode>,
+    pub recipe: Option<CraftRecipeTree>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct CraftRecipeTree {
+    pub nodes: Vec<CraftNode>,
     pub summary: CraftSummary,
 }
 

@@ -532,7 +532,10 @@ impl Core {
         let rewards: Vec<ItemSummary> = screen
             .rewards
             .iter()
-            .map(|reward| self.items.summary(reward))
+            .map(|reward| {
+                self.items
+                    .multiplied_summary(&reward.store_item, reward.count)
+            })
             .collect();
         let events = vec![CoreEvent::RelicRewardScreen {
             relic,
@@ -958,8 +961,8 @@ mod tests {
     use super::*;
     use crate::arbitration_runs::ArbitrationRunStatus;
     use crate::catalog::fixtures::{self, TRINITY_PRIME_SYSTEMS, at, scratch_dir, synced};
-    use crate::events::ScannedTradeItem;
     use crate::events::{CyclePhase, FissureFilter, InventorySummary, TimerAlerts};
+    use crate::events::{ScannedRelicReward, ScannedTradeItem};
     use crate::prices::FixedPrices;
     use crate::reset_checklist::{ResetChecklistProgress, ResetChecklistRowId};
     use crate::resources::{ResourceScope, ResourceSource};
@@ -1421,7 +1424,10 @@ mod tests {
         let open_and_pick = |core: &mut Core| {
             let screen = ScannedRewards {
                 own_relic_type: Some(RELIC.to_owned()),
-                rewards: vec![SYSTEMS.to_owned()],
+                rewards: vec![ScannedRelicReward {
+                    store_item: SYSTEMS.to_owned(),
+                    count: 1,
+                }],
             };
             core.handle_log_event(&LogEvent::RelicRewardScreenOpened, at(2_000_000), 1.0)
                 .unwrap();
@@ -1467,9 +1473,11 @@ mod tests {
                         "/Lotus/Types/Game/Projections/T5VoidProjectionImmortalCPlatinum"
                             .to_owned(),
                     ),
-                    rewards: vec![
-                        "/Lotus/StoreItems/Upgrades/Mods/Immortal/RequiemModA".to_owned(),
-                    ],
+                    rewards: vec![ScannedRelicReward {
+                        store_item: "/Lotus/StoreItems/Upgrades/Mods/Immortal/RequiemModA"
+                            .to_owned(),
+                        count: 1,
+                    }],
                 },
             )
             .unwrap();
@@ -1502,10 +1510,12 @@ mod tests {
                         "/Lotus/Types/Game/Projections/T4VoidProjectionStyanaxPrimeAGold"
                             .to_owned(),
                     ),
-                    rewards: vec![
-                        "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/StyanaxPrimeBlueprint"
-                            .to_owned(),
-                    ],
+                    rewards: vec![ScannedRelicReward {
+                        store_item:
+                            "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/StyanaxPrimeBlueprint"
+                                .to_owned(),
+                        count: 1,
+                    }],
                 },
             )
             .unwrap();

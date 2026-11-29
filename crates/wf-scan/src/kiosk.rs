@@ -1,6 +1,7 @@
 use wf_mem::MemoryReader;
 
 use crate::lua::{LuaState, LuaTable};
+use crate::shape::ScreenScript;
 
 const KIOSK_SCRIPT: &str = "SetOnMarkedToSellFunction";
 const CLIP: &str = "mClipName";
@@ -12,6 +13,11 @@ const NAME: &str = "Name";
 const FULL_NAME: &str = "FullName";
 const COUNT: &str = "Count";
 const PRICE: &str = "SellingPrice";
+pub const DUCAT_KIOSK_SCRIPT: ScreenScript = ScreenScript {
+    function: KIOSK_SCRIPT,
+    locals: &[&[CLIP, GRID_ELEMENTS], &[CLIP, SELL_LIST_ELEMENTS]],
+    global: None,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KioskItem {

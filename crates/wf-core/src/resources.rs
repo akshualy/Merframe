@@ -106,11 +106,11 @@ pub(crate) fn tab(
     let mut counted = 0;
     let mut credits = 0;
     for item in items.iter().filter(|item| selected(item, &held, query)) {
-        let Some((tree, summary)) = foundry::recipe_tree(view, &item.unique_name) else {
+        let Some(recipe) = foundry::recipe_tree(view, &item.unique_name) else {
             continue;
         };
         let mut needed: BTreeMap<&str, (&CraftNode, i64)> = BTreeMap::new();
-        for node in &tree {
+        for node in &recipe.nodes {
             gather(view.catalog, node, 1, &mut needed);
         }
         for (node, amount) in needed.into_values() {
@@ -138,7 +138,7 @@ pub(crate) fn tab(
             });
         }
         counted += 1;
-        credits += summary.credits;
+        credits += recipe.summary.credits;
     }
 
     let mut resources: Vec<ResourceRow> = rows

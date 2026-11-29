@@ -26,20 +26,24 @@ pub(crate) fn open_game(state: &AppState) -> anyhow::Result<(u32, Box<dyn Memory
     Ok((pid, reader))
 }
 
-fn attach(state: &AppState) -> anyhow::Result<Attached> {
+fn attach(state: &AppState) -> anyhow::Result<Option<Attached>> {
     let (_, reader) = open_game(state)?;
     let reader: Arc<dyn MemoryReader> = Arc::from(reader);
-    let lua = LuaState::locate(reader.as_ref())?.context("The game's Lua state was not found")?;
-    Ok(Attached { reader, lua })
+    let lua = LuaState::locate(reader.as_ref())?;
+    Ok(lua.map(|lua| Attached { reader, lua }))
+}
+
+pub(crate) fn located_game(state: &AppState) -> anyhow::Result<Option<Attached>> {
+    let mut game = lock(&state.game);
+    *game = match game.take().filter(Attached::holds) {
+        Some(attached) => Some(attached),
+        None => attach(state)?,
+    };
+    Ok(game.clone())
 }
 
 pub(crate) fn attached_game(state: &AppState) -> anyhow::Result<Attached> {
-    let mut game = lock(&state.game);
-    let attached = match game.take().filter(Attached::holds) {
-        Some(attached) => attached,
-        None => attach(state)?,
-    };
-    Ok(game.insert(attached).clone())
+    located_game(state)?.context("The game's Lua state was not found")
 }
 
 pub(super) async fn attach_or_warn(

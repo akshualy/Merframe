@@ -57,7 +57,13 @@ pub struct InventorySummary {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ScannedRewards {
     pub own_relic_type: Option<String>,
-    pub rewards: Vec<String>,
+    pub rewards: Vec<ScannedRelicReward>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedRelicReward {
+    pub store_item: String,
+    pub count: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

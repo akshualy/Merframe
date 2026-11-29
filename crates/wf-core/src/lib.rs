@@ -48,16 +48,16 @@ pub use error::{CoreError, Result};
 pub use events::{
     ARBITRATION_FORECAST_TRUSTED, AlertSettings, ArbitrationAlert, ArbitrationAlertFilter,
     ArbitrationAlertSettings, ArbitrationSchedule, ArbitrationSlot, CoreEvent, CyclePhase,
-    FissureFilter, FissureInfo, FissureSubtype, InventorySummary, ScannedRewards, ScannedTrade,
-    ScannedTradeItem, TimerAlerts, WorldRewardAlert, WorldRewardAlertChoices,
-    WorldRewardAlertGroup, WorldRewardAlertWeapons, tier_name,
+    FissureFilter, FissureInfo, FissureSubtype, InventorySummary, ScannedRelicReward,
+    ScannedRewards, ScannedTrade, ScannedTradeItem, TimerAlerts, WorldRewardAlert,
+    WorldRewardAlertChoices, WorldRewardAlertGroup, WorldRewardAlertWeapons, tier_name,
 };
 pub use facade::{Core, RelicPlannerTab, StatsTab};
 pub use favourites::Favourites;
 pub use foundry::{
-    CraftDetails, CraftNode, CraftSummary, FoundryComponent, FoundryIncarnon, FoundryItem,
-    FoundryProgenitorBonus, FoundryProgenitorCopy, FoundryTab, Helminth, NeededItem, NodeDrop,
-    OwnedRelic, PendingBuild, Prime, ProgenitorElement, Progress, WorldTimer,
+    CraftDetails, CraftNode, CraftRecipeTree, CraftSummary, FoundryComponent, FoundryIncarnon,
+    FoundryItem, FoundryProgenitorBonus, FoundryProgenitorCopy, FoundryTab, Helminth, NeededItem,
+    NodeDrop, OwnedRelic, PendingBuild, Prime, ProgenitorElement, Progress, WorldTimer,
 };
 pub use identity::{ItemRecord, ItemTable, market_name, market_slug};
 pub use inventory_view::{
