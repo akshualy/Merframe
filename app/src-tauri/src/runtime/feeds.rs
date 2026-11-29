@@ -9,7 +9,10 @@ use tauri::{AppHandle, Runtime};
 use tracing::{debug, info, warn};
 use wf_core::{Core, CoreEvent};
 use wf_market::{Etagged, PriceTable, RivenData, bulk_prices, bulk_riven_data};
-use wf_worldstate::{ARBITRATION_FORECAST_URL, ArbitrationForecast, WorldState, fetch_text};
+use wf_worldstate::{
+    ARBITRATION_FORECAST_URL, ARBITRATION_TIERS_URL, ArbitrationForecast, ArbitrationTiers,
+    WorldState, fetch_text,
+};
 
 use super::{AppEvent, RIVEN_DATA_KEY, dispatch, emit, emit_status, try_blocking};
 use crate::event_feed;
@@ -21,6 +24,7 @@ const PRICE_INTERVAL: Duration = Duration::from_mins(15);
 const RIVEN_INTERVAL: Duration = Duration::from_hours(24);
 const ARBITRATION_FORECAST_KEY: &str = "arbitration_forecast";
 const ARBITRATION_INTERVAL: TimeDelta = TimeDelta::hours(6);
+const ARBITRATION_TIERS_INTERVAL: TimeDelta = TimeDelta::hours(24);
 const ARBITRATION_RETRY_CAP: Duration = Duration::from_hours(1);
 const ARBITRATION_RETRY_STEPS: u32 = 6;
 
@@ -69,19 +73,33 @@ async fn refresh_world_state<R: Runtime>(
 struct StoredArbitrationForecast {
     schedule: String,
     fetched_at: DateTime<Utc>,
+    tier_list: Option<StoredArbitrationTierList>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct StoredArbitrationTierList {
+    text: String,
+    fetched_at: DateTime<Utc>,
 }
 
 impl StoredArbitrationForecast {
     fn load_into(&self, core: &mut Core) -> anyhow::Result<()> {
         let forecast = ArbitrationForecast::parse(&self.schedule)
             .context("Parsing the arbitration forecast")?;
+        let tiers = self
+            .tier_list
+            .as_ref()
+            .map(|list| ArbitrationTiers::parse(&list.text))
+            .transpose()
+            .context("Parsing the arbitration tiers")?
+            .unwrap_or_default();
         info!(
             hours = forecast.hours(),
             nodes = forecast.unique_node_ids().len(),
             fetched_at = %self.fetched_at,
             "Arbitration forecast loaded"
         );
-        core.set_arbitration_forecast(forecast, self.fetched_at);
+        core.set_arbitration_forecast(forecast, tiers, self.fetched_at);
         Ok(())
     }
 }
@@ -92,10 +110,11 @@ pub(super) async fn arbitration_task<R: Runtime>(app: AppHandle<R>, state: Arc<A
     loop {
         let now = Utc::now();
         let due = stored.as_ref().is_none_or(|stored| {
-            now.signed_duration_since(stored.fetched_at) >= ARBITRATION_INTERVAL
+            stored.tier_list.is_none()
+                || now.signed_duration_since(stored.fetched_at) >= ARBITRATION_INTERVAL
         });
         if due {
-            match refresh_arbitration_forecast(&app, &state).await {
+            match refresh_arbitration_forecast(&app, &state, stored.as_ref()).await {
                 Ok(fresh) => {
                     failures = 0;
                     stored = Some(fresh);
@@ -160,6 +179,7 @@ async fn stored_arbitration_forecast(state: &Arc<AppState>) -> Option<StoredArbi
 async fn refresh_arbitration_forecast<R: Runtime>(
     app: &AppHandle<R>,
     state: &Arc<AppState>,
+    previous: Option<&StoredArbitrationForecast>,
 ) -> anyhow::Result<StoredArbitrationForecast> {
     let schedule = fetch_text(&state.http, ARBITRATION_FORECAST_URL)
         .await
@@ -171,9 +191,12 @@ async fn refresh_arbitration_forecast<R: Runtime>(
         anyhow::bail!("The arbitration forecast does not cover the next hour");
     }
 
+    let kept = previous.and_then(|previous| previous.tier_list.clone());
+    let tier_list = arbitration_tier_list(state, kept, now).await;
     let stored = StoredArbitrationForecast {
         schedule,
         fetched_at: now,
+        tier_list,
     };
 
     let mut core = lock(&state.core);
@@ -185,6 +208,33 @@ async fn refresh_arbitration_forecast<R: Runtime>(
 
     emit(app, AppEvent::WorldStateUpdated);
     Ok(stored)
+}
+
+async fn arbitration_tier_list(
+    state: &Arc<AppState>,
+    kept: Option<StoredArbitrationTierList>,
+    now: DateTime<Utc>,
+) -> Option<StoredArbitrationTierList> {
+    let current = kept.as_ref().is_some_and(|list| {
+        now.signed_duration_since(list.fetched_at) < ARBITRATION_TIERS_INTERVAL
+    });
+    if current {
+        return kept;
+    }
+
+    let fetched = fetch_text(&state.http, ARBITRATION_TIERS_URL)
+        .await
+        .and_then(|text| ArbitrationTiers::parse(&text).map(|_| text));
+    match fetched {
+        Ok(text) => Some(StoredArbitrationTierList {
+            text,
+            fetched_at: now,
+        }),
+        Err(error) => {
+            warn!(%error, "Arbitration tiers not refreshed");
+            kept
+        }
+    }
 }
 
 pub(super) async fn price_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) -> ! {

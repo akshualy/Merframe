@@ -4,7 +4,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use wf_worldstate::{
     ArbitrationForecast, ArbitrationForecastHour, ArbitrationNode, ArbitrationTier,
-    arbitration_node,
+    ArbitrationTiers, arbitration_node,
 };
 
 pub const ARBITRATION_FORECAST_TRUSTED: TimeDelta = TimeDelta::hours(24);
@@ -133,12 +133,13 @@ fn minutes_rounded_up(until: TimeDelta) -> i64 {
 
 pub(crate) struct ArbitrationOutlook<'a> {
     pub forecast: &'a ArbitrationForecast,
+    pub tiers: &'a ArbitrationTiers,
     pub settings: &'a ArbitrationAlertSettings,
 }
 
 impl ArbitrationOutlook<'_> {
     fn slot(&self, hour: ArbitrationForecastHour<'_>) -> ArbitrationSlot {
-        let node = arbitration_node(hour.node_id);
+        let node = arbitration_node(hour.node_id, self.tiers);
         let id = format!("{}:{}", hour.starts.timestamp(), hour.node_id);
         ArbitrationSlot {
             favourite: self.settings.favourite_nodes.contains(&node.node_id),
@@ -165,7 +166,7 @@ impl ArbitrationOutlook<'_> {
             .forecast
             .unique_node_ids()
             .into_iter()
-            .map(arbitration_node)
+            .map(|node_id| arbitration_node(node_id, self.tiers))
             .collect();
         nodes.sort_by(|a, b| a.planet.cmp(&b.planet).then_with(|| a.node.cmp(&b.node)));
         Some(ArbitrationSchedule {
@@ -227,6 +228,10 @@ mod tests {
         ArbitrationForecast::parse(fixtures::ARBITRATIONS).unwrap()
     }
 
+    fn tiers() -> ArbitrationTiers {
+        ArbitrationTiers::parse(r#"{"nodes":[{"id":"SolNode64","tier":"D"}]}"#).unwrap()
+    }
+
     fn set(values: &[&str]) -> BTreeSet<String> {
         values.iter().map(|value| (*value).to_owned()).collect()
     }
@@ -236,8 +241,10 @@ mod tests {
         now_ms: i64,
     ) -> Option<ArbitrationSchedule> {
         let forecast = forecast();
+        let tiers = tiers();
         ArbitrationOutlook {
             forecast: &forecast,
+            tiers: &tiers,
             settings,
         }
         .schedule(at(now_ms))
@@ -248,8 +255,10 @@ mod tests {
         now_ms: i64,
     ) -> Vec<(String, bool, i64, bool)> {
         let forecast = forecast();
+        let tiers = tiers();
         ArbitrationOutlook {
             forecast: &forecast,
+            tiers: &tiers,
             settings,
         }
         .due_alerts(at(now_ms))
@@ -329,7 +338,7 @@ mod tests {
 
     #[test]
     fn filter_groups_are_and_within_or() {
-        let umbriel = arbitration_node("SolNode64");
+        let umbriel = arbitration_node("SolNode64", &tiers());
         let favourites = set(&["SolNode64"]);
         let none = BTreeSet::new();
         let filter = ArbitrationAlertFilter::default();
@@ -366,7 +375,7 @@ mod tests {
         assert!(favourites_only.matches(&umbriel, &favourites));
         assert!(!favourites_only.matches(&umbriel, &none));
 
-        let unknown = arbitration_node("SolNode99999");
+        let unknown = arbitration_node("SolNode99999", &tiers());
         assert!(!planet_and_faction.matches(&unknown, &none));
         let lowest = ArbitrationAlertFilter {
             tiers: [ArbitrationTier::F].into_iter().collect(),
@@ -483,11 +492,12 @@ mod tests {
     #[test]
     fn arbitration_alert_once() {
         let forecast = forecast();
+        let tiers = tiers();
         let fetched_at = at(1_727_884_800_000);
         let starts = at(FIRST_HOUR_MS + 2 * HOUR_MS);
         let mut engine = Engine::new(alert_settings());
 
-        let events = engine.handle_arbitrations(&forecast, fetched_at, starts);
+        let events = engine.handle_arbitrations(&forecast, &tiers, fetched_at, starts);
         assert_eq!(events.len(), 1);
         assert!(matches!(
             &events[0],
@@ -496,7 +506,7 @@ mod tests {
         let again = starts + TimeDelta::minutes(1);
         assert!(
             engine
-                .handle_arbitrations(&forecast, fetched_at, again)
+                .handle_arbitrations(&forecast, &tiers, fetched_at, again)
                 .is_empty()
         );
     }
@@ -504,12 +514,13 @@ mod tests {
     #[test]
     fn stale_forecast_is_silent() {
         let forecast = forecast();
+        let tiers = tiers();
         let starts = at(FIRST_HOUR_MS + 2 * HOUR_MS);
         let fetched_long_ago = starts - TimeDelta::hours(25);
         let mut engine = Engine::new(alert_settings());
         assert!(
             engine
-                .handle_arbitrations(&forecast, fetched_long_ago, starts)
+                .handle_arbitrations(&forecast, &tiers, fetched_long_ago, starts)
                 .is_empty()
         );
     }

@@ -1,12 +1,13 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, WorldStateError};
-use crate::nodes::{node_and_planet, node_info, node_name};
+use crate::nodes::{node_and_planet, node_info};
 
 pub const ARBITRATION_FORECAST_URL: &str = "https://browse.wf/arbys.txt";
+pub const ARBITRATION_TIERS_URL: &str = "https://arbi.guide/tierlist.json";
 
 const HOUR_SECS: i64 = 3600;
 const SHORTEST_FORECAST_HOURS: usize = 24;
@@ -144,16 +145,6 @@ pub enum ArbitrationTier {
 }
 
 impl ArbitrationTier {
-    pub fn of(node_id: &str) -> Self {
-        node_name(node_id)
-            .and_then(|name| {
-                ARBITRATION_TIER_NODE_NAMES
-                    .into_iter()
-                    .find(|(_, names)| names.contains(&name))
-            })
-            .map_or(Self::F, |(tier, _)| tier)
-    }
-
     pub fn label(self) -> &'static str {
         match self {
             Self::S => "S",
@@ -167,86 +158,61 @@ impl ArbitrationTier {
     }
 }
 
-const ARBITRATION_TIER_NODE_NAMES: [(ArbitrationTier, &[&str]); 6] = [
-    (
-        ArbitrationTier::S,
-        &[
-            "Tyana Pass (Mars)",
-            "Alator (Mars)",
-            "Callisto (Jupiter)",
-            "Cytherean (Venus)",
-            "Xini (Eris)",
-            "Munio (Deimos)",
-        ],
-    ),
-    (
-        ArbitrationTier::A,
-        &[
-            "Sinai (Jupiter)",
-            "Seimeni (Ceres)",
-            "Casta (Ceres)",
-            "Cinxia (Ceres)",
-        ],
-    ),
-    (
-        ArbitrationTier::B,
-        &[
-            "Spear (Mars)",
-            "Kadesh (Mars)",
-            "Akkad (Eris)",
-            "Kala-azar (Eris)",
-            "Coba (Earth)",
-            "Lith (Earth)",
-            "Sechura (Pluto)",
-            "Larzac (Europa)",
-            "Belenus (Void)",
-            "Taranis (Void)",
-            "Hyf (Deimos)",
-            "Oestrus (Eris)",
-        ],
-    ),
-    (
-        ArbitrationTier::C,
-        &[
-            "Hydron (Sedna)",
-            "Helene (Saturn)",
-            "Ose (Europa)",
-            "Mithra (Void)",
-            "Paimon (Europa)",
-            "Tessera (Venus)",
-            "Odin (Mercury)",
-            "Io (Jupiter)",
-            "Stephano (Uranus)",
-            "Gulliver (Phobos)",
-            "Romula (Venus)",
-            "Proteus (Neptune)",
-            "Outer Terminus (Pluto)",
-        ],
-    ),
-    (
-        ArbitrationTier::D,
-        &[
-            "Umbriel (Uranus)",
-            "Cerberus (Pluto)",
-            "Gaia (Earth)",
-            "Stöfler (Lua)",
-            "Lares (Mercury)",
-        ],
-    ),
-    (
-        ArbitrationTier::Special,
-        &[
-            "Terrorem (Deimos)",
-            "Ani (Void)",
-            "Mot (Void)",
-            "Kappa (Sedna)",
-            "Ur (Uranus)",
-            "Laomedeia (Neptune)",
-            "Apollo (Lua)",
-            "Ganymede (Jupiter)",
-        ],
-    ),
-];
+#[derive(Deserialize)]
+struct ArbitrationTierList {
+    nodes: Vec<ArbitrationTierListNode>,
+}
+
+#[derive(Deserialize)]
+struct ArbitrationTierListNode {
+    id: String,
+    tier: ArbitrationTierListTier,
+}
+
+#[derive(Deserialize)]
+enum ArbitrationTierListTier {
+    S,
+    A,
+    B,
+    C,
+    D,
+    Special,
+    F,
+}
+
+impl From<ArbitrationTierListTier> for ArbitrationTier {
+    fn from(tier: ArbitrationTierListTier) -> Self {
+        match tier {
+            ArbitrationTierListTier::S => Self::S,
+            ArbitrationTierListTier::A => Self::A,
+            ArbitrationTierListTier::B => Self::B,
+            ArbitrationTierListTier::C => Self::C,
+            ArbitrationTierListTier::D => Self::D,
+            ArbitrationTierListTier::Special => Self::Special,
+            ArbitrationTierListTier::F => Self::F,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ArbitrationTiers(HashMap<String, ArbitrationTier>);
+
+impl ArbitrationTiers {
+    pub fn parse(text: &str) -> Result<Self> {
+        let list: ArbitrationTierList =
+            serde_json::from_str(text).map_err(WorldStateError::Tiers)?;
+        Ok(Self(
+            list.nodes
+                .into_iter()
+                .map(|node| (node.id, node.tier.into()))
+                .collect(),
+        ))
+    }
+
+    pub fn of(&self, node_id: &str) -> ArbitrationTier {
+        self.0.get(node_id).copied().unwrap_or(ArbitrationTier::F)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
@@ -260,7 +226,7 @@ pub struct ArbitrationNode {
     pub tier: ArbitrationTier,
 }
 
-pub fn arbitration_node(node_id: &str) -> ArbitrationNode {
+pub fn arbitration_node(node_id: &str, tiers: &ArbitrationTiers) -> ArbitrationNode {
     let info = node_info(node_id);
     let (node, planet) = info
         .and_then(|info| node_and_planet(info.value))
@@ -273,7 +239,7 @@ pub fn arbitration_node(node_id: &str) -> ArbitrationNode {
         planet,
         mission_type: info.map(|info| info.kind).filter(|kind| !kind.is_empty()),
         faction: info.and_then(|info| info.faction),
-        tier: ArbitrationTier::of(node_id),
+        tier: tiers.of(node_id),
     }
 }
 
@@ -288,7 +254,6 @@ mod tests {
 
     use super::fixtures::FORECAST;
     use super::*;
-    use crate::embedded::SOL_NODES;
     use crate::window::fixtures::at;
 
     const FIRST_HOUR_MS: i64 = 1_727_884_800_000;
@@ -375,17 +340,19 @@ mod tests {
         );
     }
 
+    fn tiers() -> ArbitrationTiers {
+        ArbitrationTiers::parse(
+            r#"{"nodes":[{"id":"SolNode64","tier":"D"},{"id":"SolNode450","tier":"Special"}]}"#,
+        )
+        .unwrap()
+    }
+
     #[test]
-    fn tiered_node_names_exist() {
-        for (tier, names) in ARBITRATION_TIER_NODE_NAMES {
-            for name in names {
-                let (node_id, _) = SOL_NODES
-                    .iter()
-                    .find(|(_, node)| node.value == *name)
-                    .unwrap_or_else(|| panic!("{name}"));
-                assert_eq!(ArbitrationTier::of(node_id), tier);
-            }
-        }
+    fn tier_by_node_id() {
+        let tiers = tiers();
+        assert_eq!(tiers.of("SolNode64"), ArbitrationTier::D);
+        assert_eq!(tiers.of("SolNode450"), ArbitrationTier::Special);
+        assert_eq!(tiers.of("SolNode1"), ArbitrationTier::F);
     }
 
     #[test]
@@ -400,14 +367,15 @@ mod tests {
 
     #[test]
     fn nodes_resolve_from_the_table() {
-        let umbriel = arbitration_node("SolNode64");
+        let tiers = tiers();
+        let umbriel = arbitration_node("SolNode64", &tiers);
         assert_eq!(umbriel.node, "Umbriel");
         assert_eq!(umbriel.planet, Some("Uranus"));
         assert_eq!(umbriel.mission_type, Some("Interception"));
         assert_eq!(umbriel.faction, Some("Grineer"));
         assert_eq!(umbriel.tier, ArbitrationTier::D);
 
-        let unknown = arbitration_node("SolNode99999");
+        let unknown = arbitration_node("SolNode99999", &tiers);
         assert_eq!(unknown.node, "SolNode99999");
         assert_eq!(unknown.planet, None);
         assert_eq!(unknown.mission_type, None);
