@@ -262,6 +262,7 @@ export type * from "./VendorWeeklyOffer";
 export type * from "./VosforPackCompletion";
 export type * from "./VosforPackNeededArcane";
 export type * from "./VosforPackRow";
+export type * from "./WindowCloseBehavior";
 export type * from "./WorldOfferOwnership";
 export type * from "./WorldRewardAlert";
 export type * from "./WorldRewardAlertChoices";

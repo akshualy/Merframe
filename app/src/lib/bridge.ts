@@ -197,6 +197,9 @@ export const api = {
     call<Settings>("settings_set", { settings }),
   testNotifications: (settings: Settings) =>
     call<void>("test_notifications", { settings }),
+  trayAvailable: () => call<boolean>("tray_available"),
+  closeWindow: () => call<void>("close_window"),
+  windowCloseDialogOpened: () => call<void>("window_close_dialog_opened"),
   marketLogin: (email: string, password: string) =>
     call<MarketAccount>("market_login", { email, password }),
   marketLogout: () => call<void>("market_logout"),

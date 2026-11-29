@@ -32,6 +32,7 @@ tauri-plugin-process = { workspace = true }
 tauri-plugin-store = { workspace = true }
 tauri-plugin-updater = { workspace = true }
 tauri-plugin-window-state = { workspace = true }
+tauri-plugin-single-instance = { workspace = true }
 tokio = { workspace = true }
 tokio-stream = { workspace = true, features = ["sync"] }
 tracing = { workspace = true }
@@ -60,6 +61,8 @@ windows-sys = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 
 [features]
+default = ["tray-icon"]
+tray-icon = ["tauri/tray-icon"]
 bindings = ["dep:ts-rs", "wf-core/bindings", "wf-data/bindings", "wf-market/bindings", "wf-worldstate/bindings"]
 schema = ["dep:schemars", "wf-core/schema"]
 

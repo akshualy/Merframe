@@ -15,6 +15,7 @@ use crate::reset;
 use crate::runtime::{self, AppEvent};
 use crate::settings::{self, Settings};
 use crate::state::{GameStatus, LOG_FILE, lock, read};
+use crate::tray;
 
 #[tauri::command]
 pub async fn game_status(state: Shared<'_>) -> CommandResult<GameStatus> {
@@ -137,6 +138,22 @@ pub async fn settings_set<R: Runtime>(
     }
 
     Ok(settings)
+}
+
+#[tauri::command]
+pub async fn tray_available() -> bool {
+    tray::available()
+}
+
+#[tauri::command]
+pub async fn close_window<R: Runtime>(window: tauri::Window<R>) -> CommandResult<()> {
+    window.close()?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn window_close_dialog_opened() {
+    tray::acknowledge_ask();
 }
 
 #[tauri::command]

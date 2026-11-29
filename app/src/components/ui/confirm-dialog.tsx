@@ -16,6 +16,7 @@ function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  alternative,
   busy = false,
   destructive = false,
   confirmDisabled = false,
@@ -28,6 +29,7 @@ function ConfirmDialog({
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  alternative?: { label: string; onClick: () => void; pending?: boolean };
   busy?: boolean;
   destructive?: boolean;
   confirmDisabled?: boolean;
@@ -51,10 +53,20 @@ function ConfirmDialog({
           ) : (
             <>
               <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+              {alternative && (
+                <Button
+                  variant="secondary"
+                  pending={alternative.pending}
+                  disabled={busy}
+                  onClick={alternative.onClick}
+                >
+                  {alternative.label}
+                </Button>
+              )}
               <Button
                 variant={destructive ? "destructive" : "default"}
-                pending={busy}
-                disabled={confirmDisabled}
+                pending={busy && !alternative?.pending}
+                disabled={confirmDisabled || busy}
                 onClick={onConfirm}
               >
                 {confirmLabel}

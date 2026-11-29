@@ -33,6 +33,8 @@ pub use preview::toggle_preview;
 pub use riven::riven_item_type;
 #[cfg(target_os = "linux")]
 pub use session::adopt_xwayland;
+#[cfg(target_os = "linux")]
+pub use session::gdk_uses_x11;
 use session::uses_windows;
 pub use session::{OverlaySupport, probe};
 

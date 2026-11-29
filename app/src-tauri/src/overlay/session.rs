@@ -18,11 +18,18 @@ pub enum Session {
     Other,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GdkBackend {
+    X11,
+    Wayland,
+    Other,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Startup {
     pub session: Session,
     pub x_display: Option<u32>,
-    pub gdk_backend_set: bool,
+    pub gdk_backend: Option<GdkBackend>,
     pub overlays_wanted: bool,
     pub adopted: bool,
 }
@@ -57,6 +64,16 @@ pub fn session_of(
     }
 }
 
+pub fn gdk_backend_of(value: &str) -> Option<GdkBackend> {
+    let first = value.split(',').next()?.trim();
+    match first {
+        "" => None,
+        "x11" => Some(GdkBackend::X11),
+        "wayland" => Some(GdkBackend::Wayland),
+        _ => Some(GdkBackend::Other),
+    }
+}
+
 pub fn x_display_number(display: &str) -> Option<u32> {
     let (host, tail) = display.rsplit_once(':')?;
     if !host.is_empty() && host != "unix" {
@@ -77,8 +94,16 @@ impl Startup {
     pub fn adopts_x11(&self) -> bool {
         self.session == Session::LinuxWayland
             && self.x_display.is_some()
-            && !self.gdk_backend_set
+            && self.gdk_backend.is_none()
             && self.overlays_wanted
+    }
+
+    pub fn gdk_uses_x11(&self) -> bool {
+        match self.gdk_backend {
+            Some(GdkBackend::X11) => true,
+            Some(GdkBackend::Wayland) => false,
+            Some(GdkBackend::Other) | None => self.session == Session::LinuxX11 || self.adopted,
+        }
     }
 }
 
@@ -115,7 +140,9 @@ pub fn adopt_xwayland() -> Startup {
     let startup = Startup {
         session: session_from_env(false),
         x_display,
-        gdk_backend_set: std::env::var("GDK_BACKEND").is_ok_and(|value| !value.is_empty()),
+        gdk_backend: std::env::var("GDK_BACKEND")
+            .ok()
+            .and_then(|value| gdk_backend_of(&value)),
         overlays_wanted: crate::settings::wants_overlay_windows(&document),
         adopted: false,
     };
@@ -124,6 +151,11 @@ pub fn adopt_xwayland() -> Startup {
         gdk::set_allowed_backends("x11");
     }
     *STARTUP.get_or_init(|| Startup { adopted, ..startup })
+}
+
+#[cfg(target_os = "linux")]
+pub fn gdk_uses_x11() -> bool {
+    STARTUP.get().is_some_and(Startup::gdk_uses_x11)
 }
 
 pub fn support_for(session: Session) -> OverlaySupport {
@@ -242,11 +274,55 @@ mod tests {
     }
 
     #[test]
+    fn gdk_backend_decides_x11() {
+        assert_eq!(gdk_backend_of("x11,wayland"), Some(GdkBackend::X11));
+        assert_eq!(gdk_backend_of("wayland,x11"), Some(GdkBackend::Wayland));
+        assert_eq!(gdk_backend_of("*"), Some(GdkBackend::Other));
+        assert_eq!(gdk_backend_of(""), None);
+
+        let wayland = Startup {
+            session: Session::LinuxWayland,
+            ..Startup::default()
+        };
+        assert!(!wayland.gdk_uses_x11());
+        assert!(
+            Startup {
+                gdk_backend: Some(GdkBackend::X11),
+                ..wayland
+            }
+            .gdk_uses_x11()
+        );
+        assert!(
+            Startup {
+                adopted: true,
+                ..wayland
+            }
+            .gdk_uses_x11()
+        );
+        assert!(
+            !Startup {
+                session: Session::LinuxX11,
+                gdk_backend: Some(GdkBackend::Wayland),
+                ..wayland
+            }
+            .gdk_uses_x11()
+        );
+        assert!(
+            Startup {
+                session: Session::LinuxX11,
+                gdk_backend: Some(GdkBackend::Other),
+                ..wayland
+            }
+            .gdk_uses_x11()
+        );
+    }
+
+    #[test]
     fn xwayland_adoption() {
         let wayland = Startup {
             session: Session::LinuxWayland,
             x_display: Some(0),
-            gdk_backend_set: false,
+            gdk_backend: None,
             overlays_wanted: true,
             adopted: false,
         };
@@ -267,7 +343,7 @@ mod tests {
         );
         assert!(
             !Startup {
-                gdk_backend_set: true,
+                gdk_backend: Some(GdkBackend::X11),
                 ..wayland
             }
             .adopts_x11()
