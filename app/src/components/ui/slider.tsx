@@ -2,7 +2,8 @@
 
 import { Slider as SliderPrimitive } from "radix-ui";
 import type * as React from "react";
-
+import { useState } from "react";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 function Slider({
@@ -35,4 +36,58 @@ function Slider({
   );
 }
 
-export { Slider };
+function CommittedSlider({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit = "",
+  disabled,
+  className,
+  readoutClassName,
+  onCommit,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+  disabled: boolean;
+  className: string;
+  readoutClassName: string;
+  onCommit: (value: number) => void;
+}) {
+  const [dragged, setDragged] = useState<number | null>(null);
+  const shown = dragged ?? value;
+  return (
+    <div className="flex items-center gap-3">
+      <Label htmlFor={id} className="text-sm">
+        {label}
+      </Label>
+      <Slider
+        id={id}
+        className={className}
+        min={min}
+        max={max}
+        step={step}
+        value={[shown]}
+        disabled={disabled}
+        onValueChange={([next = shown]) => setDragged(next)}
+        onValueCommit={([next = shown]) => {
+          setDragged(null);
+          onCommit(next);
+        }}
+      />
+      <span className={cn("text-muted-foreground text-sm", readoutClassName)}>
+        {shown}
+        {unit}
+      </span>
+    </div>
+  );
+}
+
+export { CommittedSlider, Slider };

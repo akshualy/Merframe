@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { DucateringFilters } from "@/components/ducatering-filters";
 import { SelectField } from "@/components/option-select";
@@ -10,14 +10,13 @@ import {
   RewardSlot,
   RivenSlot,
 } from "@/components/overlay-slots";
-import { Page, Section } from "@/components/page";
+import { Page, Section, WarningNote } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { PositionPicker } from "@/components/ui/position-picker";
-import { Slider } from "@/components/ui/slider";
+import { CommittedSlider } from "@/components/ui/slider";
 import { SwitchField } from "@/components/ui/switch";
 import { api, reportError } from "@/lib/bridge";
-import { cn } from "@/lib/utils";
+import { counted } from "@/lib/format";
 import { useAppStore, useSettings } from "@/stores/app-store";
 import { useOverlayStore } from "@/stores/overlay-store";
 import type {
@@ -97,85 +96,31 @@ function CardControls({
   name,
   enabled,
   disabled,
+  broken = false,
   onEnabled,
   children,
 }: {
   name: string;
   enabled: boolean;
   disabled: boolean;
+  broken?: boolean;
   onEnabled: (enabled: boolean) => void;
   children?: ReactNode;
 }) {
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
-      <SwitchField
-        id={`${name}-enabled`}
-        label="Enabled"
-        checked={enabled}
-        disabled={disabled}
-        onChange={onEnabled}
-      />
-      {children}
-    </div>
-  );
-}
-
-function CommittedSlider({
-  id,
-  label,
-  value,
-  min,
-  max,
-  step,
-  unit = "",
-  disabled,
-  className,
-  readoutClassName,
-  onCommit,
-}: {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  disabled: boolean;
-  className: string;
-  readoutClassName: string;
-  onCommit: (value: number) => void;
-}) {
-  const [dragged, setDragged] = useState<number | null>(null);
-  const shown = dragged ?? value;
-  return (
-    <div className="flex items-center gap-3">
-      <Label htmlFor={id} className="text-sm">
-        {label}
-      </Label>
-      <Slider
-        id={id}
-        className={className}
-        min={min}
-        max={max}
-        step={step}
-        value={[shown]}
-        disabled={disabled}
-        onValueChange={([next = shown]) => setDragged(next)}
-        onValueCommit={([next = shown]) => {
-          setDragged(null);
-          onCommit(next);
-        }}
-      />
-      <span
-        className={cn(
-          "text-muted-foreground text-sm tabular-nums",
-          readoutClassName,
-        )}
-      >
-        {shown}
-        {unit}
-      </span>
-    </div>
+    <>
+      {broken && <WarningNote>Broken due to a game update.</WarningNote>}
+      <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <SwitchField
+          id={`${name}-enabled`}
+          label="Enabled"
+          checked={enabled}
+          disabled={disabled}
+          onChange={onEnabled}
+        />
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -223,6 +168,11 @@ export function OverlaysPage() {
 
   return (
     <Page title="Overlays" quote="overlays">
+      {overlays.broken.length > 0 && (
+        <WarningNote>
+          {`${counted(overlays.broken.length, "overlay is", "overlays are")} broken due to a game update. The next Merframe update will contain fixes.`}
+        </WarningNote>
+      )}
       <Section
         title="Overlay Settings"
         description={renderNote(settings.overlay_mode, status?.overlay_support)}
@@ -292,6 +242,7 @@ export function OverlaysPage() {
         controls={
           <CardControls
             name="reward"
+            broken={overlays.broken.includes("relic_reward")}
             enabled={settings.overlay_relic_reward}
             disabled={!master}
             onEnabled={(enabled) =>
@@ -336,6 +287,7 @@ export function OverlaysPage() {
         controls={
           <CardControls
             name="recommendation"
+            broken={overlays.broken.includes("relic_recommendation")}
             enabled={settings.overlay_relic_recommendation}
             disabled={!master}
             onEnabled={(enabled) =>
@@ -394,6 +346,7 @@ export function OverlaysPage() {
         controls={
           <CardControls
             name="riven"
+            broken={overlays.broken.includes("riven")}
             enabled={settings.overlay_riven}
             disabled={!master}
             onEnabled={(enabled) => saveSettings({ overlay_riven: enabled })}
@@ -413,6 +366,7 @@ export function OverlaysPage() {
           <>
             <CardControls
               name="ducatering"
+              broken={overlays.broken.includes("ducatering")}
               enabled={settings.overlay_ducatering}
               disabled={!master}
               onEnabled={(enabled) =>

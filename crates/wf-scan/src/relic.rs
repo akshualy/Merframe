@@ -2,6 +2,7 @@ use wf_mem::MemoryReader;
 
 use crate::equip::MANAGER_SCRIPT;
 use crate::lua::{LuaState, LuaTable};
+use crate::shape::ScreenScript;
 
 const CATEGORIES: &str = "mUnfilteredCategories";
 const CATEGORY: &str = "Category";
@@ -9,6 +10,11 @@ const ELEMENTS: &str = "mUnfilteredElements";
 const FULL_NAME: &str = "FullName";
 const RELIC_PREFIX: &str = "/Lotus/Types/Game/Projections/T";
 const ERAS: [&str; 5] = ["VoidT1", "VoidT2", "VoidT3", "VoidT4", "VoidT5"];
+pub const RELIC_SELECT_SCRIPT: ScreenScript = ScreenScript {
+    function: MANAGER_SCRIPT,
+    locals: &[&[CATEGORIES, ELEMENTS]],
+    global: None,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RelicScreen {

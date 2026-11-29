@@ -3,7 +3,7 @@ import { useState } from "react";
 import { FilterGrid } from "@/components/filter-grid";
 import { FilterSelect } from "@/components/filter-select";
 import { OptionTabs } from "@/components/option-tabs";
-import { Page, Section } from "@/components/page";
+import { Page, Section, WarningNote } from "@/components/page";
 import { SearchInput } from "@/components/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAsyncData } from "@/hooks/use-async-data";
@@ -34,12 +34,7 @@ import type {
   ArbitrationTier,
 } from "@/types";
 import { useArbitrationMarks } from "./marks";
-import {
-  FavouriteNodesPanel,
-  ForecastNotice,
-  ForecastSource,
-  RemindersPanel,
-} from "./panels";
+import { FavouriteNodesPanel, ForecastSource, RemindersPanel } from "./panels";
 import { ArbitrationRunDialog } from "./run-dialog";
 import { ArbitrationLiveRunCard, ArbitrationRunHistory } from "./runs";
 import { DayList, HeroCards, type SlotMarks } from "./schedule";
@@ -158,7 +153,7 @@ export function ArbitrationsPage() {
       loading={loading && data === null}
       error={error}
     >
-      {notice && <ForecastNotice>{notice}</ForecastNotice>}
+      {notice && <WarningNote>{notice}</WarningNote>}
       <ArbitrationLiveRunCard now={now} />
       <HeroCards
         current={current}

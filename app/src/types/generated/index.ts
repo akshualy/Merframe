@@ -50,6 +50,7 @@ export type * from "./CoreEvent";
 export type * from "./CoreEventEnvelope";
 export type * from "./CraftDetails";
 export type * from "./CraftNode";
+export type * from "./CraftRecipeTree";
 export type * from "./CraftSummary";
 export type * from "./CyclePhase";
 export type * from "./DailyCount";

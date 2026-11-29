@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use tauri::{AppHandle, Runtime};
 use tracing::{debug, warn};
-use wf_core::ScannedRewards;
+use wf_core::{ScannedRelicReward, ScannedRewards};
 use wf_mem::MemoryReader;
 use wf_scan::{LuaState, LuaTable, RelicPicker};
 
@@ -148,7 +148,13 @@ fn reward_screen(
         .and_then(|handle| lock(&state.relic_picks).get(&handle).cloned());
     ScannedRewards {
         own_relic_type,
-        rewards: tiles.into_iter().map(|tile| tile.store_item).collect(),
+        rewards: tiles
+            .into_iter()
+            .map(|tile| ScannedRelicReward {
+                store_item: tile.store_item,
+                count: tile.count,
+            })
+            .collect(),
     }
 }
 

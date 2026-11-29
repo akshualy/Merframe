@@ -1,6 +1,7 @@
 use wf_mem::MemoryReader;
 
 use crate::lua::{LuaState, LuaTable};
+use crate::shape::ScreenScript;
 
 const CHOICE: &str = "OmegaRerollChoice";
 const ITEM_ID: &str = "Id";
@@ -9,6 +10,11 @@ const STATION_SCRIPT: &str = "OnOmegaRerollCommitted";
 const CLIP: &str = "ClipName";
 const SHOWN_CLIP: &str = "Choice1";
 const OFFERED_CLIP: &str = "Choice2";
+pub const RIVEN_STATION_SCRIPT: ScreenScript = ScreenScript {
+    function: STATION_SCRIPT,
+    locals: &[],
+    global: Some(CHOICE),
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StationRiven {

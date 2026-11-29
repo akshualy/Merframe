@@ -22,21 +22,12 @@ import { cn } from "@/lib/utils";
 import type {
   CraftDetails,
   CraftNode,
-  CraftSummary,
   FoundryIncarnon,
   FoundryItem,
   NeededItem,
 } from "@/types";
 import { NodeDetails } from "./node-details";
 import { ProgenitorCopies } from "./progenitor";
-
-const EMPTY_SUMMARY: CraftSummary = {
-  credits: 0,
-  build_secs: 0,
-  shortest_secs: 0,
-  blueprints_needed: [],
-  resources_needed: [],
-};
 
 function duration(seconds: number): string {
   return seconds > 0 ? countdown(seconds) : "-";
@@ -49,15 +40,14 @@ const INCARNON_FIELDS: Record<FoundryIncarnon, [string, string]> = {
 };
 
 function Summary({ details }: { details: CraftDetails }) {
-  const { summary, incarnon, tree } = details;
-  const cost: [string, string][] =
-    tree.length > 0
-      ? [
-          ["Credits", num(summary.credits)],
-          ["Build time", duration(summary.build_secs)],
-          ["Shortest time", duration(summary.shortest_secs)],
-        ]
-      : [];
+  const { recipe, incarnon } = details;
+  const cost: [string, string][] = recipe
+    ? [
+        ["Credits", num(recipe.summary.credits)],
+        ["Build time", duration(recipe.summary.build_secs)],
+        ["Shortest time", duration(recipe.summary.shortest_secs)],
+      ]
+    : [];
   const fields =
     incarnon === null ? cost : [...cost, INCARNON_FIELDS[incarnon]];
 
@@ -240,12 +230,7 @@ export function FoundryTreeDialog({
     api.craftTree,
     (cause): CraftDetails => {
       reportError(cause);
-      return {
-        incarnon: null,
-        progenitor_copies: [],
-        tree: [],
-        summary: EMPTY_SUMMARY,
-      };
+      return { incarnon: null, progenitor_copies: [], recipe: null };
     },
   );
   const [hideCompleted, setHideCompleted] = useState(true);
@@ -254,22 +239,23 @@ export function FoundryTreeDialog({
 
   if (loaded !== null && loaded !== lastLoaded) {
     setLastLoaded(loaded);
-    setSelected(defaultPath(loaded.tree));
+    setSelected(loaded.recipe ? defaultPath(loaded.recipe.nodes) : null);
   }
 
   const details = item === null ? lastLoaded : loaded;
+  const recipe = details?.recipe ?? null;
 
   const selectedNode = useMemo(
-    () => (details && selected ? nodeAt(details.tree, selected) : null),
-    [details, selected],
+    () => (recipe && selected ? nodeAt(recipe.nodes, selected) : null),
+    [recipe, selected],
   );
 
   const selectNeeded = useCallback(
     (uniqueName: string) =>
       setSelected((current) =>
-        details ? (pathOf(details.tree, uniqueName) ?? current) : current,
+        recipe ? (pathOf(recipe.nodes, uniqueName) ?? current) : current,
       ),
-    [details],
+    [recipe],
   );
 
   return (
@@ -290,10 +276,10 @@ export function FoundryTreeDialog({
               <ExternalLinkButton url={item.wiki_url}>Wiki</ExternalLinkButton>
             )}
           </DialogTitle>
-          {details && (details.tree.length > 0 || details.incarnon) && (
+          {details && (recipe || details.incarnon) && (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Summary details={details} />
-              {details.tree.length > 0 && (
+              {recipe && (
                 <CheckboxField
                   id="hideCompleted"
                   checked={hideCompleted}
@@ -309,12 +295,12 @@ export function FoundryTreeDialog({
           {details && <ProgenitorCopies copies={details.progenitor_copies} />}
           {details === null ? (
             <Skeleton className="h-40 w-full" />
-          ) : details.tree.length === 0 ? (
+          ) : recipe === null ? (
             <EmptyNote>This item has no recipe.</EmptyNote>
           ) : (
             <div className="flex flex-col gap-4">
               <Tree
-                nodes={details.tree}
+                nodes={recipe.nodes}
                 hideCompleted={hideCompleted}
                 selected={selected}
                 onSelect={setSelected}
@@ -324,12 +310,12 @@ export function FoundryTreeDialog({
               )}
               <ShoppingList
                 label="Blueprints still to craft"
-                items={details.summary.blueprints_needed}
+                items={recipe.summary.blueprints_needed}
                 onSelect={selectNeeded}
               />
               <ShoppingList
                 label="Resources still to gather"
-                items={details.summary.resources_needed}
+                items={recipe.summary.resources_needed}
                 onSelect={selectNeeded}
               />
             </div>

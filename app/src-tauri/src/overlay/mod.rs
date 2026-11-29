@@ -16,6 +16,7 @@ use crate::settings::{OverlayPlacement, Settings};
 use crate::state::{AppState, lock, read};
 
 mod arbitration;
+mod broken;
 mod game_screen;
 mod preview;
 mod relic;
@@ -28,6 +29,7 @@ mod window;
 pub use arbitration::{
     on_arbitration_run_recorded, on_arbitration_run_updated, show_arbitration_run,
 };
+use broken::{BrokenScreens, OverlayGameScreen, check_screen_script};
 pub use game_screen::OverlayMonitor;
 pub use preview::toggle_preview;
 pub use riven::riven_item_type;
@@ -156,6 +158,7 @@ pub struct Overlays {
     dialog_script: Mutex<Option<wf_scan::LuaTable>>,
     state: Mutex<OverlayState>,
     screens: Mutex<Screens>,
+    broken_screens: Mutex<BrokenScreens>,
     notification_id: AtomicU64,
     notification_queue: Mutex<VecDeque<NotificationTrigger>>,
     windows: Mutex<HashMap<&'static str, WindowLife>>,
@@ -214,6 +217,7 @@ pub fn on_log_event<R: Runtime>(
     match event {
         LogEvent::SquadRewardInfoComplete | LogEvent::RelicRewardsShown => {
             lock(&state.overlays.screens).reward.tiles_shown(at);
+            check_screen_script(app, state, OverlayGameScreen::RelicRewards);
         }
         LogEvent::ConsoleOpened => {
             lock(&state.overlays.screens).game.console_opened(at);
@@ -229,6 +233,7 @@ pub fn on_log_event<R: Runtime>(
             .game
             .set_mission(void_tier.as_deref().and_then(RelicTier::from_modifier)),
         LogEvent::RelicSelectScreenLoaded => {
+            check_screen_script(app, state, OverlayGameScreen::RelicSelect);
             let opened = lock(&state.overlays.screens).relic_select_loaded(at);
             if let Some(generation) = opened {
                 scan_recommendation(app, state, generation);
@@ -260,6 +265,8 @@ pub fn on_log_event<R: Runtime>(
             let Some(item_type) = riven_item_type(item_path) else {
                 return;
             };
+
+            check_screen_script(app, state, OverlayGameScreen::RivenDialog);
             let shown = lock(&state.overlays.screens).riven_line(at);
             if let Some(generation) = shown {
                 show_linked_riven(app, state, item_type, generation);
@@ -267,6 +274,7 @@ pub fn on_log_event<R: Runtime>(
         }
         LogEvent::RivenRerollScreenLoaded => {
             lock(&state.overlays.screens).cycling.screen_loaded(at);
+            check_screen_script(app, state, OverlayGameScreen::RivenStation);
             show_station_selection(app, state);
         }
         LogEvent::ConfirmDialog {
@@ -275,6 +283,9 @@ pub fn on_log_event<R: Runtime>(
             if lock(&state.overlays.screens).cycling.is_open() {
                 arm_station_answer(state, at);
             }
+        }
+        LogEvent::DucatKiosk { visible: true } => {
+            check_screen_script(app, state, OverlayGameScreen::DucatKiosk);
         }
         LogEvent::WindowFocus { focused: true } => follow_game_screen(app, state),
         LogEvent::WindowFocus { focused: false } => follow_game_window(app, state),

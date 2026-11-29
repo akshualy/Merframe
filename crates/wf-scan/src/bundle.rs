@@ -1,18 +1,26 @@
 use wf_mem::MemoryReader;
 
-use crate::lua::{LuaState, LuaTable};
+use crate::lua::{LuaState, LuaTable, LuaValue};
+use crate::shape::ScreenScript;
 
 pub(crate) const REWARD_SCRIPT: &str = "OnVoidRewards";
 pub(crate) const ELEMENTS: &str = "mElements";
 const CLIP: &str = "mClipName";
 const CLIP_NAME: &str = "RewardList.Item";
 pub(crate) const FULL_NAME: &str = "FullName";
+pub(crate) const QUANTITY: &str = "QuantityMultiplier";
+pub const RELIC_REWARDS_SCRIPT: ScreenScript = ScreenScript {
+    function: REWARD_SCRIPT,
+    locals: &[&[ELEMENTS]],
+    global: None,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RewardTile {
     pub slot: u8,
     pub item_type: String,
     pub store_item: String,
+    pub count: u32,
 }
 
 fn clip_slot(clip: &str) -> Option<u8> {
@@ -31,7 +39,15 @@ fn tile<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> Option<Rewar
         slot,
         item_type,
         store_item,
+        count: reward_count(reader, element),
     })
+}
+
+pub(crate) fn reward_count<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> u32 {
+    element
+        .field(reader, QUANTITY)
+        .and_then(LuaValue::whole)
+        .unwrap_or(1)
 }
 
 pub(crate) fn reward_elements<R: MemoryReader + ?Sized>(
@@ -93,6 +109,7 @@ mod tests {
             slot,
             item_type: format!("/Lotus/{path}"),
             store_item: format!("/Lotus/StoreItems/{path}"),
+            count: 1,
         }
     }
 

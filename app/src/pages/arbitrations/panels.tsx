@@ -1,11 +1,4 @@
-import {
-  Bell,
-  ExternalLink,
-  type LucideIcon,
-  Star,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { Bell, ExternalLink, type LucideIcon, Star, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmptyNote, Surface } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -151,15 +144,6 @@ export function RemindersPanel({
         />
       ))}
     </MarkCard>
-  );
-}
-
-export function ForecastNotice({ children }: { children: string }) {
-  return (
-    <div className="text-warning flex items-center gap-2 text-sm">
-      <TriangleAlert className="size-4 shrink-0" />
-      {children}
-    </div>
   );
 }
 

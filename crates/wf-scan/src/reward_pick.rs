@@ -1,9 +1,8 @@
 use wf_mem::MemoryReader;
 
-use crate::bundle::{FULL_NAME, reward_elements};
+use crate::bundle::{FULL_NAME, reward_count, reward_elements};
 use crate::lua::{LuaState, LuaTable, LuaValue};
 
-const QUANTITY: &str = "QuantityMultiplier";
 const PLAYER: &str = "mPlayerInfo";
 const PLAYER_ID: &str = "Id";
 const PLAYER_IS_LOCAL: &str = "IsLocal";
@@ -37,17 +36,14 @@ pub fn picked_relic_reward<R: MemoryReader + ?Sized>(
 
     Some(PickedRelicReward {
         item_type: element.text(reader, FULL_NAME)?,
-        count: element
-            .field(reader, QUANTITY)
-            .and_then(LuaValue::whole)
-            .unwrap_or(1),
+        count: reward_count(reader, *element),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bundle::{ELEMENTS, REWARD_SCRIPT};
+    use crate::bundle::{ELEMENTS, QUANTITY, REWARD_SCRIPT};
     use crate::lua::tests::{Heap, read_with};
 
     const FORMA: &str = "/Lotus/Types/Recipes/Components/FormaBlueprint";
