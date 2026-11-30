@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use gtk::glib::translate::ToGlibPtr;
-use gtk::prelude::{Cast, MonitorExt, WidgetExt};
+use gtk::prelude::{Cast, GtkWindowExt, MonitorExt, WidgetExt};
 use libloading::Library;
 use tauri::{Runtime, WebviewWindow};
 use tracing::{debug, info, warn};
@@ -200,6 +200,7 @@ pub(super) fn attach<R: Runtime>(window: &WebviewWindow<R>, kind: Kind) {
                 height = window.allocated_height(),
                 "Layer surface mapped"
             );
+            repaint_after_map(window, label);
         });
         gtk_window.connect_unmap(move |_| debug!(label, "Layer surface unmapped"));
         info!(label, "Overlay window is a layer surface");
@@ -211,6 +212,31 @@ pub(super) fn attach<R: Runtime>(window: &WebviewWindow<R>, kind: Kind) {
     if let Err(error) = queued {
         warn!(label = kind.label(), %error, "Layer shell queue failed");
     }
+}
+
+/// `WebKit` sometimes draws nothing after a map and the overlay stays invisible.
+/// Resizing by 1px and back forces a redraw.
+fn repaint_after_map(window: &gtk::ApplicationWindow, label: &'static str) {
+    const SETTLE: std::time::Duration = std::time::Duration::from_millis(60);
+
+    let window = window.clone();
+    gtk::glib::timeout_add_local_once(SETTLE, move || {
+        if !window.is_mapped() {
+            return;
+        }
+        let (width, height) = window.size();
+        window.resize(width, height + 1);
+        gtk::glib::timeout_add_local_once(SETTLE, move || {
+            // Something else resized it, leave it alone.
+            let now = window.size();
+            if !window.is_mapped() || (now != (width, height + 1) && now != (width, height)) {
+                return;
+            }
+            window.resize(width, height);
+            window.queue_draw();
+            debug!(label, width, height, "Layer surface repainted after map");
+        });
+    });
 }
 
 /// Layer surfaces can't be moved to x/y directly, so pick the closest monitor and use margins.
