@@ -20,7 +20,7 @@ Merframe displays information about:
  - Trading Analytics
  - Stats
 
-In-game overlays show relic rewards, relic recommendations, riven grades, live Arbitration stats, in-game notifications and Ducatering (selling Prime parts at the Ducat Kiosk). They are available on Windows, X11 and XWayland (This includes Wayland and Hyprland since Proton uses XWayland). For more details, read the [Overlays Wiki page](https://github.com/akshualy/Merframe/wiki/Overlays).
+In-game overlays show relic rewards, relic recommendations, riven grades, live Arbitration stats, in-game notifications and Ducatering (selling Prime parts at the Ducat Kiosk). They are available on Windows, X11, XWayland, and native Wayland compositors with layer-shell support (see [Overlays on Wayland](#overlays-on-wayland)). For more details, read the [Overlays Wiki page](https://github.com/akshualy/Merframe/wiki/Overlays).
 
 Notifications for fissures, rewards, Arbitrations, cycle timers, trades and new conversations are available as normal desktop notifications, in-game pop-ups, and a Discord webhook. For more info, check the [Notifications Wiki page](https://github.com/akshualy/Merframe/wiki/Notifications).
 
@@ -42,6 +42,7 @@ Bug reports, feature requests, and contributions are welcome.
 - [Privacy](#privacy)
 - [How does Merframe work?](#how-does-merframe-work)
 - [On memory (Linux)](#on-memory-linux)
+- [Overlays on Wayland](#overlays-on-wayland)
 - [Credits](#credits)
 - [License](#license)
 
@@ -139,6 +140,18 @@ Memory holds way more than the game shows to a user. Merframe strives to only di
 Merframe reads the memory of the running game through `/proc/<pid>/mem`.
 With `kernel.yama.ptrace_scope` at 0 or 1, the default of most distributions, this works without any setup.
 If Merframe has an error at the top saying `Reading process <pid> is not permitted`, your system is at scope 2 or 3. The [Memory permissions on Linux Wiki page](https://github.com/akshualy/Merframe/wiki/Memory-permissions-on-Linux) has more detail on what to do in these cases.
+
+## Overlays on Wayland
+
+On a Wayland session Merframe picks the first of these that works:
+
+1. **Layer shell (native Wayland).** The overlays become `wlr-layer-shell` surfaces on the overlay layer, so they sit above the game whether it runs natively on Wayland (for example Proton with `PROTON_ENABLE_WAYLAND=1`) or on XWayland. This needs both:
+   - a compositor that offers the `zwlr_layer_shell_v1` protocol: KDE Plasma (KWin), Hyprland, Sway and other wlroots compositors, niri, COSMIC and others. GNOME (Mutter) does not support it.
+   - the [gtk-layer-shell](https://github.com/wmww/gtk-layer-shell) library (`libgtk-layer-shell.so.0`, the GTK 3 version), loaded at runtime. Install it with your package manager, e.g. `gtk-layer-shell` on Arch and Fedora or `libgtk-layer-shell0` on Debian and Ubuntu.
+2. **XWayland.** Without layer shell, Merframe runs itself on XWayland so its overlays can share the X server with a game running there. A game running natively on Wayland can't be overlaid this way.
+3. **In the app.** With no layer shell and no X server, the overlays render in a tab inside Merframe.
+
+When the game runs natively on Wayland, Merframe can't see which monitor its window is on, so the overlays go on the monitor picked in the overlay settings, or else the primary monitor. Set `GDK_BACKEND=x11` to skip layer shell and use XWayland.
 
 ## Credits
 
