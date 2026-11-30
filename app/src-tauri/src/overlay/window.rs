@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder,
 };
 use tracing::{debug, warn};
 
@@ -100,6 +100,22 @@ pub(super) fn bounds_for(
 }
 
 pub(super) fn place<R: Runtime>(window: &WebviewWindow<R>, target: ScaledBounds) {
+    #[cfg(target_os = "linux")]
+    if super::session::uses_layer_shell() {
+        // Use logical size, tao gets the scale wrong before the window is shown.
+        let placed = window
+            .set_size(LogicalSize::new(
+                target.bounds.width / target.scale,
+                target.bounds.height / target.scale,
+            ))
+            .and_then(|()| window.set_zoom(1.0 / target.scale));
+        if let Err(error) = placed {
+            warn!(label = window.label(), %error, "Overlay window resize failed");
+        }
+        super::layer_shell::place(window, target);
+        return;
+    }
+
     let Bounds {
         width,
         height,
@@ -140,8 +156,13 @@ pub(super) fn reveal<R: Runtime>(app: &AppHandle<R>, kind: Kind) {
         debug!(label = kind.label(), "No overlay window to show");
         return;
     };
+    debug!(label = kind.label(), "Overlay shown");
     if let Err(error) = window.show() {
         warn!(label = kind.label(), %error, "Overlay show failed");
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if super::session::uses_layer_shell() {
         return;
     }
     if let Err(error) = window.set_always_on_top(true) {
@@ -171,10 +192,16 @@ pub(super) fn open<R: Runtime>(app: &AppHandle<R>, kind: Kind, target: ScaledBou
     .build();
     match built {
         Ok(window) => {
+            #[cfg(target_os = "linux")]
+            if super::session::uses_layer_shell() {
+                super::layer_shell::attach(&window, kind);
+            }
             place(&window, target);
 
             #[cfg(target_os = "linux")]
-            bypass_window_manager(&window, kind);
+            if !super::session::uses_layer_shell() {
+                bypass_window_manager(&window, kind);
+            }
             #[cfg(not(target_os = "linux"))]
             click_through(&window, kind);
         }

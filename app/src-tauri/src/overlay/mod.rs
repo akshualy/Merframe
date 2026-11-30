@@ -18,6 +18,8 @@ use crate::state::{AppState, lock, read};
 mod arbitration;
 mod broken;
 mod game_screen;
+#[cfg(target_os = "linux")]
+mod layer_shell;
 mod preview;
 mod relic;
 mod riven;

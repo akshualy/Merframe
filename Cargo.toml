@@ -28,6 +28,8 @@ notify-rust = "4"
 gdk = "0.19"
 gtk = "0.19"
 x11rb = "0.13"
+libloading = "0.8"
+wayland-client = "0.31"
 windows-sys = { version = "0.61", features = [
     "Win32_System_Memory",
     "Win32_System_Diagnostics_ToolHelp",
