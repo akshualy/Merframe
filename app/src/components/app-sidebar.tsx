@@ -1,104 +1,102 @@
-import type { LucideIcon } from "lucide-react";
-import {
-  Anvil,
-  Boxes,
-  ChartCandlestick,
-  ChartPie,
-  Globe,
-  Handshake,
-  Info,
-  ListTodo,
-  Pickaxe,
-  PictureInPicture2,
-  Settings,
-} from "lucide-react";
+import { Info, Pencil, Settings } from "lucide-react";
 import { NavLink } from "react-router";
 import { BrandBar } from "@/components/brand-bar";
-import { type GameIconName, LucideSlotGameIcon } from "@/components/game-icon";
+import { SidebarEditor } from "@/components/sidebar-editor";
+import {
+  SIDEBAR_PAGES,
+  type SidebarLink,
+  SidebarLinkIcon,
+} from "@/components/sidebar-pages";
 import { cn } from "@/lib/utils";
-import { useSettings } from "@/stores/app-store";
+import { useAppStore, useSettings } from "@/stores/app-store";
+import type { SidebarEntry, SidebarPage } from "@/types";
 
-const NAV_GROUPS = [
-  [
-    { to: "/world", label: "World", icon: Globe },
-    { to: "/reset-checklist", label: "Reset Checklist", icon: ListTodo },
-    { to: "/arbitrations", label: "Arbitrations", icon: "arbitration" },
-    { to: "/overlays", label: "Overlays", icon: PictureInPicture2 },
-  ],
-  [
-    { to: "/inventory", label: "Inventory", icon: Boxes },
-    { to: "/foundry", label: "Foundry", icon: Anvil },
-    { to: "/resources", label: "Resources", icon: Pickaxe },
-    { to: "/mastery", label: "Mastery", icon: "mastered" },
-    { to: "/relics", label: "Relic Planner", icon: "relic" },
-  ],
-  [
-    { to: "/rivens", label: "Riven Explorer", icon: "riven" },
-    { to: "/market", label: "Market", icon: Handshake },
-    { to: "/analytics", label: "Trading Analytics", icon: ChartCandlestick },
-    { to: "/stats", label: "Stats", icon: ChartPie },
-  ],
-] as const;
-
-const FOOTER_NAV = [
+const FOOTER_NAV: SidebarLink[] = [
   { to: "/settings", label: "Settings", icon: Settings },
   { to: "/about", label: "About", icon: Info },
-] as const;
+];
 
-function Item({
-  to,
-  label,
-  icon: Icon,
-}: {
-  to: string;
-  label: string;
-  icon: LucideIcon | GameIconName;
-}) {
+const SIDEBAR_ITEM_CLASS =
+  "text-foreground hover:bg-secondary/60 hover:text-accent flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-bold transition-colors duration-200";
+
+function shownGroups(entries: SidebarEntry[]): SidebarPage[][] {
+  let group: SidebarPage[] = [];
+  const groups = [group];
+  for (const entry of entries) {
+    if (entry.kind === "separator") {
+      group = [];
+      groups.push(group);
+    } else if (!entry.hidden) {
+      group.push(entry.page);
+    }
+  }
+
+  return groups.filter((pages) => pages.length > 0);
+}
+
+function Item({ to, label, icon }: SidebarLink) {
   return (
     <NavLink
       to={to}
       className={({ isActive }) =>
         cn(
-          "text-foreground hover:bg-secondary/60 hover:text-accent flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-bold transition-colors duration-200",
+          SIDEBAR_ITEM_CLASS,
           isActive && "bg-secondary text-primary hover:text-primary",
         )
       }
     >
-      {typeof Icon === "string" ? (
-        <LucideSlotGameIcon name={Icon} />
-      ) : (
-        <Icon className="size-4 shrink-0" />
-      )}
+      <SidebarLinkIcon icon={icon} />
       <span className="truncate">{label}</span>
     </NavLink>
   );
 }
 
 export function AppSidebar() {
-  const statsTab = useSettings().stats_tab_enabled;
+  const entries = useSettings().sidebar;
+  const settingsEditor = useAppStore((state) => state.settingsEditor);
+  const setSettingsEditor = useAppStore((state) => state.setSettingsEditor);
 
   return (
     <aside className="bg-card flex w-60 shrink-0 flex-col border-r">
       <BrandBar />
-      <nav className="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
-        {NAV_GROUPS.map((group) => (
-          <div
-            key={group[0].to}
-            className="flex flex-col gap-1 not-first:border-t not-first:pt-2"
-          >
-            {group
-              .filter((entry) => statsTab || entry.to !== "/stats")
-              .map((entry) => (
-                <Item key={entry.to} {...entry} />
-              ))}
+      {settingsEditor === "sidebar" ? (
+        <SidebarEditor
+          entries={entries}
+          onClose={() => setSettingsEditor(null)}
+        />
+      ) : (
+        <>
+          <nav className="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
+            {shownGroups(entries).map((group) => (
+              <div
+                key={group[0]}
+                className="flex flex-col gap-1 not-first:border-t not-first:pt-2"
+              >
+                {group.map((page) => (
+                  <Item key={page} {...SIDEBAR_PAGES[page]} />
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="flex flex-col gap-1 border-t p-3">
+            {FOOTER_NAV.map((entry) => (
+              <Item key={entry.to} {...entry} />
+            ))}
+            <button
+              type="button"
+              className={cn(
+                SIDEBAR_ITEM_CLASS,
+                "cursor-pointer disabled:pointer-events-none disabled:opacity-50",
+              )}
+              disabled={settingsEditor === "page"}
+              onClick={() => setSettingsEditor("sidebar")}
+            >
+              <Pencil className="size-4 shrink-0" />
+              <span className="truncate">Edit Sidebar</span>
+            </button>
           </div>
-        ))}
-      </nav>
-      <div className="flex flex-col gap-1 border-t p-3">
-        {FOOTER_NAV.map((entry) => (
-          <Item key={entry.to} {...entry} />
-        ))}
-      </div>
+        </>
+      )}
     </aside>
   );
 }

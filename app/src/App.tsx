@@ -207,16 +207,7 @@ function Shell({
                 <Route path="/resources" element={<ResourcesPage />} />
                 <Route path="/market" element={<MarketPage />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
-                <Route
-                  path="/stats"
-                  element={
-                    settings.stats_tab_enabled ? (
-                      <StatsPage />
-                    ) : (
-                      <Navigate to="/world" replace />
-                    )
-                  }
-                />
+                <Route path="/stats" element={<StatsPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="*" element={<Navigate to="/world" replace />} />

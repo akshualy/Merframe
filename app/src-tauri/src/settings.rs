@@ -17,6 +17,7 @@ use wf_core::{
 use wf_market::{OrderType, Reach, Session, TraderStatus, UserStatus};
 
 use crate::market::MarketPresenceChoice;
+use crate::sidebar::SidebarSettings;
 use crate::state::{AppState, lock, write};
 
 pub const STORE_FILE: &str = "merframe.json";
@@ -171,6 +172,8 @@ pub struct Settings {
     pub event_feed: EventFeedSettings,
     #[serde(flatten)]
     pub reset_checklist: ResetChecklistSettings,
+    #[serde(flatten)]
+    pub sidebar: SidebarSettings,
     #[serde(default)]
     pub first_start_disclosure: FirstStartDisclosure,
 }
@@ -394,7 +397,6 @@ pub struct LastTradeSettings {
 pub struct InventorySettings {
     pub include_founders_items: Option<bool>,
     pub include_forma_ranks: bool,
-    pub stats_tab_enabled: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -522,6 +524,7 @@ impl Default for Settings {
             window_close_behavior: WindowCloseBehavior::default(),
             event_feed: EventFeedSettings::default(),
             reset_checklist: ResetChecklistSettings::default(),
+            sidebar: SidebarSettings::default(),
             first_start_disclosure: FirstStartDisclosure::Pending,
         }
     }
@@ -589,7 +592,6 @@ impl Default for InventorySettings {
         Self {
             include_founders_items: None,
             include_forma_ranks: true,
-            stats_tab_enabled: true,
         }
     }
 }
@@ -989,7 +991,6 @@ mod tests {
         assert_eq!(settings.market.last_trade, LastTradeSettings::default());
         assert_eq!(settings.inventory.include_founders_items, None);
         assert!(settings.inventory.include_forma_ranks);
-        assert!(settings.inventory.stats_tab_enabled);
         assert_eq!(
             settings.sale_safety.sale_safety_keep,
             SaleSafetyKeep::Unmastered
@@ -1114,7 +1115,7 @@ mod tests {
                 "take_rank_into_account":false,"set_part_click":"buy",
                 "market_price_check":false,"market_price_tolerance":25,
                 "include_founders_items":false,"include_forma_ranks":false,
-                "stats_tab_enabled":false,"overlays_enabled":true,
+                "overlays_enabled":true,
                 "overlay_relic_reward":false,"overlay_relic_recommendation":true,"overlay_riven":false,
                 "overlay_relic_reward_placement":"bottom_left",
                 "overlay_relic_recommendation_placement":"centre","overlay_riven_placement":"bottom_right",
@@ -1151,7 +1152,6 @@ mod tests {
         assert_eq!(stored.world_state_interval_minutes, 7);
         assert_eq!(stored.inventory.include_founders_items, Some(false));
         assert!(!stored.inventory.include_forma_ranks);
-        assert!(!stored.inventory.stats_tab_enabled);
         assert!(!stored.toasts.toasts_enabled);
         assert_eq!(stored.toasts.toast_position, ToastPosition::TopCentre);
         assert!(stored.toasts.toasts_in_game);
@@ -1210,7 +1210,7 @@ mod tests {
     fn flipped_defaults_stay_off() {
         let stored: Settings = serde_json::from_str(
             r#"{"windows_notifications_enabled":false,"sound_notifications_enabled":false,
-                "notification_only_background":false,"stats_tab_enabled":false,
+                "notification_only_background":false,
                 "overlays_enabled":false,"overlay_relic_reward":false,
                 "overlay_relic_recommendation":false,"overlay_riven":false}"#,
         )
@@ -1218,7 +1218,6 @@ mod tests {
         assert!(!stored.notifications.windows_notifications_enabled);
         assert!(!stored.notifications.sound_notifications_enabled);
         assert!(!stored.notifications.notification_only_background);
-        assert!(!stored.inventory.stats_tab_enabled);
         assert!(!stored.overlays.overlays_enabled);
         assert!(!stored.overlays.shown.overlay_relic_reward);
         assert!(!stored.overlays.shown.overlay_relic_recommendation);
@@ -1462,7 +1461,6 @@ mod tests {
     fn partial_document() {
         let stored: Settings = serde_json::from_str(r#"{"market_poll_minutes":10}"#).unwrap();
         assert!(stored.notifications.windows_notifications_enabled);
-        assert!(stored.inventory.stats_tab_enabled);
         assert_eq!(stored.discord.discord_message_template, DISCORD_TEMPLATE);
     }
 

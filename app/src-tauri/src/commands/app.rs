@@ -14,6 +14,7 @@ use crate::overlay;
 use crate::reset;
 use crate::runtime::{self, AppEvent};
 use crate::settings::{self, Settings};
+use crate::sidebar::{SidebarEntry, SidebarSettings};
 use crate::state::{GameStatus, LOG_FILE, lock, read};
 use crate::tray;
 
@@ -110,6 +111,11 @@ pub async fn export<R: Runtime>(
 pub async fn pick_log_file<R: Runtime>(app: AppHandle<R>) -> CommandResult<Option<String>> {
     let picked = pick_log(&app, "Choose EE.log").await?;
     Ok(picked.map(|path| path.display().to_string()))
+}
+
+#[tauri::command]
+pub fn sidebar_default() -> Vec<SidebarEntry> {
+    SidebarSettings::default().sidebar
 }
 
 #[tauri::command]

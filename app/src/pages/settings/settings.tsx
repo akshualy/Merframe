@@ -7,12 +7,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTabParam } from "@/hooks/use-tab-param";
 import { api, reportError } from "@/lib/bridge";
 import { notify } from "@/lib/toast";
-import { scrollToSection } from "@/lib/utils";
+import { cn, scrollToSection } from "@/lib/utils";
 import { useAppStore, useSettings } from "@/stores/app-store";
 import type { Settings } from "@/types";
 import { ArbitrationAlertSettingsSection } from "./arbitrations";
 import { DangerZone } from "./danger-zone";
-import { PricesAndData, StatsTabSetting, UpdateCheckSetting } from "./data";
+import { PricesAndData, UpdateCheckSetting } from "./data";
 import { DisplaySetting } from "./display";
 import { EventFeed } from "./feed";
 import { FissureAlerts } from "./fissures";
@@ -80,10 +80,25 @@ export function SettingsPage() {
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(stored);
 
+  const settingsEditor = useAppStore((state) => state.settingsEditor);
+  const setSettingsEditor = useAppStore((state) => state.setSettingsEditor);
+  useEffect(() => {
+    if (!dirty || useAppStore.getState().settingsEditor === "sidebar") {
+      return;
+    }
+
+    setSettingsEditor("page");
+    return () => setSettingsEditor(null);
+  }, [dirty, setSettingsEditor]);
+
   return (
     <Page title="Settings" quote="settings">
       <Tabs
-        className="flex-row flex-wrap items-center gap-6"
+        className={cn(
+          "flex-row flex-wrap items-center gap-6",
+          settingsEditor === "sidebar" && "opacity-50",
+        )}
+        inert={settingsEditor === "sidebar"}
         value={tab}
         onValueChange={setTab}
       >
@@ -117,7 +132,6 @@ export function SettingsPage() {
         </div>
         <TabsContent value="general" className={TAB_CONTENT}>
           <DisplaySetting draft={draft} patch={patch} />
-          <StatsTabSetting draft={draft} patch={patch} />
           <UpdateCheckSetting draft={draft} patch={patch} />
           <TraySetting draft={draft} patch={patch} />
           <EventFeed draft={draft} patch={patch} />

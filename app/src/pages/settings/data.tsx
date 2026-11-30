@@ -242,29 +242,6 @@ export function PricesAndData({
   );
 }
 
-export function StatsTabSetting({
-  draft,
-  patch,
-}: {
-  draft: Settings;
-  patch: Patch;
-}) {
-  return (
-    <Section
-      title="Stats"
-      description="This page shows charts of all local data Merframe stores for the current account."
-    >
-      <SwitchRow
-        checked={draft.stats_tab_enabled}
-        onChange={(checked) => patch({ stats_tab_enabled: checked })}
-        hint="This just hides the page, the data will still be stored locally."
-      >
-        Show the Stats tab
-      </SwitchRow>
-    </Section>
-  );
-}
-
 export function UpdateCheckSetting({
   draft,
   patch,
