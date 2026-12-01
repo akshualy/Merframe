@@ -50,6 +50,7 @@ import type {
   RivensTab,
   SaleSafetySettings,
   Settings,
+  SidebarEntry,
   StatsItemHistory,
   StatsTab,
   StoredTrade,
@@ -193,6 +194,7 @@ export const api = {
   exportBundle: () => call<string | null>("export"),
   pickLogFile: () => call<string | null>("pick_log_file"),
   settingsGet: () => call<Settings>("settings_get"),
+  sidebarDefault: () => call<SidebarEntry[]>("sidebar_default"),
   settingsSet: (settings: Settings) =>
     call<Settings>("settings_set", { settings }),
   testNotifications: (settings: Settings) =>

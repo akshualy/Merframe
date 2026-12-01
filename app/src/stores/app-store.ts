@@ -4,6 +4,8 @@ import { create } from "zustand";
 import { api, errorMessage } from "@/lib/bridge";
 import type { GameStatus, Settings, WorldStateView } from "@/types";
 
+export type SettingsEditor = "sidebar" | "page";
+
 interface AppState {
   ready: boolean;
   bootError: string | null;
@@ -11,6 +13,7 @@ interface AppState {
   world: WorldStateView | null;
   settings: Settings | null;
   update: Update | null;
+  settingsEditor: SettingsEditor | null;
   setReady: (ready: boolean) => void;
   setBootError: (message: string | null) => void;
   setStatus: (status: GameStatus) => void;
@@ -18,6 +21,7 @@ interface AppState {
   setSettings: (settings: Settings) => void;
   saveSettings: (patch: Partial<Settings>) => Promise<string | null>;
   setUpdate: (update: Update | null) => void;
+  setSettingsEditor: (settingsEditor: SettingsEditor | null) => void;
 }
 
 function started(settings: Settings | null): Settings {
@@ -35,6 +39,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   world: null,
   settings: null,
   update: null,
+  settingsEditor: null,
   setReady: (ready) => set({ ready }),
   setBootError: (bootError) => set({ bootError }),
   setStatus: (status) => set({ status }),
@@ -56,6 +61,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
   setUpdate: (update) => set({ update }),
+  setSettingsEditor: (settingsEditor) => set({ settingsEditor }),
 }));
 
 export function useSettings(): Settings {

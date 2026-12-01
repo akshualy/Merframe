@@ -14,6 +14,7 @@ pub mod overlay;
 mod reset;
 pub mod runtime;
 pub mod settings;
+pub mod sidebar;
 pub mod state;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -149,6 +150,7 @@ fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool {
         commands::app::pick_log_file,
         commands::app::settings_get,
         commands::app::settings_set,
+        commands::app::sidebar_default,
         commands::app::tray_available,
         commands::app::close_window,
         commands::app::window_close_dialog_opened,
