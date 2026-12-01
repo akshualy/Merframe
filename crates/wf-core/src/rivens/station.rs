@@ -104,6 +104,7 @@ impl Grader<'_> {
             image_name: item.and_then(|item| item.image_name.clone()),
             disposition,
             disposition_weapon,
+            trash_price: weapon.trash_price,
             unveiled: false,
             rank: 0,
             rank_required: None,

@@ -2,13 +2,9 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Amount } from "@/components/currency";
 import { FavouriteStar } from "@/components/favourite-star";
 import { GameIcon, relicTierIcon } from "@/components/game-icon";
+import { HeaderHint } from "@/components/header-hint";
 import { Badge } from "@/components/ui/badge";
 import { Hint } from "@/components/ui/hint";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { num, percent, plat } from "@/lib/format";
 import { REFINEMENTS, refinementTone } from "@/lib/relics";
 import { cn } from "@/lib/utils";
@@ -45,19 +41,6 @@ export function rewardViews(
 
 export function searchValue(row: PlannerRow): string {
   return `${row.plan.relic} ${row.plan.rewards.map((reward) => reward.name).join(" ")}`;
-}
-
-function HeaderHint({ label, hint }: { label: string; hint: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="underline decoration-dotted underline-offset-4">
-          {label}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{hint}</TooltipContent>
-    </Tooltip>
-  );
 }
 
 export function plannerColumns(

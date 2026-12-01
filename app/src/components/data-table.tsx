@@ -20,6 +20,7 @@ import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Pagination } from "@/components/pagination";
 import { SearchInput } from "@/components/search-input";
 import { CheckboxMenu } from "@/components/ui/checkbox-menu";
+import { Dash } from "@/components/ui/dash";
 import {
   Table,
   TableBody,
@@ -61,6 +62,26 @@ interface DataTableProps<TData, TValue> {
   fixedPageSize?: number;
   initialPageSize?: number;
   resetKey?: string;
+}
+
+export function sortedLastWhenUnknown<TData>(
+  id: string,
+  header: ColumnDef<TData>["header"],
+  value: (row: TData) => number | null,
+  cell: (value: number) => ReactNode,
+  label?: string,
+): ColumnDef<TData> {
+  return {
+    id,
+    header,
+    meta: { numeric: true, label },
+    accessorFn: (row) => value(row) ?? undefined,
+    sortUndefined: "last",
+    cell: ({ row }) => {
+      const known = value(row.original);
+      return known === null ? <Dash /> : cell(known);
+    },
+  };
 }
 
 function columnLabel<TData, TValue>(column: Column<TData, TValue>): string {

@@ -162,6 +162,7 @@ pub struct RivenRow {
     pub image_name: Option<String>,
     pub disposition: Option<f64>,
     pub disposition_weapon: Option<String>,
+    pub trash_price: Option<u32>,
     pub unveiled: bool,
     pub rank: u32,
     pub rank_required: Option<u32>,

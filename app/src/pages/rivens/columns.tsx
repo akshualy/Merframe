@@ -1,7 +1,10 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Tag } from "lucide-react";
+import { Amount } from "@/components/currency";
+import { sortedLastWhenUnknown } from "@/components/data-table";
 import { PolarityIcon } from "@/components/game-icon";
 import { GoodRollMarker } from "@/components/good-roll";
+import { HeaderHint } from "@/components/header-hint";
 import { ItemImage } from "@/components/item-image";
 import { SplicedMark, SpliceOptions } from "@/components/spliced-mark";
 import { Badge } from "@/components/ui/badge";
@@ -90,6 +93,18 @@ export function rivenColumns(
         row.good_roll === null ? -1 : Number(row.good_roll.matches),
       cell: ({ row }) => <GoodRollMarker view={row.original.good_roll} />,
     },
+    sortedLastWhenUnknown(
+      "trash_price",
+      () => (
+        <HeaderHint
+          label="Trash price"
+          hint="Median lowest price of sold rivens of last week (current prices may differ)"
+        />
+      ),
+      (row) => row.trash_price,
+      (price) => <Amount currency="platinum">{num(price)}</Amount>,
+      "Trash price",
+    ),
     {
       id: "stats",
       header: "Stats",
