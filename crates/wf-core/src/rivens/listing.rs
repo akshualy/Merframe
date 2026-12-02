@@ -130,6 +130,7 @@ mod tests {
             image_name: None,
             disposition: None,
             disposition_weapon: None,
+            trash_price: None,
             unveiled: true,
             rank: 0,
             rank_required: None,

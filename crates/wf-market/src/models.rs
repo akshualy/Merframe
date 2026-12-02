@@ -390,6 +390,7 @@ pub struct RivenWeapon {
     pub riven_type: String,
     pub mod_type: String,
     pub mastery_rank: u32,
+    pub trash_price: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

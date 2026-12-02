@@ -1,12 +1,11 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { type ReactNode, useMemo } from "react";
+import { useMemo } from "react";
 import { Amount } from "@/components/currency";
-import { DataTable } from "@/components/data-table";
+import { DataTable, sortedLastWhenUnknown } from "@/components/data-table";
 import { FilterGrid } from "@/components/filter-grid";
 import { FilterSelect } from "@/components/filter-select";
 import { ItemImage } from "@/components/item-image";
 import { Section } from "@/components/page";
-import { Dash } from "@/components/ui/dash";
 import { Hint } from "@/components/ui/hint";
 import {
   Tooltip,
@@ -94,25 +93,6 @@ function passesOfferFilters(
     (filters.trades === null ||
       (offer.weekly_trades ?? 0) >= Number(filters.trades))
   );
-}
-
-function sortedLastWhenUnknown(
-  id: string,
-  header: string,
-  value: (offer: SyndicateOfferEntry) => number | null,
-  cell: (value: number) => ReactNode,
-): ColumnDef<SyndicateOfferEntry> {
-  return {
-    id,
-    header,
-    meta: { numeric: true },
-    accessorFn: (offer) => value(offer) ?? undefined,
-    sortUndefined: "last",
-    cell: ({ row }) => {
-      const known = value(row.original);
-      return known === null ? <Dash /> : cell(known);
-    },
-  };
 }
 
 const OFFER_COLUMNS: ColumnDef<SyndicateOfferEntry>[] = [

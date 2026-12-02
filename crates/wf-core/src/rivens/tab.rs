@@ -2,6 +2,7 @@ use indexmap::IndexMap;
 use wf_inventory::{Inventory, RivenChallenge, Upgrade};
 
 use super::grading::compat_path;
+use super::station::compat_weapon;
 use super::{Grader, RIVEN_MOD_SUFFIX, RivenRow, RivensTab, VeiledGroup, VeiledRiven};
 use crate::catalog::display_name_from_path;
 use crate::identity::ItemTable;
@@ -175,6 +176,11 @@ impl Grader<'_> {
                 .and_then(|item| item.image_name.clone()),
             disposition,
             disposition_weapon,
+            trash_price: self
+                .table
+                .zip(fingerprint.compat.as_deref())
+                .and_then(|(table, compat)| compat_weapon(table, compat))
+                .and_then(|weapon| weapon.trash_price),
             name: None,
             unveiled: false,
             rank: 0,
@@ -263,6 +269,24 @@ mod tests {
             entry["UpgradeFingerprint"] =
                 serde_json::json!(serde_json::to_string(&fingerprint).unwrap());
         })
+    }
+
+    #[test]
+    fn trash_price_of_the_weapon() {
+        let mut fixture = fixture();
+        let soma = fixture
+            .table
+            .weapons
+            .iter_mut()
+            .find(|weapon| weapon.name == "Soma")
+            .unwrap();
+        soma.trash_price = Some(12);
+
+        let rows = fixture
+            .grader()
+            .rows(&fixtures::inventory(), &MarketListings::default());
+        assert_eq!(by_weapon(&rows, "Soma").trash_price, Some(12));
+        assert_eq!(by_weapon(&rows, "Nepheri").trash_price, None);
     }
 
     #[test]
