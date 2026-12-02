@@ -173,7 +173,7 @@ pub fn available() -> bool {
 #[cfg(target_os = "linux")]
 fn status_notifier_host_registered() -> bool {
     use gtk::gio::{self, DBusCallFlags};
-    use gtk::glib::{ToVariant as _, Variant};
+    use gtk::glib::{Variant, prelude::ToVariant as _};
 
     const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 

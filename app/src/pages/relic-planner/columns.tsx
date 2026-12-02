@@ -1,5 +1,5 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { Amount } from "@/components/currency";
+import type { DataTableColumn } from "@/components/data-table";
 import { FavouriteStar } from "@/components/favourite-star";
 import { GameIcon, relicTierIcon } from "@/components/game-icon";
 import { HeaderHint } from "@/components/header-hint";
@@ -46,8 +46,8 @@ export function searchValue(row: PlannerRow): string {
 export function plannerColumns(
   squadSize: number,
   showWanted: boolean,
-): ColumnDef<PlannerRow>[] {
-  const list: ColumnDef<PlannerRow>[] = [
+): DataTableColumn<PlannerRow>[] {
+  const list: DataTableColumn<PlannerRow>[] = [
     {
       id: "relic",
       header: "Relic",

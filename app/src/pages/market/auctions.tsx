@@ -1,6 +1,5 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenuItem,
@@ -64,7 +63,7 @@ export function AuctionsTable({
   const items = useMarketItemsStore((state) => state.bySlug);
   const [editing, setEditing] = useState<Auction | null>(null);
 
-  const columns = useMemo<ColumnDef<Auction>[]>(
+  const columns = useMemo<DataTableColumn<Auction>[]>(
     () => [
       {
         id: "riven",

@@ -1,9 +1,8 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import type { VariantProps } from "class-variance-authority";
 import { Activity, FileUp, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ArbitrationRunFigures } from "@/components/arbitration-run-figures";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Figure, Figures } from "@/components/figure";
 import { FilterGrid } from "@/components/filter-grid";
 import { FilterSelect } from "@/components/filter-select";
@@ -73,7 +72,7 @@ interface ArbitrationRunFilters {
   source: ArbitrationRunSource | null;
 }
 
-const COLUMNS: ColumnDef<ArbitrationRun>[] = [
+const COLUMNS: DataTableColumn<ArbitrationRun>[] = [
   {
     id: "started_at",
     accessorFn: (run) => run.started_at ?? "",

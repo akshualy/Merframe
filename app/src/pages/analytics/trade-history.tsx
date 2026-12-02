@@ -1,6 +1,5 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { Amount } from "@/components/currency";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumn } from "@/components/data-table";
 import {
   EmptyPanel,
   ErrorNote,
@@ -20,7 +19,7 @@ import { itemColumn, totalValueColumn } from "./columns";
 
 const profitOf = (entry: CategoryStatement) => entry.revenue - entry.expenses;
 
-const CATEGORY_COLUMNS: ColumnDef<CategoryStatement>[] = [
+const CATEGORY_COLUMNS: DataTableColumn<CategoryStatement>[] = [
   {
     id: "category",
     header: "Category",
@@ -55,7 +54,7 @@ const CATEGORY_COLUMNS: ColumnDef<CategoryStatement>[] = [
   },
 ];
 
-const TRADED_COLUMNS: ColumnDef<TradedTotal>[] = [
+const TRADED_COLUMNS: DataTableColumn<TradedTotal>[] = [
   itemColumn(),
   {
     accessorKey: "amount",

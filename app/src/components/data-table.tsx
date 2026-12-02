@@ -1,13 +1,21 @@
 import {
   type Column,
   type ColumnDef,
+  type ColumnVisibilityState,
+  columnFilteringFeature,
+  columnVisibilityFeature,
+  createFilteredRowModel,
+  createSortedRowModel,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
+  globalFilteringFeature,
+  metaHelper,
+  type RowData,
+  rowSortingFeature,
   type SortingState,
-  useReactTable,
-  type VisibilityState,
+  sortFn_alphanumeric,
+  sortFn_text,
+  tableFeatures,
+  useTable,
 } from "@tanstack/react-table";
 import {
   ArrowDown,
@@ -35,17 +43,34 @@ import { counted } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { usePreferencesStore } from "@/stores/preferences-store";
 
-declare module "@tanstack/react-table" {
-  interface ColumnMeta<TData, TValue> {
-    wrap?: boolean;
-    numeric?: boolean;
-    label?: string;
-  }
+interface DataTableColumnMeta {
+  wrap?: boolean;
+  numeric?: boolean;
+  label?: string;
 }
 
-interface DataTableProps<TData, TValue> {
+const features = tableFeatures({
+  columnVisibilityFeature,
+  columnFilteringFeature,
+  globalFilteringFeature,
+  rowSortingFeature,
+  filteredRowModel: createFilteredRowModel(),
+  sortedRowModel: createSortedRowModel(),
+  sortFns: {
+    alphanumeric: sortFn_alphanumeric,
+    text: sortFn_text,
+  },
+  columnMeta: metaHelper<DataTableColumnMeta>(),
+});
+
+export type DataTableColumn<TData extends RowData> = ColumnDef<
+  typeof features,
+  TData
+>;
+
+interface DataTableProps<TData extends RowData> {
   tableId: string;
-  columns: ColumnDef<TData, TValue>[];
+  columns: DataTableColumn<TData>[];
   data: TData[];
   searchPlaceholder?: string;
   searchValue?: (row: TData) => string;
@@ -64,13 +89,13 @@ interface DataTableProps<TData, TValue> {
   resetKey?: string;
 }
 
-export function sortedLastWhenUnknown<TData>(
+export function sortedLastWhenUnknown<TData extends RowData>(
   id: string,
-  header: ColumnDef<TData>["header"],
+  header: DataTableColumn<TData>["header"],
   value: (row: TData) => number | null,
   cell: (value: number) => ReactNode,
   label?: string,
-): ColumnDef<TData> {
+): DataTableColumn<TData> {
   return {
     id,
     header,
@@ -84,7 +109,9 @@ export function sortedLastWhenUnknown<TData>(
   };
 }
 
-function columnLabel<TData, TValue>(column: Column<TData, TValue>): string {
+function columnLabel<TData extends RowData>(
+  column: Column<typeof features, TData>,
+): string {
   const { header, meta } = column.columnDef;
   if (meta?.label) {
     return meta.label;
@@ -92,7 +119,7 @@ function columnLabel<TData, TValue>(column: Column<TData, TValue>): string {
   return typeof header === "string" ? header : column.id;
 }
 
-export function DataTable<TData, TValue>({
+export function DataTable<TData extends RowData>({
   tableId,
   columns,
   data,
@@ -111,7 +138,7 @@ export function DataTable<TData, TValue>({
   fixedPageSize,
   initialPageSize,
   resetKey = "",
-}: DataTableProps<TData, TValue>) {
+}: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [globalFilter, setGlobalFilter] = useState(initialSearch);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -123,7 +150,7 @@ export function DataTable<TData, TValue>({
   const [ownPageSize, setOwnPageSize] = useState(initialPageSize);
   const pageSize = fixedPageSize ?? ownPageSize ?? storedPageSize;
   const hidden = hiddenColumns[tableId];
-  const columnVisibility = useMemo<VisibilityState>(
+  const columnVisibility = useMemo<ColumnVisibilityState>(
     () => Object.fromEntries((hidden ?? []).map((id) => [id, false])),
     [hidden],
   );
@@ -132,7 +159,8 @@ export function DataTable<TData, TValue>({
     columnVisibility[entry.id] !== false;
   const chosenSorting = sorting.every(isColumnShown) ? sorting : initialSorting;
 
-  const table = useReactTable({
+  const table = useTable({
+    features,
     data,
     columns,
     state: {
@@ -153,9 +181,6 @@ export function DataTable<TData, TValue>({
         Object.keys(next).filter((id) => next[id] === false),
       );
     },
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
   });
 
   const shownRows = table.getRowModel().rows;
