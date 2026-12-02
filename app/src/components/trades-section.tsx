@@ -1,7 +1,6 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { Ellipsis } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Section } from "@/components/page";
 import { TradeDialog, type TradeEntry } from "@/components/trade-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -95,7 +94,7 @@ export function TradesSection({
     setEditing(null);
   }, [editing]);
 
-  const columns = useMemo<ColumnDef<StoredTrade>[]>(
+  const columns = useMemo<DataTableColumn<StoredTrade>[]>(
     () => [
       {
         accessorKey: "at",

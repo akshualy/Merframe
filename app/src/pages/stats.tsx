@@ -1,9 +1,8 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { X } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { type Bar, BarChart } from "@/components/bar-chart";
 import { Amount } from "@/components/currency";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { type Day, DayStrip } from "@/components/day-strip";
 import { Figure, Figures } from "@/components/figure";
 import { ItemSearch } from "@/components/item-search";
@@ -27,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import type { DailyCount, DeltaRow, OpeningRow, StatPoint } from "@/types";
 
-const OPENING_COLUMNS: ColumnDef<OpeningRow>[] = [
+const OPENING_COLUMNS: DataTableColumn<OpeningRow>[] = [
   {
     accessorKey: "at",
     header: "When",
@@ -43,7 +42,7 @@ const OPENING_COLUMNS: ColumnDef<OpeningRow>[] = [
   },
 ];
 
-const DELTA_COLUMNS: ColumnDef<DeltaRow>[] = [
+const DELTA_COLUMNS: DataTableColumn<DeltaRow>[] = [
   { accessorKey: "name", header: "Item", enableHiding: false },
   { accessorKey: "category", header: "Category" },
   {

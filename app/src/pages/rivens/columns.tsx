@@ -1,7 +1,9 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { Tag } from "lucide-react";
 import { Amount } from "@/components/currency";
-import { sortedLastWhenUnknown } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  sortedLastWhenUnknown,
+} from "@/components/data-table";
 import { PolarityIcon } from "@/components/game-icon";
 import { GoodRollMarker } from "@/components/good-roll";
 import { HeaderHint } from "@/components/header-hint";
@@ -22,7 +24,7 @@ import type { RivenRow } from "@/types";
 
 export function rivenColumns(
   onList: (riven: RivenRow) => void,
-): ColumnDef<RivenRow>[] {
+): DataTableColumn<RivenRow>[] {
   return [
     {
       id: "name",

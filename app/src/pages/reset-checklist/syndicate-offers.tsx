@@ -1,7 +1,10 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { Amount } from "@/components/currency";
-import { DataTable, sortedLastWhenUnknown } from "@/components/data-table";
+import {
+  DataTable,
+  type DataTableColumn,
+  sortedLastWhenUnknown,
+} from "@/components/data-table";
 import { FilterGrid } from "@/components/filter-grid";
 import { FilterSelect } from "@/components/filter-select";
 import { ItemImage } from "@/components/item-image";
@@ -95,7 +98,7 @@ function passesOfferFilters(
   );
 }
 
-const OFFER_COLUMNS: ColumnDef<SyndicateOfferEntry>[] = [
+const OFFER_COLUMNS: DataTableColumn<SyndicateOfferEntry>[] = [
   {
     accessorKey: "name",
     header: "Offer",

@@ -1,4 +1,3 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -6,7 +5,7 @@ import {
   type ChangeRow,
   signedPercent,
 } from "@/components/change-bars";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { FilterGrid } from "@/components/filter-grid";
 import { FilterSelect } from "@/components/filter-select";
 import { OptionTabs } from "@/components/option-tabs";
@@ -113,7 +112,7 @@ function Change({ change }: { change: number | null }) {
   );
 }
 
-const COMPARISON_COLUMNS: ColumnDef<MarketMover>[] = [
+const COMPARISON_COLUMNS: DataTableColumn<MarketMover>[] = [
   {
     accessorKey: "price_change",
     header: "Price vs previous",
@@ -135,7 +134,7 @@ const COMPARISON_COLUMNS: ColumnDef<MarketMover>[] = [
   },
 ];
 
-const COLUMNS: ColumnDef<MarketMover>[] = [
+const COLUMNS: DataTableColumn<MarketMover>[] = [
   itemColumn(),
   {
     id: "category",

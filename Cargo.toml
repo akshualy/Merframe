@@ -25,8 +25,8 @@ flate2 = "1"
 indexmap = "2.14"
 notify = "8"
 notify-rust = "4"
-gdk = "0.18"
-gtk = "0.18"
+gdk = "0.19"
+gtk = "0.19"
 x11rb = "0.13"
 windows-sys = { version = "0.61", features = [
     "Win32_System_Memory",

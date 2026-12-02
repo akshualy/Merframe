@@ -1,10 +1,10 @@
-import type { ColumnDef } from "@tanstack/react-table";
+import type { DataTableColumn } from "@/components/data-table";
 import { ItemImage } from "@/components/item-image";
 import { num } from "@/lib/format";
 
 export function itemColumn<
   T extends { name: string; image_name: string | null },
->(): ColumnDef<T> {
+>(): DataTableColumn<T> {
   return {
     accessorKey: "name",
     header: "Item",
@@ -23,7 +23,9 @@ export function itemColumn<
   };
 }
 
-export function totalValueColumn<T extends { value: number }>(): ColumnDef<T> {
+export function totalValueColumn<
+  T extends { value: number },
+>(): DataTableColumn<T> {
   return {
     accessorKey: "value",
     header: "Total value",

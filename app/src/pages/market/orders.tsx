@@ -1,7 +1,6 @@
-import type { ColumnDef } from "@tanstack/react-table";
 import { TriangleAlert } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { FilterGrid } from "@/components/filter-grid";
 import { FilterSelect } from "@/components/filter-select";
 import { ItemImage } from "@/components/item-image";
@@ -98,7 +97,7 @@ interface ListedOrder {
   item: ItemSummary;
 }
 
-const PRICING_COLUMN: ColumnDef<ListedOrder> = {
+const PRICING_COLUMN: DataTableColumn<ListedOrder> = {
   id: "pricing",
   accessorFn: ({ order }) => order.pricing,
   header: "Pricing",
@@ -170,7 +169,7 @@ export function OrdersTable({
     [entries, category, side, stock, pricing],
   );
 
-  const columns = useMemo<ColumnDef<ListedOrder>[]>(
+  const columns = useMemo<DataTableColumn<ListedOrder>[]>(
     () => [
       {
         id: "order_type",
