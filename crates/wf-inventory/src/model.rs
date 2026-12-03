@@ -386,6 +386,8 @@ pub struct Inventory {
     #[serde(default)]
     pub missions: Vec<Mission>,
     #[serde(default)]
+    pub node_intros_completed: Vec<String>,
+    #[serde(default)]
     pub player_skills: PlayerSkills,
     #[serde(default)]
     pub affiliations: Vec<Affiliation>,
