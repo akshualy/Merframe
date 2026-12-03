@@ -43,7 +43,7 @@ const MarketPage = lazy(() =>
   import("@/pages/market/market").then((m) => ({ default: m.MarketPage })),
 );
 const MasteryPage = lazy(() =>
-  import("@/pages/mastery").then((m) => ({ default: m.MasteryPage })),
+  import("@/pages/mastery/mastery").then((m) => ({ default: m.MasteryPage })),
 );
 const OverlaysPage = lazy(() =>
   import("@/pages/overlays").then((m) => ({ default: m.OverlaysPage })),
