@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use futures_util::future::{join5, try_join_all, try_join3};
+use futures_util::future::{join, join5, try_join_all, try_join3};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
@@ -9,6 +9,7 @@ use crate::dictionary::Dictionary;
 use crate::error::{DataError, Result};
 use crate::game_data::GameData;
 use crate::nightwave::NightwaveActs;
+use crate::star_chart::StarChart;
 use crate::syndicate::parse_syndicates;
 use crate::vosfor_pack::parse_vosfor_packs;
 
@@ -97,12 +98,21 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
     meta.record(RELICS_FILE, relics_entry);
     meta.record(COMPONENTS_FILE, components_entry);
 
-    let (dictionary, nightwave_acts, syndicates, booster_packs, vendors) = join5(
-        fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, DICTIONARY_FILE, client, &meta),
-        fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, NIGHTWAVE_ACTS_FILE, client, &meta),
-        fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, SYNDICATES_FILE, client, &meta),
-        fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, BOOSTER_PACKS_FILE, client, &meta),
-        fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, VENDORS_FILE, client, &meta),
+    let ((dictionary, nightwave_acts, syndicates, booster_packs, vendors), regions) = join(
+        join5(
+            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, DICTIONARY_FILE, client, &meta),
+            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, NIGHTWAVE_ACTS_FILE, client, &meta),
+            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, SYNDICATES_FILE, client, &meta),
+            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, BOOSTER_PACKS_FILE, client, &meta),
+            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, VENDORS_FILE, client, &meta),
+        ),
+        fetch_or_use_cache(
+            dir,
+            PUBLIC_EXPORT_PLUS,
+            StarChart::EXPORT_FILE,
+            client,
+            &meta,
+        ),
     )
     .await;
     let dictionary = parsed_or_default([(DICTIONARY_FILE, dictionary)], &mut meta, |[body]| {
@@ -123,13 +133,18 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
         |[booster_packs, vendors]| parse_vosfor_packs(booster_packs, vendors, &dictionary),
     );
 
+    let star_chart = parsed_or_default([(StarChart::EXPORT_FILE, regions)], &mut meta, |[body]| {
+        StarChart::from_json(body)
+    });
+
     write_meta(&meta_path, &meta).await?;
 
     Ok(
         GameData::from_json_parts(&item_bodies, &relics_body, &components_body)?
             .with_nightwave_acts(nightwave_acts)
             .with_syndicates(syndicates)
-            .with_vosfor_packs(vosfor_packs),
+            .with_vosfor_packs(vosfor_packs)
+            .with_star_chart(star_chart),
     )
 }
 
