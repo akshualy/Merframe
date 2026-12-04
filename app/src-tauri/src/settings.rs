@@ -429,6 +429,8 @@ pub struct OverlaySettings {
     pub overlay_opacity: u8,
     pub overlay_recommendation_count: u8,
     pub overlay_mode: OverlayMode,
+    #[serde(flatten)]
+    pub layer_shell: LayerShellSettings,
     pub overlay_monitor: Option<OverlayMonitorOrigin>,
     pub overlay_only_while_game_active: bool,
     pub overlay_account_balance: bool,
@@ -436,6 +438,13 @@ pub struct OverlaySettings {
     pub ducatering: DucateringSettings,
     #[serde(flatten)]
     pub arbitration: ArbitrationOverlaySettings,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct LayerShellSettings {
+    pub overlay_layer_shell: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -606,6 +615,7 @@ impl Default for OverlaySettings {
             overlay_opacity: OVERLAY_OPACITY_DEFAULT,
             overlay_recommendation_count: RECOMMENDATION_COUNT_DEFAULT,
             overlay_mode: OverlayMode::Auto,
+            layer_shell: LayerShellSettings::default(),
             overlay_monitor: None,
             overlay_only_while_game_active: true,
             overlay_account_balance: true,
@@ -734,10 +744,19 @@ struct StoredDocument {
     settings: Settings,
 }
 
+fn stored_overlays(document: &[u8]) -> OverlaySettings {
+    serde_json::from_slice::<StoredDocument>(document)
+        .map_or_default(|stored| stored.settings.overlays)
+}
+
 pub fn wants_overlay_windows(document: &[u8]) -> bool {
-    let settings =
-        serde_json::from_slice::<StoredDocument>(document).map_or_default(|stored| stored.settings);
-    settings.overlays.overlays_enabled && settings.overlays.overlay_mode != OverlayMode::Tab
+    let overlays = stored_overlays(document);
+    overlays.overlays_enabled && overlays.overlay_mode != OverlayMode::Tab
+}
+
+#[cfg(target_os = "linux")]
+pub fn wants_layer_shell(document: &[u8]) -> bool {
+    wants_overlay_windows(document) && stored_overlays(document).layer_shell.overlay_layer_shell
 }
 
 fn store<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<Arc<Store<R>>> {
@@ -1579,6 +1598,20 @@ mod tests {
         ));
         assert!(wants_overlay_windows(b""));
         assert!(wants_overlay_windows(b"{\"settings\":"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn layer_shell_opt_in() {
+        let shipped = serde_json::json!({ "settings": Settings::default() }).to_string();
+        assert!(!wants_layer_shell(shipped.as_bytes()));
+        assert!(!wants_layer_shell(b""));
+        assert!(wants_layer_shell(
+            br#"{"settings":{"overlay_layer_shell":true}}"#
+        ));
+        assert!(!wants_layer_shell(
+            br#"{"settings":{"overlay_layer_shell":true,"overlay_mode":"tab"}}"#
+        ));
     }
 
     #[cfg(unix)]

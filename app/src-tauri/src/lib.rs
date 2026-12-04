@@ -252,6 +252,7 @@ pub fn run() {
                 x_display = startup.x_display,
                 gdk_backend = ?startup.gdk_backend,
                 overlays_wanted = startup.overlays_wanted,
+                layer_shell = startup.layer_shell,
                 xwayland = startup.adopted,
                 "Overlay backend chosen"
             );
