@@ -5,6 +5,7 @@ use crate::item::{Component, Item, ItemRecord, Rarity};
 use crate::nightwave::NightwaveActs;
 use crate::relic::{Refinement, Relic, parse_relics};
 use crate::riven::RivenData;
+use crate::star_chart::StarChart;
 use crate::syndicate::Syndicate;
 use crate::vosfor_pack::VosforPack;
 
@@ -36,6 +37,7 @@ pub struct GameData {
     nightwave_acts: NightwaveActs,
     syndicates: Vec<Syndicate>,
     vosfor_packs: Vec<VosforPack>,
+    star_chart: StarChart,
 }
 
 impl GameData {
@@ -132,6 +134,7 @@ impl GameData {
             nightwave_acts: NightwaveActs::default(),
             syndicates: Vec::new(),
             vosfor_packs: Vec::new(),
+            star_chart: StarChart::default(),
         })
     }
 
@@ -143,6 +146,16 @@ impl GameData {
 
     pub fn nightwave_acts(&self) -> &NightwaveActs {
         &self.nightwave_acts
+    }
+
+    #[must_use]
+    pub fn with_star_chart(mut self, star_chart: StarChart) -> Self {
+        self.star_chart = star_chart;
+        self
+    }
+
+    pub fn star_chart(&self) -> &StarChart {
+        &self.star_chart
     }
 
     #[must_use]

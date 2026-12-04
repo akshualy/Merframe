@@ -138,7 +138,7 @@ pub(super) fn mastery_xp(account: &Account, catalog: &Catalog) -> MasteryXp {
         plexus,
         venari,
         unlisted,
-        star_chart: star_chart_xp(inventory),
+        star_chart: star_chart_xp(inventory, catalog.data().star_chart()),
         intrinsics: INTRINSIC_MASTERY_XP * u64::from(skills.railjack() + skills.duviri()),
     }
 }

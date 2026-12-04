@@ -170,7 +170,79 @@ pub struct LevelUpRoute {
     pub unit: &'static str,
     pub count: u32,
     pub xp_available: u64,
-    pub members: Vec<RouteMember>,
+    pub listing: LevelUpRouteListing,
+}
+
+#[cfg(test)]
+impl LevelUpRoute {
+    fn members(&self) -> &[RouteMember] {
+        match &self.listing {
+            LevelUpRouteListing::Members(members) => members,
+            LevelUpRouteListing::StarChart(_) => &[],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum LevelUpRouteListing {
+    Members(Vec<RouteMember>),
+    StarChart(StarChartRouteFilter),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum StarChartRouteFilter {
+    Mastery,
+    SteelPathMastery,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct StarChartOpenNode {
+    pub name: String,
+    pub mission: Option<&'static str>,
+    pub unlocks_steel_path: bool,
+    pub xp: u64,
+    pub steel_path_xp: u64,
+    pub state: StarChartNodeState,
+    pub requirements: Vec<StarChartNodeRequirement>,
+    pub clear_first: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum StarChartNodeState {
+    ClearNext,
+    Blocked,
+    Played,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum StarChartNodeRequirement {
+    MasteryRank(u32),
+    Quest(&'static str),
+    EntryFee { name: String, count: u32 },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct StarChartOpenRegion {
+    pub name: &'static str,
+    pub nodes: Vec<StarChartOpenNode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct StarChartOverview {
+    pub arbitrations_unlocked: bool,
+    pub steel_path_unlocked: bool,
+    pub regions: Vec<StarChartOpenRegion>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -188,6 +260,7 @@ pub struct MasteryTab {
     pub favourite_percent: f64,
     pub recommended: Vec<MasteryItem>,
     pub routes: Vec<LevelUpRoute>,
+    pub star_chart: StarChartOverview,
 }
 
 #[allow(

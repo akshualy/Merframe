@@ -9,6 +9,7 @@ mod misc_item;
 mod nightwave;
 mod relic;
 mod riven;
+mod star_chart;
 mod syndicate;
 mod vosfor_pack;
 
@@ -30,7 +31,7 @@ pub use riven::{
     MAX_RANK, RivenData, RivenStat, RivenType, TraitMultipliers, UpgradeEntry, UpgradeValue,
     rank_multiplier, roll_multiplier, roll_share, trait_multipliers,
 };
-
+pub use star_chart::{StarChart, StarChartEntryFee, StarChartNode, StarChartQuest};
 pub use syndicate::{
     Syndicate, SyndicateOffer, SyndicateSacrifice, SyndicateSacrificeItem, SyndicateTitle,
     parse_syndicates,

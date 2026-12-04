@@ -2,5 +2,6 @@
 import type { LevelUpRoute } from "./LevelUpRoute";
 import type { MasteryItem } from "./MasteryItem";
 import type { MasterySummary } from "./MasterySummary";
+import type { StarChartOverview } from "./StarChartOverview";
 
-export type MasteryTab = { rank: number, founder: boolean, include_founders: boolean, percent: number, rank_xp_earned: number, rank_xp_span: number, summary: MasterySummary, plat_total: number, favourite_xp: number, favourite_percent: number, recommended: Array<MasteryItem>, routes: Array<LevelUpRoute>, };
+export type MasteryTab = { rank: number, founder: boolean, include_founders: boolean, percent: number, rank_xp_earned: number, rank_xp_span: number, summary: MasterySummary, plat_total: number, favourite_xp: number, favourite_percent: number, recommended: Array<MasteryItem>, routes: Array<LevelUpRoute>, star_chart: StarChartOverview, };
