@@ -13,6 +13,7 @@ pub enum Session {
     LinuxX11,
     LinuxXWayland,
     LinuxWayland,
+    LinuxLayerShell,
     LinuxWaylandRestart,
     #[default]
     Other,
@@ -31,6 +32,7 @@ pub struct Startup {
     pub x_display: Option<u32>,
     pub gdk_backend: Option<GdkBackend>,
     pub overlays_wanted: bool,
+    pub layer_shell: bool,
     pub adopted: bool,
 }
 
@@ -40,6 +42,7 @@ static STARTUP: OnceLock<Startup> = OnceLock::new();
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 pub struct OverlaySupport {
     pub windows_possible: bool,
+    pub layer_shell_possible: bool,
     pub detail: String,
 }
 
@@ -91,8 +94,14 @@ pub fn x_display_listening(number: u32) -> bool {
 }
 
 impl Startup {
+    pub fn layer_shell_possible(&self) -> bool {
+        self.session == Session::LinuxWayland
+            && matches!(self.gdk_backend, None | Some(GdkBackend::Wayland))
+    }
+
     pub fn adopts_x11(&self) -> bool {
         self.session == Session::LinuxWayland
+            && !self.layer_shell
             && self.x_display.is_some()
             && self.gdk_backend.is_none()
             && self.overlays_wanted
@@ -144,8 +153,12 @@ pub fn adopt_xwayland() -> Startup {
             .ok()
             .and_then(|value| gdk_backend_of(&value)),
         overlays_wanted: crate::settings::wants_overlay_windows(&document),
+        layer_shell: false,
         adopted: false,
     };
+    startup.layer_shell = startup.layer_shell_possible()
+        && crate::settings::wants_layer_shell(&document)
+        && super::layer_shell::usable();
     startup.adopted = startup.adopts_x11();
     if startup.adopted {
         gdk::set_allowed_backends("x11");
@@ -163,6 +176,11 @@ pub fn adopt_xwayland() -> Startup {
 }
 
 #[cfg(target_os = "linux")]
+pub(super) fn uses_layer_shell() -> bool {
+    STARTUP.get().is_some_and(|startup| startup.layer_shell)
+}
+
+#[cfg(target_os = "linux")]
 pub fn gdk_uses_x11() -> bool {
     STARTUP.get().is_some_and(Startup::gdk_uses_x11)
 }
@@ -175,7 +193,11 @@ pub fn support_for(session: Session) -> OverlaySupport {
         ),
         Session::LinuxXWayland => (
             true,
-            "The overlays run on XWayland next to the game, stay above it and let clicks through.",
+            "The overlays run on XWayland, stay above a game that also runs there and let clicks through. They may not show above a game running natively on Wayland. If they don't, try layer shell.",
+        ),
+        Session::LinuxLayerShell => (
+            true,
+            "The overlays are layer-shell surfaces on this Wayland compositor, stay above the game and let clicks through.",
         ),
         Session::LinuxWaylandRestart => (
             false,
@@ -183,23 +205,35 @@ pub fn support_for(session: Session) -> OverlaySupport {
         ),
         Session::LinuxWayland => (
             false,
-            "This Wayland session has no X server the overlays could share with the game, so they render in this tab.",
+            "Merframe runs natively on Wayland, where overlays need layer shell to go over the game. Without it they render in this tab.",
         ),
         Session::Other => (false, "This platform has no overlay windows."),
     };
     OverlaySupport {
         windows_possible,
+        layer_shell_possible: false,
         detail: detail.to_owned(),
     }
 }
 
 pub fn probe() -> OverlaySupport {
     let startup = STARTUP.get().copied().unwrap_or_default();
-    let session = match session_from_env(startup.adopted) {
-        Session::LinuxWayland if startup.x_display.is_some() => Session::LinuxWaylandRestart,
-        session => session,
-    };
-    support_for(session)
+    OverlaySupport {
+        layer_shell_possible: startup.layer_shell_possible(),
+        ..support_for(startup.reported(session_from_env(startup.gdk_uses_x11())))
+    }
+}
+
+impl Startup {
+    fn reported(&self, session: Session) -> Session {
+        match session {
+            Session::LinuxWayland if self.layer_shell => Session::LinuxLayerShell,
+            Session::LinuxWayland if self.x_display.is_some() && self.gdk_backend.is_none() => {
+                Session::LinuxWaylandRestart
+            }
+            session => session,
+        }
+    }
 }
 
 pub fn uses_windows(mode: OverlayMode, support: &OverlaySupport) -> bool {
@@ -245,7 +279,12 @@ mod tests {
         );
         assert_eq!(session_of("macos", None, None, false), Session::Other);
 
-        for session in [Session::Windows, Session::LinuxX11, Session::LinuxXWayland] {
+        for session in [
+            Session::Windows,
+            Session::LinuxX11,
+            Session::LinuxXWayland,
+            Session::LinuxLayerShell,
+        ] {
             let support = support_for(session);
             assert!(support.windows_possible);
             assert!(support.detail.contains("let clicks through"));
@@ -265,7 +304,7 @@ mod tests {
         assert!(
             support_for(Session::LinuxWayland)
                 .detail
-                .starts_with("This Wayland session has no X server")
+                .contains("need layer shell")
         );
     }
 
@@ -333,9 +372,17 @@ mod tests {
             x_display: Some(0),
             gdk_backend: None,
             overlays_wanted: true,
+            layer_shell: false,
             adopted: false,
         };
         assert!(wayland.adopts_x11());
+        assert!(
+            !Startup {
+                layer_shell: true,
+                ..wayland
+            }
+            .adopts_x11()
+        );
         assert!(
             !Startup {
                 overlays_wanted: false,
@@ -374,10 +421,67 @@ mod tests {
     }
 
     #[test]
+    fn layer_shell_needs_native_wayland() {
+        let wayland = Startup {
+            session: Session::LinuxWayland,
+            ..Startup::default()
+        };
+        assert!(wayland.layer_shell_possible());
+        assert!(
+            Startup {
+                gdk_backend: Some(GdkBackend::Wayland),
+                ..wayland
+            }
+            .layer_shell_possible()
+        );
+        for gdk_backend in [GdkBackend::X11, GdkBackend::Other] {
+            assert!(
+                !Startup {
+                    gdk_backend: Some(gdk_backend),
+                    ..wayland
+                }
+                .layer_shell_possible()
+            );
+        }
+        for session in [Session::LinuxX11, Session::LinuxXWayland, Session::Windows] {
+            assert!(!Startup { session, ..wayland }.layer_shell_possible());
+        }
+    }
+
+    #[test]
+    fn reported_session() {
+        let wayland = Startup {
+            session: Session::LinuxWayland,
+            x_display: Some(0),
+            overlays_wanted: true,
+            ..Startup::default()
+        };
+        let forced_x11 = Startup {
+            gdk_backend: Some(GdkBackend::X11),
+            ..wayland
+        };
+        let x11 = session_of("linux", Some("wayland"), None, forced_x11.gdk_uses_x11());
+        assert_eq!(forced_x11.reported(x11), Session::LinuxXWayland);
+
+        let native = session_of("linux", Some("wayland"), None, wayland.gdk_uses_x11());
+        assert_eq!(wayland.reported(native), Session::LinuxWaylandRestart);
+        let forced_wayland = Startup {
+            gdk_backend: Some(GdkBackend::Wayland),
+            ..wayland
+        };
+        assert_eq!(forced_wayland.reported(native), Session::LinuxWayland);
+        let layered = Startup {
+            layer_shell: true,
+            ..wayland
+        };
+        assert_eq!(layered.reported(native), Session::LinuxLayerShell);
+    }
+
+    #[test]
     fn uses_windows_per_mode() {
         let yes = OverlaySupport {
             windows_possible: true,
-            detail: String::new(),
+            ..OverlaySupport::default()
         };
         let no = OverlaySupport::default();
         assert!(uses_windows(OverlayMode::Auto, &yes));

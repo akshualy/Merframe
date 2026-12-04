@@ -12,6 +12,7 @@ import {
 } from "@/components/overlay-slots";
 import { Page, Section, WarningNote } from "@/components/page";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { PositionPicker } from "@/components/ui/position-picker";
 import { CommittedSlider } from "@/components/ui/slider";
 import { SwitchField } from "@/components/ui/switch";
@@ -228,6 +229,24 @@ export function OverlaysPage() {
               onCommit={(value) => saveSettings({ overlay_opacity: value })}
             />
           </div>
+          {status?.overlay_support.layer_shell_possible && (
+            <div className="flex flex-col gap-1">
+              <SwitchField
+                id="overlay-layer-shell"
+                label="Use layer shell (experimental)"
+                checked={settings.overlay_layer_shell}
+                disabled={!master}
+                onChange={(checked) =>
+                  saveSettings({ overlay_layer_shell: checked })
+                }
+              />
+              <Hint>
+                Runs Merframe natively on Wayland and shows overlays above games
+                that do the same. Needs gtk-layer-shell and a compositor that
+                supports it (not GNOME). Applies after a restart of Merframe.
+              </Hint>
+            </div>
+          )}
           <div className="text-muted-foreground flex flex-col gap-1 text-sm">
             <p>
               {status?.overlay_support.detail ??

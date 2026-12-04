@@ -18,6 +18,8 @@ use crate::state::{AppState, lock, read};
 mod arbitration;
 mod broken;
 mod game_screen;
+#[cfg(target_os = "linux")]
+mod layer_shell;
 mod preview;
 mod relic;
 mod riven;
@@ -596,6 +598,11 @@ pub fn on_page_ready<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, labe
 pub fn on_content_shrank<R: Runtime>(window: &tauri::WebviewWindow<R>) {
     // NVIDIA keeps stale pixels in the vacated area until the window is resized.
     if !session::is_nvidia_driver_loaded() {
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if session::uses_layer_shell() {
+        layer_shell::nudge(window);
         return;
     }
     let label = window.label();
