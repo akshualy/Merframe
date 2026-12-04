@@ -18,7 +18,7 @@ use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::{Connection, Dispatch, QueueHandle};
 
 use super::Kind;
-use super::game_screen::ScaledBounds;
+use super::window::Bounds;
 
 const LIBRARY: &str = "libgtk-layer-shell.so.0";
 const PROTOCOL: &str = "zwlr_layer_shell_v1";
@@ -228,24 +228,22 @@ fn repaint_after_map(window: &gtk::ApplicationWindow, label: &'static str) {
 }
 
 /// Layer surfaces can't be moved to x/y directly, so pick the closest monitor and use margins.
-/// `target` is in physical pixels.
-pub(super) fn place<R: Runtime>(window: &WebviewWindow<R>, target: ScaledBounds) {
+/// `bounds` is in logical pixels.
+pub(super) fn place<R: Runtime>(window: &WebviewWindow<R>, bounds: Bounds) {
     let owned = window.clone();
     let queued = window.run_on_main_thread(move || {
         let (Some(api), Ok(gtk_window)) = (api(), owned.gtk_window()) else {
             return;
         };
         let display = gtk_window.display();
-        let bounds = target.bounds;
         let outputs: Vec<_> = (0..display.n_monitors())
             .filter_map(|index| display.monitor(index))
             .map(|monitor| {
-                let scale = f64::from(monitor.scale_factor());
                 let area = monitor.geometry();
-                let left = f64::from(area.x()) * scale;
-                let top = f64::from(area.y()) * scale;
-                let right = left + f64::from(area.width()) * scale;
-                let bottom = top + f64::from(area.height()) * scale;
+                let left = f64::from(area.x());
+                let top = f64::from(area.y());
+                let right = left + f64::from(area.width());
+                let bottom = top + f64::from(area.height());
                 let dx = (left - bounds.x).max(bounds.x - right).max(0.0);
                 let dy = (top - bounds.y).max(bounds.y - bottom).max(0.0);
                 (monitor, dx.hypot(dy))
@@ -264,16 +262,11 @@ pub(super) fn place<R: Runtime>(window: &WebviewWindow<R>, target: ScaledBounds)
         };
 
         let pointer = raw(&gtk_window);
-        let scale = f64::from(monitor.scale_factor());
         let area = monitor.geometry();
-        let max_left = f64::from(area.width()) - bounds.width / scale;
-        let max_top = f64::from(area.height()) - bounds.height / scale;
-        let left = (bounds.x / scale - f64::from(area.x()))
-            .min(max_left)
-            .max(0.0);
-        let top = (bounds.y / scale - f64::from(area.y()))
-            .min(max_top)
-            .max(0.0);
+        let max_left = f64::from(area.width()) - bounds.width;
+        let max_top = f64::from(area.height()) - bounds.height;
+        let left = (bounds.x - f64::from(area.x())).min(max_left).max(0.0);
+        let top = (bounds.y - f64::from(area.y())).min(max_top).max(0.0);
         #[allow(
             clippy::cast_possible_truncation,
             reason = "margins are small whole pixels"

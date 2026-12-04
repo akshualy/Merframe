@@ -49,19 +49,21 @@ impl OverlayMonitor {
 
     /// What `XWayland` reports when the compositor scales it.
     fn logical_bounds(self) -> Bounds {
-        let bounds = self.bounds();
-        Bounds {
-            width: bounds.width / self.scale,
-            height: bounds.height / self.scale,
-            x: bounds.x / self.scale,
-            y: bounds.y / self.scale,
-        }
+        self.bounds().scaled(1.0 / self.scale)
     }
 
     fn screen(self) -> ScaledBounds {
         ScaledBounds {
             bounds: self.bounds(),
             scale: self.scale,
+        }
+    }
+
+    /// GDK rounds fractional scales up, so only the logical size is right on Wayland.
+    fn logical_screen(self) -> ScaledBounds {
+        ScaledBounds {
+            bounds: self.logical_bounds(),
+            scale: 1.0,
         }
     }
 }
@@ -76,7 +78,7 @@ fn contains(bounds: Bounds, x: f64, y: f64) -> bool {
 }
 
 /// `rect` can be physical or logical pixels depending on the compositor, so try both.
-fn monitor_under(monitors: &[OverlayMonitor], rect: Bounds) -> Option<ScaledBounds> {
+fn monitor_under(monitors: &[OverlayMonitor], rect: Bounds) -> Option<&OverlayMonitor> {
     let (x, y) = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
     monitors
         .iter()
@@ -86,19 +88,25 @@ fn monitor_under(monitors: &[OverlayMonitor], rect: Bounds) -> Option<ScaledBoun
                 .iter()
                 .find(|monitor| contains(monitor.logical_bounds(), x, y))
         })
-        .map(|monitor| monitor.screen())
 }
 
-/// With `whole_monitor`, `window` only decides which monitor to use. `XWayland` and Wayland
+/// With `layer_shell`, `window` only decides which monitor to use. `XWayland` and Wayland
 /// coordinates don't match when scaling is on.
 fn pick_screen(
     monitors: &[OverlayMonitor],
     window: Option<Bounds>,
-    whole_monitor: bool,
+    layer_shell: bool,
 ) -> ScaledBounds {
+    let screen = |monitor: &OverlayMonitor| {
+        if layer_shell {
+            monitor.logical_screen()
+        } else {
+            monitor.screen()
+        }
+    };
     let game = window.and_then(|rect| {
-        if whole_monitor {
-            return monitor_under(monitors, rect);
+        if layer_shell {
+            return monitor_under(monitors, rect).map(screen);
         }
         monitors
             .iter()
@@ -112,13 +120,15 @@ fn pick_screen(
     monitors
         .iter()
         .find(|monitor| monitor.chosen)
-        .map(|monitor| monitor.screen())
+        .map(screen)
         .or(game)
         .or_else(|| {
             monitors
                 .iter()
                 .find(|monitor| monitor.primary)
-                .map(|monitor| monitor.screen())
+                // Wayland has no primary monitor.
+                .or_else(|| monitors.first())
+                .map(screen)
         })
         .unwrap_or(DEFAULT_SCREEN)
 }
@@ -166,10 +176,10 @@ pub(super) fn current_screen<R: Runtime>(
     let window = pid.and_then(game_window);
     let monitors = monitors(app, chosen);
     #[cfg(target_os = "linux")]
-    let whole_monitor = super::session::uses_layer_shell();
+    let layer_shell = super::session::uses_layer_shell();
     #[cfg(not(target_os = "linux"))]
-    let whole_monitor = false;
-    let screen = pick_screen(&monitors, window, whole_monitor);
+    let layer_shell = false;
+    let screen = pick_screen(&monitors, window, layer_shell);
 
     debug!(?screen, ?window, ?chosen, "Overlay screen read");
 
@@ -362,7 +372,7 @@ mod tests {
         let straddling = rect(1600.0, 100.0, 1600.0, 900.0);
         assert_eq!(
             pick_screen(&monitors, Some(straddling), true),
-            monitors[1].screen()
+            monitors[1].logical_screen()
         );
 
         let scaled_4k = OverlayMonitor {
@@ -376,7 +386,27 @@ mod tests {
         let logical_fullscreen = rect(0.0, 0.0, 1920.0, 1080.0);
         assert_eq!(
             pick_screen(&[scaled_4k], Some(logical_fullscreen), true),
-            scaled_4k.screen()
+            scaled_4k.logical_screen()
+        );
+    }
+
+    #[test]
+    fn layer_shell_fractional_scale_without_primary() {
+        // 1920x1080 at 1.5 as GDK reports it on Wayland.
+        let monitor = OverlayMonitor {
+            origin: OverlayMonitorOrigin { x: 0, y: 0 },
+            width: 2560,
+            height: 1440,
+            scale: 2.0,
+            primary: false,
+            chosen: false,
+        };
+        assert_eq!(
+            pick_screen(&[monitor], None, true),
+            ScaledBounds {
+                bounds: rect(0.0, 0.0, 1280.0, 720.0),
+                scale: 1.0,
+            }
         );
     }
 }

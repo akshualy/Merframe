@@ -25,6 +25,15 @@ impl Bounds {
         self.width * self.height
     }
 
+    pub(super) fn scaled(self, factor: f64) -> Self {
+        Self {
+            width: self.width * factor,
+            height: self.height * factor,
+            x: self.x * factor,
+            y: self.y * factor,
+        }
+    }
+
     pub(super) fn overlap(self, other: Self) -> Option<Self> {
         let left = self.x.max(other.x);
         let top = self.y.max(other.y);
@@ -39,7 +48,24 @@ impl Bounds {
     }
 }
 
+/// The reward overlay lines up with the game's own UI, which ignores the desktop scale.
+/// Shrink it on short screens so the rewards stay in one row.
+#[cfg(target_os = "linux")]
+fn fit_rewards(screen: ScaledBounds) -> ScaledBounds {
+    let fit = (1080.0 / screen.bounds.height).max(1.0);
+    ScaledBounds {
+        bounds: screen.bounds.scaled(fit),
+        scale: screen.scale * fit,
+    }
+}
+
 pub(super) fn window_bounds(screen: ScaledBounds, kind: Kind, settings: &Settings) -> ScaledBounds {
+    #[cfg(target_os = "linux")]
+    let screen = if kind == Kind::RelicReward && super::session::uses_layer_shell() {
+        fit_rewards(screen)
+    } else {
+        screen
+    };
     let bounds = bounds_for(
         kind,
         placement_of(settings, kind),
@@ -103,16 +129,14 @@ pub(super) fn place<R: Runtime>(window: &WebviewWindow<R>, target: ScaledBounds)
     #[cfg(target_os = "linux")]
     if super::session::uses_layer_shell() {
         // Use logical size, tao gets the scale wrong before the window is shown.
+        let bounds = target.bounds.scaled(1.0 / target.scale);
         let placed = window
-            .set_size(LogicalSize::new(
-                target.bounds.width / target.scale,
-                target.bounds.height / target.scale,
-            ))
+            .set_size(LogicalSize::new(bounds.width, bounds.height))
             .and_then(|()| window.set_zoom(1.0 / target.scale));
         if let Err(error) = placed {
             warn!(label = window.label(), %error, "Overlay window resize failed");
         }
-        super::layer_shell::place(window, target);
+        super::layer_shell::place(window, bounds);
         return;
     }
 
@@ -319,6 +343,24 @@ mod tests {
         assert_eq!(tall.width, 1333.0);
         assert_eq!(tall.y, 840.0);
         assert_eq!(tall.x, 599.0);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn rewards_keep_their_share_of_a_scaled_screen() {
+        let screen = |height: f64| ScaledBounds {
+            bounds: Bounds {
+                x: 0.0,
+                y: 0.0,
+                width: height * 16.0 / 9.0,
+                height,
+            },
+            scale: 1.0,
+        };
+        let fitted = fit_rewards(screen(720.0));
+        assert_eq!(fitted.bounds, FULL_HD);
+        assert_eq!(fitted.scale, 1.5);
+        assert_eq!(fit_rewards(screen(1440.0)), screen(1440.0));
     }
 
     #[test]
