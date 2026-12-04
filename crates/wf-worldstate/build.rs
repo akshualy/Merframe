@@ -68,13 +68,6 @@ fn emit_nodes(source: &mut String) -> Result<(), String> {
             node.min_enemy_level.zip(node.max_enemy_level)
         )
     });
-    let mastery: BTreeMap<String, u32> = table("data/node_mastery.json")?;
-    if let Some(node_id) = mastery.keys().find(|node_id| !nodes.contains_key(*node_id)) {
-        return Err(format!(
-            "data/node_mastery.json: {node_id} is not in data/sol_nodes.json"
-        ));
-    }
-    emit(source, "NODE_MASTERY", "u32", &mastery, u32::to_string);
     let missions: BTreeMap<String, MissionType> = table("data/mission_types.json")?;
     if missions.values().any(|mission| mission.value.is_empty()) {
         return Err("data/mission_types.json: a mission type has an empty name".to_owned());
