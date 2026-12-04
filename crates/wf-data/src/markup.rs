@@ -12,6 +12,29 @@ pub(crate) fn without_markup(text: &str) -> String {
     plain
 }
 
+pub(crate) fn title_name(text: &str) -> String {
+    if text.chars().any(char::is_lowercase) {
+        return text.to_owned();
+    }
+
+    text.split(' ')
+        .map(|word| {
+            let (lead, letters) = word.split_at(word.find(char::is_alphabetic).unwrap_or(0));
+            let mut letters = letters.chars();
+            letters.next().map_or_else(
+                || word.to_owned(),
+                |first| {
+                    lead.chars()
+                        .chain(first.to_uppercase())
+                        .chain(letters.flat_map(char::to_lowercase))
+                        .collect()
+                },
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -21,6 +44,16 @@ mod tests {
         assert_eq!(
             without_markup("Kill |COUNT| Enemies with <DT_POISON>Toxin Damage."),
             "Kill |COUNT| Enemies with Toxin Damage."
+        );
+    }
+
+    #[test]
+    fn title_case_of_capitals() {
+        assert_eq!(title_name("CLEARANCE: AGNESIS"), "Clearance: Agnesis");
+        assert_eq!(title_name("2-for-1"), "2-for-1");
+        assert_eq!(
+            title_name("RISE AND FALL (NARMER)"),
+            "Rise And Fall (Narmer)"
         );
     }
 }

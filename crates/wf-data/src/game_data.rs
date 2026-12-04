@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use crate::bounty::BountyTables;
 use crate::error::{DataError, Result};
 use crate::item::{Component, Item, ItemRecord, Rarity};
 use crate::nightwave::NightwaveActs;
@@ -38,6 +39,7 @@ pub struct GameData {
     syndicates: Vec<Syndicate>,
     vosfor_packs: Vec<VosforPack>,
     star_chart: StarChart,
+    bounty_tables: BountyTables,
 }
 
 impl GameData {
@@ -135,6 +137,7 @@ impl GameData {
             syndicates: Vec::new(),
             vosfor_packs: Vec::new(),
             star_chart: StarChart::default(),
+            bounty_tables: BountyTables::default(),
         })
     }
 
@@ -176,6 +179,16 @@ impl GameData {
 
     pub fn vosfor_packs(&self) -> &[VosforPack] {
         &self.vosfor_packs
+    }
+
+    #[must_use]
+    pub fn with_bounty_tables(mut self, bounty_tables: BountyTables) -> Self {
+        self.bounty_tables = bounty_tables;
+        self
+    }
+
+    pub fn bounty_tables(&self) -> &BountyTables {
+        &self.bounty_tables
     }
 
     pub fn riven_data(&self) -> &RivenData {

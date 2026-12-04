@@ -1,3 +1,4 @@
+mod bounty;
 mod dictionary;
 mod embedded;
 mod error;
@@ -16,6 +17,7 @@ mod vosfor_pack;
 #[cfg(feature = "fetch")]
 mod cache;
 
+pub use bounty::{BountyReward, BountyTables};
 pub use dictionary::Dictionary;
 pub use error::{DataError, Result};
 pub use game_data::GameData;
