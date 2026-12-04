@@ -118,7 +118,7 @@ fn session_from_env(x11: bool) -> Session {
     )
 }
 
-pub(super) fn keeps_vacated_pixels() -> bool {
+pub(super) fn is_nvidia_driver_loaded() -> bool {
     Path::new("/proc/driver/nvidia/version").exists()
 }
 
@@ -137,7 +137,7 @@ pub fn adopt_xwayland() -> Startup {
         })
         .and_then(|path| std::fs::read(path).ok())
         .unwrap_or_default();
-    let startup = Startup {
+    let mut startup = Startup {
         session: session_from_env(false),
         x_display,
         gdk_backend: std::env::var("GDK_BACKEND")
@@ -146,11 +146,20 @@ pub fn adopt_xwayland() -> Startup {
         overlays_wanted: crate::settings::wants_overlay_windows(&document),
         adopted: false,
     };
-    let adopted = startup.adopts_x11();
-    if adopted {
+    startup.adopted = startup.adopts_x11();
+    if startup.adopted {
         gdk::set_allowed_backends("x11");
     }
-    *STARTUP.get_or_init(|| Startup { adopted, ..startup })
+    // WebKit's DMA-BUF renderer is broken on NVIDIA under X11, all windows end up blank
+    // ("Failed to create GBM buffer").
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none()
+        && startup.gdk_uses_x11()
+        && is_nvidia_driver_loaded()
+    {
+        // SAFETY: runs at the top of `run()`, before Tauri or any other thread starts.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
+    *STARTUP.get_or_init(|| startup)
 }
 
 #[cfg(target_os = "linux")]

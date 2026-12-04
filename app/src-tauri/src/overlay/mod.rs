@@ -594,7 +594,8 @@ pub fn on_page_ready<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, labe
 }
 
 pub fn on_content_shrank<R: Runtime>(window: &tauri::WebviewWindow<R>) {
-    if !session::keeps_vacated_pixels() {
+    // NVIDIA keeps stale pixels in the vacated area until the window is resized.
+    if !session::is_nvidia_driver_loaded() {
         return;
     }
     let label = window.label();
