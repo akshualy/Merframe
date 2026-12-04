@@ -188,7 +188,6 @@ pub(super) fn attach<R: Runtime>(window: &WebviewWindow<R>, kind: Kind) {
                 height = window.allocated_height(),
                 "Layer surface mapped"
             );
-            repaint_after_map(window, label);
         });
         gtk_window.connect_unmap(move |_| debug!(label, "Layer surface unmapped"));
         info!(label, "Overlay window is a layer surface");
@@ -202,29 +201,24 @@ pub(super) fn attach<R: Runtime>(window: &WebviewWindow<R>, kind: Kind) {
     }
 }
 
-/// `WebKit` sometimes draws nothing after a map and the overlay stays invisible.
-/// Resizing by 1px and back forces a redraw.
-fn repaint_after_map(window: &gtk::ApplicationWindow, label: &'static str) {
-    const SETTLE: std::time::Duration = std::time::Duration::from_millis(60);
+/// With only a `resize`, GTK never draws the first frame of a layer surface.
+fn resize(window: &gtk::ApplicationWindow, width: i32, height: i32) {
+    window.set_size_request(width, height);
+    window.resize(1, 1);
+}
 
-    let window = window.clone();
-    gtk::glib::timeout_add_local_once(SETTLE, move || {
-        if !window.is_mapped() {
-            return;
+/// Changes the height by 1px to force a redraw.
+pub(super) fn nudge<R: Runtime>(window: &WebviewWindow<R>) {
+    let owned = window.clone();
+    let queued = window.run_on_main_thread(move || {
+        if let Ok(gtk_window) = owned.gtk_window() {
+            let (width, height) = gtk_window.size_request();
+            resize(&gtk_window, width, height ^ 1);
         }
-        let (width, height) = window.size();
-        window.resize(width, height + 1);
-        gtk::glib::timeout_add_local_once(SETTLE, move || {
-            // Something else resized it, leave it alone.
-            let now = window.size();
-            if !window.is_mapped() || (now != (width, height + 1) && now != (width, height)) {
-                return;
-            }
-            window.resize(width, height);
-            window.queue_draw();
-            debug!(label, width, height, "Layer surface repainted after map");
-        });
     });
+    if let Err(error) = queued {
+        warn!(label = window.label(), %error, "Layer shell queue failed");
+    }
 }
 
 /// Layer surfaces can't be moved to x/y directly, so pick the closest monitor and use margins.
@@ -269,16 +263,21 @@ pub(super) fn place<R: Runtime>(window: &WebviewWindow<R>, bounds: Bounds) {
         let top = (bounds.y - f64::from(area.y())).min(max_top).max(0.0);
         #[allow(
             clippy::cast_possible_truncation,
-            reason = "margins are small whole pixels"
+            reason = "sizes and margins are small whole pixels"
         )]
-        let (left, top) = (left.round() as c_int, top.round() as c_int);
+        let [left, top, width, height] =
+            [left, top, bounds.width, bounds.height].map(|value| value.round() as c_int);
+        resize(&gtk_window, width, height);
         // SAFETY: `gtk_window` and `monitor` outlive this block.
         unsafe {
             (api.set_monitor)(pointer, monitor.to_glib_none().0);
             (api.set_margin)(pointer, EDGE_LEFT, left);
             (api.set_margin)(pointer, EDGE_TOP, top);
         }
-        debug!(label = owned.label(), left, top, "Layer surface placed");
+        debug!(
+            label = owned.label(),
+            left, top, width, height, "Layer surface placed"
+        );
     });
     if let Err(error) = queued {
         warn!(label = window.label(), %error, "Layer shell queue failed");

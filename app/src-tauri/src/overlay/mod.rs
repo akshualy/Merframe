@@ -600,6 +600,11 @@ pub fn on_content_shrank<R: Runtime>(window: &tauri::WebviewWindow<R>) {
     if !session::is_nvidia_driver_loaded() {
         return;
     }
+    #[cfg(target_os = "linux")]
+    if session::uses_layer_shell() {
+        layer_shell::nudge(window);
+        return;
+    }
     let label = window.label();
     let nudged = window.outer_size().and_then(|size| {
         let height = if size.height % 2 == 0 {

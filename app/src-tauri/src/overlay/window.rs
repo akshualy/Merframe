@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use tauri::{
-    AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
 };
 use tracing::{debug, warn};
 
@@ -128,15 +128,10 @@ pub(super) fn bounds_for(
 pub(super) fn place<R: Runtime>(window: &WebviewWindow<R>, target: ScaledBounds) {
     #[cfg(target_os = "linux")]
     if super::session::uses_layer_shell() {
-        // Use logical size, tao gets the scale wrong before the window is shown.
-        let bounds = target.bounds.scaled(1.0 / target.scale);
-        let placed = window
-            .set_size(LogicalSize::new(bounds.width, bounds.height))
-            .and_then(|()| window.set_zoom(1.0 / target.scale));
-        if let Err(error) = placed {
-            warn!(label = window.label(), %error, "Overlay window resize failed");
+        if let Err(error) = window.set_zoom(1.0 / target.scale) {
+            warn!(label = window.label(), %error, "Overlay zoom failed");
         }
-        super::layer_shell::place(window, bounds);
+        super::layer_shell::place(window, target.bounds.scaled(1.0 / target.scale));
         return;
     }
 
