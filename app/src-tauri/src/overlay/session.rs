@@ -175,7 +175,7 @@ pub fn adopt_xwayland() -> Startup {
 
 #[cfg(target_os = "linux")]
 pub(super) fn uses_layer_shell() -> bool {
-    STARTUP.get().is_some_and(|startup| startup.layer_shell) && !super::layer_shell::failed()
+    STARTUP.get().is_some_and(|startup| startup.layer_shell)
 }
 
 #[cfg(target_os = "linux")]
@@ -215,20 +215,14 @@ pub fn support_for(session: Session) -> OverlaySupport {
 
 pub fn probe() -> OverlaySupport {
     let startup = STARTUP.get().copied().unwrap_or_default();
-    #[cfg(target_os = "linux")]
-    let layer_shell = uses_layer_shell();
-    #[cfg(not(target_os = "linux"))]
-    let layer_shell = false;
-    support_for(startup.reported(session_from_env(startup.gdk_uses_x11()), layer_shell))
+    support_for(startup.reported(session_from_env(startup.gdk_uses_x11())))
 }
 
 impl Startup {
-    fn reported(&self, session: Session, layer_shell: bool) -> Session {
+    fn reported(&self, session: Session) -> Session {
         match session {
-            Session::LinuxWayland if layer_shell => Session::LinuxLayerShell,
-            Session::LinuxWayland if self.x_display.is_some() && !self.layer_shell => {
-                Session::LinuxWaylandRestart
-            }
+            Session::LinuxWayland if self.layer_shell => Session::LinuxLayerShell,
+            Session::LinuxWayland if self.x_display.is_some() => Session::LinuxWaylandRestart,
             session => session,
         }
     }
@@ -459,23 +453,15 @@ mod tests {
             ..wayland
         };
         let x11 = session_of("linux", Some("wayland"), None, forced_x11.gdk_uses_x11());
-        assert_eq!(forced_x11.reported(x11, false), Session::LinuxXWayland);
+        assert_eq!(forced_x11.reported(x11), Session::LinuxXWayland);
 
         let native = session_of("linux", Some("wayland"), None, wayland.gdk_uses_x11());
-        assert_eq!(
-            wayland.reported(native, false),
-            Session::LinuxWaylandRestart
-        );
+        assert_eq!(wayland.reported(native), Session::LinuxWaylandRestart);
         let layered = Startup {
             layer_shell: true,
             ..wayland
         };
-        assert_eq!(layered.reported(native, true), Session::LinuxLayerShell);
-        assert_eq!(
-            layered.reported(native, false),
-            Session::LinuxWayland,
-            "a failed layer shell isn't fixed by a restart"
-        );
+        assert_eq!(layered.reported(native), Session::LinuxLayerShell);
     }
 
     #[test]

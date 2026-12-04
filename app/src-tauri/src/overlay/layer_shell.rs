@@ -7,7 +7,6 @@ use std::ffi::{CStr, c_char, c_int};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::{Cast, GtkWindowExt, MonitorExt, WidgetExt};
@@ -133,24 +132,13 @@ pub(super) fn usable() -> bool {
     library
 }
 
-static FAILED: AtomicBool = AtomicBool::new(false);
-
-/// If one window fails, all overlays go back to plain windows.
-pub(super) fn failed() -> bool {
-    FAILED.load(Ordering::Relaxed)
-}
-
-fn fall_back<R: Runtime>(window: &WebviewWindow<R>, kind: Kind, reason: &str) {
+fn discard<R: Runtime>(window: &WebviewWindow<R>, kind: Kind, reason: &str) {
     warn!(
         label = kind.label(),
-        reason, "Overlay is not a layer surface; using a plain window"
+        reason, "Overlay is not a layer surface, it only renders in the app"
     );
-    FAILED.store(true, Ordering::Relaxed);
-    if let Err(error) = window.set_ignore_cursor_events(true) {
-        warn!(label = kind.label(), %error, "Overlay click through failed");
-    }
-    if let Err(error) = window.set_always_on_top(true) {
-        warn!(label = kind.label(), %error, "Overlay always on top failed");
+    if let Err(error) = window.close() {
+        warn!(label = kind.label(), %error, "Overlay window close failed");
     }
 }
 
@@ -163,16 +151,16 @@ pub(super) fn attach<R: Runtime>(window: &WebviewWindow<R>, kind: Kind) {
     let owned = window.clone();
     let queued = window.run_on_main_thread(move || {
         let (Some(api), Ok(gtk_window)) = (api(), owned.gtk_window()) else {
-            fall_back(&owned, kind, "no GTK window for the layer shell");
+            discard(&owned, kind, "no GTK window for the layer shell");
             return;
         };
         // SAFETY: we're on the main thread and GTK is running.
         if unsafe { (api.is_supported)() } == 0 {
-            fall_back(&owned, kind, "layer shell unsupported after GTK start");
+            discard(&owned, kind, "layer shell unsupported after GTK start");
             return;
         }
         if gtk_window.is_realized() {
-            fall_back(
+            discard(
                 &owned,
                 kind,
                 "window realized before the layer shell took it",
@@ -244,9 +232,6 @@ fn repaint_after_map(window: &gtk::ApplicationWindow, label: &'static str) {
 pub(super) fn place<R: Runtime>(window: &WebviewWindow<R>, target: ScaledBounds) {
     let owned = window.clone();
     let queued = window.run_on_main_thread(move || {
-        if failed() {
-            return;
-        }
         let (Some(api), Ok(gtk_window)) = (api(), owned.gtk_window()) else {
             return;
         };
