@@ -1,6 +1,7 @@
 mod arbitration;
 mod archimedea;
 mod archon;
+mod bounty;
 mod calendar;
 mod circuit;
 mod clan_vault;
@@ -30,6 +31,7 @@ pub use arbitration::{
 };
 pub use archimedea::{ArchimedeaKind, ArchimedeaWeek};
 pub use archon::{ArchonHunt, ArchonMission};
+pub use bounty::{Bounty, BountyBoard, BountyKind};
 pub use calendar::CalendarSeason;
 pub use circuit::Circuit;
 pub use clan_vault::ClanVaultBonusWeek;
@@ -178,6 +180,10 @@ impl WorldState {
 
     pub fn syndicate_mission_sets(&self, now: DateTime<Utc>) -> Vec<SyndicateMissionSet> {
         syndicate::syndicate_mission_sets(&self.raw.syndicate_missions, now)
+    }
+
+    pub fn bounty_boards(&self, now: DateTime<Utc>) -> Vec<BountyBoard> {
+        bounty::bounty_boards(&self.raw.syndicate_missions, now)
     }
 
     pub fn calendar_season(&self, now: DateTime<Utc>) -> Option<CalendarSeason> {
@@ -441,6 +447,15 @@ mod tests {
         );
         assert_eq!(sets[0].id, "6a9edf461c3038a4ecd9dc5f");
         assert!(sets.iter().all(|set| set.nodes.len() == 7));
+    }
+
+    #[test]
+    fn bounty_boards_while_their_rotation_runs() {
+        let state = WorldState::parse(FIXTURE).unwrap();
+        let boards = state.bounty_boards(now());
+
+        assert_eq!(boards.len(), 3);
+        assert!(state.bounty_boards(boards[0].expiry).is_empty());
     }
 
     #[test]
