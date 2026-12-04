@@ -36,6 +36,7 @@ pub enum ResetChecklistProgress {
         left: u32,
         cap: u32,
     },
+    Unlimited,
     YesNo,
     Manual {
         id: ResetChecklistManualRowId,
@@ -75,6 +76,10 @@ impl Tracked {
 
     fn remaining(left: u32, cap: u32) -> Self {
         Self::new(ResetChecklistProgress::Remaining { left, cap }, left == 0)
+    }
+
+    fn unlimited() -> Self {
+        Self::new(ResetChecklistProgress::Unlimited, false)
     }
 
     fn manual(id: ResetChecklistManualRowId, checked: bool) -> Self {
@@ -216,11 +221,7 @@ impl InventoryTracker {
                 Some(inventory.trades_remaining),
                 daily_trade_cap(inventory),
             ),
-            Self::Gifts => remaining_today(
-                context,
-                inventory.gifts_remaining,
-                daily_trade_cap(inventory),
-            ),
+            Self::Gifts => gifts_today(context),
             Self::Focus => remaining_today(
                 context,
                 inventory.daily_focus,
@@ -237,6 +238,16 @@ fn daily_trade_cap(inventory: &Inventory) -> u32 {
         0
     };
     inventory.player_level + founder_trades
+}
+
+fn gifts_today(context: &ResetChecklistContext) -> Tracked {
+    let gifts = context.inventory.gifts_remaining;
+    let cap = daily_trade_cap(context.inventory);
+    if context.synced_today() && gifts.is_some_and(|left| left > cap) {
+        return Tracked::unlimited();
+    }
+
+    remaining_today(context, gifts, cap)
 }
 
 fn remaining_today(context: &ResetChecklistContext, left: Option<u32>, cap: u32) -> Tracked {
