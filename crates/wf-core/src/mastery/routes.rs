@@ -3,7 +3,7 @@ use wf_data::DEFAULT_MAX_RANK;
 use super::xp::{
     VENARI, WARFRAME_MASTERY_PER_RANK, counted_affinity_types, unlisted_ranks, warframe_rank,
 };
-use super::{LevelUpRoute, MasteryItem, RouteMember, intrinsics, star_chart};
+use super::{LevelUpRoute, LevelUpRouteListing, MasteryItem, RouteMember, intrinsics, star_chart};
 use crate::account::Account;
 use crate::catalog::Catalog;
 use crate::identity::ItemTable;
@@ -28,7 +28,7 @@ pub(super) fn route(
         unit,
         count,
         xp_available: members.iter().map(|member| member.xp).sum(),
-        members,
+        listing: LevelUpRouteListing::Members(members),
     }
 }
 
@@ -140,7 +140,7 @@ pub(super) fn level_up_routes(
     );
     let mut routes: Vec<LevelUpRoute> = item_routes(items)
         .into_iter()
-        .chain(star_chart::routes(inventory))
+        .chain(star_chart::routes(inventory, catalog.data().star_chart()))
         .chain(intrinsics::routes(inventory))
         .chain([plexus, venari, unlisted_route(account, catalog, table)])
         .filter(|route| route.xp_available > 0)
@@ -160,9 +160,9 @@ mod tests {
 
     use super::*;
     use crate::catalog::fixtures::{self, EXCALIBUR, drop_entries, entries, inventory_with};
-    use crate::mastery::MasteryOptions;
     use crate::mastery::items::items;
     use crate::mastery::support::{fixture, mission, set_affinity};
+    use crate::mastery::{MasteryOptions, StarChartRouteFilter};
 
     const VENARI_PRIME: &str = "/Lotus/Powersuits/Khora/Kavat/KhoraPrimeKavatPowerSuit";
     const AMP_BARREL: &str =
@@ -237,10 +237,18 @@ mod tests {
             });
         }));
         let normal = route(&routes, "star_chart").expect("star chart");
+        assert_eq!(
+            normal.listing,
+            LevelUpRouteListing::StarChart(StarChartRouteFilter::Mastery)
+        );
         assert_eq!(normal.count, 2);
         assert_eq!(normal.xp_available, 49);
         assert_eq!(normal.unit, "node");
         let steel = route(&routes, "steel_path").expect("steel path");
+        assert_eq!(
+            steel.listing,
+            LevelUpRouteListing::StarChart(StarChartRouteFilter::SteelPathMastery)
+        );
         assert_eq!(steel.count, 2);
         assert_eq!(steel.xp_available, 49);
     }
@@ -386,25 +394,28 @@ mod tests {
             ]
         );
         for route in &routes {
-            assert!(!route.members.is_empty(), "{} lists no members", route.kind);
+            let LevelUpRouteListing::Members(members) = &route.listing else {
+                continue;
+            };
+
+            assert!(!members.is_empty(), "{} lists no members", route.kind);
             assert_eq!(
-                route.members.iter().map(|member| member.xp).sum::<u64>(),
+                members.iter().map(|member| member.xp).sum::<u64>(),
                 route.xp_available,
                 "{} does not add up",
                 route.kind
             );
             if route.unit == "rank" {
                 assert!(
-                    route
-                        .members
+                    members
                         .iter()
                         .all(|member| member.detail.ends_with("rank left")
                             || member.detail.ends_with("ranks left"))
                 );
             } else {
-                assert_eq!(route.members.len(), route.count as usize, "{}", route.kind);
+                assert_eq!(members.len(), route.count as usize, "{}", route.kind);
             }
-            for pair in route.members.windows(2) {
+            for pair in members.windows(2) {
                 assert!(pair[0].xp >= pair[1].xp, "{} is out of order", route.kind);
             }
         }
@@ -416,28 +427,16 @@ mod tests {
         let member = |kind: &str, name: &str| {
             route(&routes, kind)
                 .unwrap_or_else(|| panic!("the {kind} route"))
-                .members
-                .into_iter()
+                .members()
+                .iter()
                 .find(|member| member.name == name)
+                .cloned()
                 .unwrap_or_else(|| panic!("{kind} lists {name}"))
         };
 
         let excalibur = member("owned_items", "Excalibur");
         assert_eq!(excalibur.detail, "30 ranks left");
         assert_eq!(excalibur.xp, 6000);
-        assert_eq!(
-            member("star_chart", "Earth, E Prime (Extermination)").xp,
-            24
-        );
-        assert_eq!(
-            member("steel_path", "Mercury, Tolstoj (Assassination)").xp,
-            25
-        );
-        assert_eq!(member("junctions", "Earth, Venus Junction").xp, 1000);
-        assert_eq!(
-            member("steel_path_junctions", "Earth, Venus Junction").xp,
-            1000
-        );
 
         let tactical = member("railjack_intrinsics", "Tactical");
         assert_eq!(tactical.detail, "6 ranks left");
@@ -450,9 +449,9 @@ mod tests {
         assert_eq!(member("venari", "Venari Prime").xp, 6000);
 
         let modular = route(&routes, "unlisted_gear").expect("unlisted gear");
-        assert_eq!(modular.members.len(), 1);
-        assert_eq!(modular.members[0].detail, "5 ranks left");
-        assert_eq!(modular.members[0].xp, 500);
-        assert!(!modular.members[0].name.contains('/'));
+        assert_eq!(modular.members().len(), 1);
+        assert_eq!(modular.members()[0].detail, "5 ranks left");
+        assert_eq!(modular.members()[0].xp, 500);
+        assert!(!modular.members()[0].name.contains('/'));
     }
 }

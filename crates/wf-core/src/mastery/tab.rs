@@ -1,7 +1,7 @@
 use super::intrinsics::{intrinsics, row as intrinsic_row};
 use super::items::{includes_founders, items, prime_ownership, totals};
 use super::routes::level_up_routes;
-use super::star_chart::star_chart;
+use super::star_chart::{star_chart, star_chart_overview};
 use super::xp::{mastery_xp, xp_for_rank};
 use super::{
     CategoryTotals, MasteryItem, MasteryOptions, MasteryOrdering, MasterySummary, MasteryTab,
@@ -113,7 +113,8 @@ fn combined_percent(parts: &[CategoryTotals]) -> f64 {
 fn summary(view: &View, options: MasteryOptions, all: &[MasteryItem]) -> MasterySummary {
     let inventory = &view.account.inventory;
     let (prime_owned, prime_total) = prime_ownership(view.account, view.catalog, options);
-    let (star_normal, star_steel, star_junctions, star_steel_junctions) = star_chart(inventory);
+    let (star_normal, star_steel, star_junctions, star_steel_junctions) =
+        star_chart(inventory, view.catalog.data().star_chart());
     let (intrinsic_railjack, intrinsic_duviri) = intrinsics(inventory);
     let (warframes, weapons, companions) = totals(all);
     MasterySummary {
@@ -206,6 +207,7 @@ pub(crate) fn tab(view: &View, options: MasteryOptions) -> MasteryTab {
         favourite_percent: favourite_percent(favourite_xp, span, percent),
         recommended,
         routes,
+        star_chart: star_chart_overview(inventory, catalog.data().star_chart(), view.items),
     }
 }
 
@@ -330,7 +332,7 @@ mod tests {
             names.extend(
                 tab.routes
                     .iter()
-                    .flat_map(|route| route.members.iter().map(|member| member.name.clone())),
+                    .flat_map(|route| route.members().iter().map(|member| member.name.clone())),
             );
             names
         };

@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Amount } from "@/components/currency";
 import { FavouriteStar } from "@/components/favourite-star";
@@ -14,11 +14,16 @@ import { Hint } from "@/components/ui/hint";
 import { Progress } from "@/components/ui/progress";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { usePaged } from "@/hooks/use-paged";
+import { useTabParam } from "@/hooks/use-tab-param";
 import { api } from "@/lib/bridge";
 import { NO_FILTER_MATCHES } from "@/lib/filters";
 import { counted, num, percent } from "@/lib/format";
 import { occurrenceKeys } from "@/lib/keys";
 import { cn } from "@/lib/utils";
+import {
+  MasteryStarChart,
+  type StarChartNodeGoal,
+} from "@/pages/mastery/star-chart";
 import { useAppStore, useSettings } from "@/stores/app-store";
 import type {
   CategoryTotals,
@@ -31,6 +36,13 @@ const ORDERINGS: { value: MasteryOrdering; label: string }[] = [
   { value: "closest", label: "Closest to done" },
   { value: "from_relics", label: "Relics you own" },
   { value: "by_platinum", label: "Cheapest to buy" },
+];
+
+type MasteryPageTab = "overview" | "star_chart";
+
+const PAGE_TABS: { value: MasteryPageTab; label: string }[] = [
+  { value: "overview", label: "Overview" },
+  { value: "star_chart", label: "Star Chart" },
 ];
 
 const INTRINSIC_KINDS = ["duviriIntrinsics", "railjackIntrinsics"];
@@ -105,41 +117,48 @@ function Tile({
 function RouteCard({
   route,
   open,
-  onToggle,
+  onSelect,
 }: {
   route: LevelUpRoute;
   open: boolean;
-  onToggle: () => void;
+  onSelect: () => void;
 }) {
+  const members = "members" in route.listing ? route.listing.members : null;
   const memberKeys = occurrenceKeys(
-    route.members.map((member) => `${member.name}:${member.detail}`),
+    (members ?? []).map((member) => `${member.name}:${member.detail}`),
   );
   return (
     <div className="bg-card flex flex-col rounded-xl border">
       <button
         type="button"
-        onClick={onToggle}
-        className="grid cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-3 px-3 py-2 text-left"
+        onClick={onSelect}
+        title={members ? undefined : "Open on the Star Chart tab"}
+        className="flex cursor-pointer items-center gap-3 px-3 py-2 text-left"
       >
-        <ChevronDown
-          className={cn(
-            "text-muted-foreground size-3.5 shrink-0 transition-transform",
-            !open && "-rotate-90",
-          )}
-        />
-        <span className="flex min-w-0 flex-col">
+        {members && (
+          <ChevronDown
+            className={cn(
+              "text-muted-foreground size-3.5 shrink-0 transition-transform",
+              !open && "-rotate-90",
+            )}
+          />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
           <span className="line-clamp-2 text-sm font-medium">
             {route.label}
           </span>
           <Hint as="span">{counted(route.count, route.unit)}</Hint>
         </span>
-        <span className="text-primary text-sm font-bold">
+        <span className="text-primary flex items-center gap-2 text-sm font-bold">
           +{num(route.xp_available)} XP
+          {!members && (
+            <ArrowUpRight className="text-muted-foreground size-3.5 shrink-0" />
+          )}
         </span>
       </button>
-      {open && (
+      {open && members && (
         <ul className="max-h-64 overflow-y-auto border-t px-3 py-2">
-          {route.members.map((member, index) => (
+          {members.map((member, index) => (
             <li
               key={memberKeys[index]}
               className="grid grid-cols-[1fr_auto] items-baseline gap-3 py-0.5 text-xs"
@@ -153,7 +172,7 @@ function RouteCard({
                   </span>
                 )}
               </span>
-              <span className="text-muted-foreground tabular-nums">
+              <span className="text-muted-foreground">
                 +{num(member.xp)} XP
               </span>
             </li>
@@ -170,6 +189,8 @@ export function MasteryPage() {
   const [ordering, setOrdering] = useState<MasteryOrdering>("closest");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [openRoute, setOpenRoute] = useState<string | null>(null);
+  const [tab, setTab] = useTabParam<MasteryPageTab>("overview");
+  const [nodeGoal, setNodeGoal] = useState<StarChartNodeGoal | null>(null);
 
   const includeForma = settings.include_forma_ranks;
   const founders = settings.include_founders_items;
@@ -196,6 +217,16 @@ export function MasteryPage() {
     prefetchImages(topItems.map((item) => item.image_name));
   }, [topItems]);
 
+  const selectRoute = (route: LevelUpRoute) => {
+    if ("star_chart" in route.listing) {
+      setNodeGoal(route.listing.star_chart);
+      setTab("star_chart");
+      return;
+    }
+
+    setOpenRoute(openRoute === route.kind ? null : route.kind);
+  };
+
   const choose = async (patch: Partial<Settings>) =>
     setSaveError(await saveSettings(patch));
 
@@ -217,209 +248,229 @@ export function MasteryPage() {
     <Page
       title="Mastery"
       quote="mastery"
-      actions={foundersToggle}
+      actions={tab === "overview" && foundersToggle}
       loading={loading && !data}
       error={error ?? saveError}
     >
-      <div className="flex flex-wrap gap-4">
-        <Surface className="w-fit flex-row items-center gap-6 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <GameIcon name="mastered" size={40} alt="Mastery rank" />
-            <span className="flex flex-col">
-              <span className="text-foreground text-4xl leading-none font-bold tabular-nums">
-                {num(data?.rank)}
-              </span>
-            </span>
-          </div>
-          <div className="flex w-80 flex-col gap-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-foreground text-lg font-semibold tabular-nums">
-                {num(data?.rank_xp_earned)} / {num(data?.rank_xp_span)} XP
-              </span>
-              <span className="text-primary text-lg font-bold tabular-nums">
-                {percent((data?.percent ?? 0) / 100, 2)}
-              </span>
-            </div>
-            <RankBar
-              percent={data?.percent ?? 0}
-              favouritePercent={data?.favourite_percent ?? 0}
-              favouriteXp={data?.favourite_xp ?? 0}
-            />
-          </div>
-        </Surface>
-        <Surface className="w-fit justify-center gap-2 px-6 py-4">
-          <div className="flex w-80 items-baseline justify-between gap-3">
-            <span className="text-foreground text-lg font-semibold">
-              Prime collection
-            </span>
-            <span className="text-primary text-lg font-bold">
-              {percent((summary?.prime_collection.percent ?? 0) / 100)}
-            </span>
-          </div>
-          <Progress value={summary?.prime_collection.percent ?? 0} />
-          <Hint as="span">
-            {num(summary?.prime_collection.current)} of{" "}
-            {num(summary?.prime_collection.max)} Prime items owned or mastered
-          </Hint>
-        </Surface>
+      <div className="flex">
+        <OptionTabs value={tab} options={PAGE_TABS} onChange={setTab} />
       </div>
-
-      <div className="grid gap-4 @4xl:grid-cols-3">
-        <Tile title="Game content" progress={summary?.content_percent ?? 0}>
-          <Line label="Warframes / Archwings" totals={summary?.warframes} />
-          <Line label="Weapons" totals={summary?.weapons} />
-          <Line label="Companions" totals={summary?.companions} />
-        </Tile>
-        <Tile title="Star chart" progress={summary?.star_percent ?? 0}>
-          <Line label="Normal" totals={summary?.star_normal} />
-          <Line label="Junctions" totals={summary?.star_junctions} />
-          <Line label="Steel Path" totals={summary?.star_steel} />
-          <Line
-            label="Steel Path junctions"
-            totals={summary?.star_steel_junctions}
-          />
-        </Tile>
-        <Tile title="Intrinsics" progress={summary?.intrinsic_percent ?? 0}>
-          <Line label="Railjack" totals={summary?.intrinsic_railjack} />
-          <Line label="Duviri" totals={summary?.intrinsic_duviri} />
-        </Tile>
-      </div>
-
-      <Section title="Mastery Left to Earn">
-        {routes.length === 0 ? (
-          <EmptyNote>Everything is mastered.</EmptyNote>
-        ) : (
-          <div
-            className={cn(
-              "grid items-start gap-2 transition-opacity @sm:grid-cols-2 @5xl:grid-cols-3",
-              loading && "opacity-60",
-            )}
-          >
-            {routes.map((route) => (
-              <RouteCard
-                key={route.kind}
-                route={route}
-                open={openRoute === route.kind}
-                onToggle={() =>
-                  setOpenRoute(openRoute === route.kind ? null : route.kind)
-                }
-              />
-            ))}
-          </div>
-        )}
-        {routes.length > 0 && (
-          <p className="text-muted-foreground mt-3 text-right text-sm">
-            Total{" "}
-            <span className="text-primary font-bold">{num(routeTotal)}</span> XP
-          </p>
-        )}
-      </Section>
-
-      <Section
-        title="Fastest Mastery From Here"
-        description={foundersNote(founder, includeFounders)}
-        action={
-          <div className="flex flex-wrap items-center gap-3">
-            <CheckboxField
-              id="includeForma"
-              checked={includeForma}
-              onChange={(value) => choose({ include_forma_ranks: value })}
-            >
-              Include ranks past 30
-            </CheckboxField>
-            <OptionTabs
-              value={ordering}
-              options={ORDERINGS}
-              onChange={setOrdering}
-            />
-          </div>
-        }
-      >
-        <CardGrid className={cn("transition-opacity", loading && "opacity-60")}>
-          {topItems.length === 0 ? (
-            <EmptyNote>{NO_FILTER_MATCHES}</EmptyNote>
-          ) : (
-            topItems.map((item) => (
-              <div
-                key={item.unique_name}
-                className="bg-card flex gap-3 rounded-xl border p-3"
-              >
-                <ItemImage
-                  imageName={item.image_name}
-                  size={52}
-                  alt={item.name}
-                />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex items-center gap-1">
-                    {!INTRINSIC_KINDS.includes(item.kind) && (
-                      <FavouriteStar
-                        uniqueName={item.unique_name}
-                        favourite={item.favourite}
-                        size="small"
-                      />
-                    )}
-                    <span className="line-clamp-2 text-sm font-medium">
-                      {item.name}
-                    </span>
+      {tab === "star_chart" && data && (
+        <MasteryStarChart
+          overview={data.star_chart}
+          goal={nodeGoal}
+          onGoal={setNodeGoal}
+        />
+      )}
+      {tab === "overview" && (
+        <>
+          <div className="flex flex-wrap gap-4">
+            <Surface className="w-fit flex-row items-center gap-6 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <GameIcon name="mastered" size={40} alt="Mastery rank" />
+                <span className="flex flex-col">
+                  <span className="text-foreground text-4xl leading-none font-bold">
+                    {num(data?.rank)}
                   </span>
-                  <Hint as="span">+{num(item.level.xp_remaining)} XP</Hint>
-                  <span className="flex flex-wrap items-center gap-1">
-                    {item.owned && item.level.max > 0 && (
-                      <Badge variant="secondary">
-                        Level {item.level.current}/{item.level.max}
-                      </Badge>
-                    )}
-                    {item.owned && <Badge variant="secondary">Owned</Badge>}
-                    {!item.owned && (
-                      <MasteryRequirement gate={item.mastery} unmetOnly />
-                    )}
-                    {!item.owned && item.acquisition.relic_probability > 0 && (
-                      <Badge variant="muted">
-                        {percent(item.acquisition.relic_probability, 2)} relics
-                      </Badge>
-                    )}
-                    {!item.owned && (
-                      <Badge variant="accent">
-                        <Amount currency="platinum" plain>
-                          {num(item.acquisition.plat_cost)}
-                        </Amount>
-                      </Badge>
-                    )}
-                  </span>
-                  {!item.owned && item.components.length > 0 && (
-                    <span className="flex flex-wrap items-center gap-1 pt-1">
-                      {item.components.map((component) => (
-                        <span
-                          key={component.unique_name}
-                          title={component.name}
-                          className={
-                            component.enough ? "" : "opacity-40 grayscale"
-                          }
-                        >
-                          <ItemImage
-                            imageName={component.image_name}
-                            size={20}
-                          />
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                </div>
+                </span>
               </div>
-            ))
-          )}
-        </CardGrid>
-        <Pagination {...pagination} className="mt-3" />
-        {ordering === "by_platinum" && (data?.plat_total ?? 0) > 0 && (
-          <p className="text-muted-foreground mt-3 text-right text-sm">
-            Total{" "}
-            <span className="text-primary font-bold">
-              {num(data?.plat_total)}
-            </span>{" "}
-            platinum
-          </p>
-        )}
-      </Section>
+              <div className="flex w-80 flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-foreground text-lg font-semibold">
+                    {num(data?.rank_xp_earned)} / {num(data?.rank_xp_span)} XP
+                  </span>
+                  <span className="text-primary text-lg font-bold">
+                    {percent((data?.percent ?? 0) / 100, 2)}
+                  </span>
+                </div>
+                <RankBar
+                  percent={data?.percent ?? 0}
+                  favouritePercent={data?.favourite_percent ?? 0}
+                  favouriteXp={data?.favourite_xp ?? 0}
+                />
+              </div>
+            </Surface>
+            <Surface className="w-fit justify-center gap-2 px-6 py-4">
+              <div className="flex w-80 items-baseline justify-between gap-3">
+                <span className="text-foreground text-lg font-semibold">
+                  Prime collection
+                </span>
+                <span className="text-primary text-lg font-bold">
+                  {percent((summary?.prime_collection.percent ?? 0) / 100)}
+                </span>
+              </div>
+              <Progress value={summary?.prime_collection.percent ?? 0} />
+              <Hint as="span">
+                {num(summary?.prime_collection.current)} of{" "}
+                {num(summary?.prime_collection.max)} Prime items owned or
+                mastered
+              </Hint>
+            </Surface>
+          </div>
+
+          <div className="grid gap-4 @4xl:grid-cols-3">
+            <Tile title="Game content" progress={summary?.content_percent ?? 0}>
+              <Line label="Warframes / Archwings" totals={summary?.warframes} />
+              <Line label="Weapons" totals={summary?.weapons} />
+              <Line label="Companions" totals={summary?.companions} />
+            </Tile>
+            <Tile title="Star chart" progress={summary?.star_percent ?? 0}>
+              <Line label="Normal" totals={summary?.star_normal} />
+              <Line label="Junctions" totals={summary?.star_junctions} />
+              <Line label="Steel Path" totals={summary?.star_steel} />
+              <Line
+                label="Steel Path junctions"
+                totals={summary?.star_steel_junctions}
+              />
+            </Tile>
+            <Tile title="Intrinsics" progress={summary?.intrinsic_percent ?? 0}>
+              <Line label="Railjack" totals={summary?.intrinsic_railjack} />
+              <Line label="Duviri" totals={summary?.intrinsic_duviri} />
+            </Tile>
+          </div>
+
+          <Section title="Mastery Left to Earn">
+            {routes.length === 0 ? (
+              <EmptyNote>Everything is mastered.</EmptyNote>
+            ) : (
+              <div
+                className={cn(
+                  "grid items-start gap-2 transition-opacity @sm:grid-cols-2 @5xl:grid-cols-3",
+                  loading && "opacity-60",
+                )}
+              >
+                {routes.map((route) => (
+                  <RouteCard
+                    key={route.kind}
+                    route={route}
+                    open={openRoute === route.kind}
+                    onSelect={() => selectRoute(route)}
+                  />
+                ))}
+              </div>
+            )}
+            {routes.length > 0 && (
+              <p className="text-muted-foreground mt-3 text-right text-sm">
+                Total{" "}
+                <span className="text-primary font-bold">
+                  {num(routeTotal)}
+                </span>{" "}
+                XP
+              </p>
+            )}
+          </Section>
+
+          <Section
+            title="Fastest Mastery From Here"
+            description={foundersNote(founder, includeFounders)}
+            action={
+              <div className="flex flex-wrap items-center gap-3">
+                <CheckboxField
+                  id="includeForma"
+                  checked={includeForma}
+                  onChange={(value) => choose({ include_forma_ranks: value })}
+                >
+                  Include ranks past 30
+                </CheckboxField>
+                <OptionTabs
+                  value={ordering}
+                  options={ORDERINGS}
+                  onChange={setOrdering}
+                />
+              </div>
+            }
+          >
+            <CardGrid
+              className={cn("transition-opacity", loading && "opacity-60")}
+            >
+              {topItems.length === 0 ? (
+                <EmptyNote>{NO_FILTER_MATCHES}</EmptyNote>
+              ) : (
+                topItems.map((item) => (
+                  <div
+                    key={item.unique_name}
+                    className="bg-card flex gap-3 rounded-xl border p-3"
+                  >
+                    <ItemImage
+                      imageName={item.image_name}
+                      size={52}
+                      alt={item.name}
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="flex items-center gap-1">
+                        {!INTRINSIC_KINDS.includes(item.kind) && (
+                          <FavouriteStar
+                            uniqueName={item.unique_name}
+                            favourite={item.favourite}
+                            size="small"
+                          />
+                        )}
+                        <span className="line-clamp-2 text-sm font-medium">
+                          {item.name}
+                        </span>
+                      </span>
+                      <Hint as="span">+{num(item.level.xp_remaining)} XP</Hint>
+                      <span className="flex flex-wrap items-center gap-1">
+                        {item.owned && item.level.max > 0 && (
+                          <Badge variant="secondary">
+                            Level {item.level.current}/{item.level.max}
+                          </Badge>
+                        )}
+                        {item.owned && <Badge variant="secondary">Owned</Badge>}
+                        {!item.owned && (
+                          <MasteryRequirement gate={item.mastery} unmetOnly />
+                        )}
+                        {!item.owned &&
+                          item.acquisition.relic_probability > 0 && (
+                            <Badge variant="muted">
+                              {percent(item.acquisition.relic_probability, 2)}{" "}
+                              relics
+                            </Badge>
+                          )}
+                        {!item.owned && (
+                          <Badge variant="accent">
+                            <Amount currency="platinum" plain>
+                              {num(item.acquisition.plat_cost)}
+                            </Amount>
+                          </Badge>
+                        )}
+                      </span>
+                      {!item.owned && item.components.length > 0 && (
+                        <span className="flex flex-wrap items-center gap-1 pt-1">
+                          {item.components.map((component) => (
+                            <span
+                              key={component.unique_name}
+                              title={component.name}
+                              className={
+                                component.enough ? "" : "opacity-40 grayscale"
+                              }
+                            >
+                              <ItemImage
+                                imageName={component.image_name}
+                                size={20}
+                              />
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardGrid>
+            <Pagination {...pagination} className="mt-3" />
+            {ordering === "by_platinum" && (data?.plat_total ?? 0) > 0 && (
+              <p className="text-muted-foreground mt-3 text-right text-sm">
+                Total{" "}
+                <span className="text-primary font-bold">
+                  {num(data?.plat_total)}
+                </span>{" "}
+                platinum
+              </p>
+            )}
+          </Section>
+        </>
+      )}
     </Page>
   );
 }

@@ -267,12 +267,13 @@ pub mod fixtures {
 
     use chrono::{DateTime, Utc};
     use serde_json::{Value, json};
-    use wf_data::{Dictionary, GameData, NightwaveActs, parse_syndicates};
+    use wf_data::{Dictionary, GameData, NightwaveActs, StarChart, parse_syndicates};
     use wf_inventory::Inventory;
 
     use super::Catalog;
 
     pub const ITEMS: &str = include_str!("../../wf-data/tests/fixtures/items.json");
+    pub const REGIONS: &str = include_str!("../../wf-data/tests/fixtures/regions.json");
     pub const RELICS: &str = include_str!("../../wf-data/tests/fixtures/relics.json");
     pub const INVENTORY: &str = include_str!("../../../fixtures/inventory.json");
     pub const MASTERY_ITEMS: &str = include_str!("../../../fixtures/mastery_items.json");
@@ -340,16 +341,21 @@ pub mod fixtures {
         dir
     }
 
+    fn catalog_from(items_json: &str, relics_json: &str, components_json: &str) -> Catalog {
+        let data = GameData::from_json(items_json, relics_json, components_json).unwrap();
+        Catalog::new(data.with_star_chart(StarChart::from_json(REGIONS).unwrap()))
+    }
+
     pub fn catalog() -> Catalog {
-        Catalog::from_json(ITEMS, RELICS, COMPONENTS).unwrap()
+        catalog_from(ITEMS, RELICS, COMPONENTS)
     }
 
     pub fn catalog_of(items_json: &str) -> Catalog {
-        Catalog::from_json(items_json, RELICS, "[]").unwrap()
+        catalog_from(items_json, RELICS, "[]")
     }
 
     pub fn landing_craft_catalog() -> Catalog {
-        Catalog::from_json(
+        catalog_from(
             r#"[
               {"uniqueName":"/Lotus/Types/Items/Ships/InsectShip","name":"Mantis",
                "category":"Misc","type":"Orbiter","tradable":false,"imageName":"Mantis.png",
@@ -388,14 +394,13 @@ pub mod fixtures {
                "name":"Fuselage","tradable":false}
             ]"#,
         )
-        .unwrap()
     }
 
     pub fn catalog_with(items_json: &str, extra_json: &str) -> Catalog {
         let mut merged: Vec<Value> = serde_json::from_str(items_json).unwrap();
         let extra: Vec<Value> = serde_json::from_str(extra_json).unwrap();
         merged.extend(extra);
-        Catalog::from_json(&Value::from(merged).to_string(), RELICS, COMPONENTS).unwrap()
+        catalog_from(&Value::from(merged).to_string(), RELICS, COMPONENTS)
     }
 
     pub fn with_skins(items_json: &str) -> Catalog {
@@ -407,15 +412,15 @@ pub mod fixtures {
     }
 
     pub fn foundry_catalog() -> Catalog {
-        Catalog::from_json(FOUNDRY_ITEMS, RELICS, COMPONENTS).unwrap()
+        catalog_from(FOUNDRY_ITEMS, RELICS, COMPONENTS)
     }
 
     pub fn mastery_catalog() -> Catalog {
-        Catalog::from_json(MASTERY_ITEMS, RELICS, COMPONENTS).unwrap()
+        catalog_from(MASTERY_ITEMS, RELICS, COMPONENTS)
     }
 
     pub fn misc_catalog() -> Catalog {
-        Catalog::from_json(MISC_ITEMS, RELICS, COMPONENTS).unwrap()
+        catalog_from(MISC_ITEMS, RELICS, COMPONENTS)
     }
 
     pub fn nightwave_catalog() -> Catalog {
