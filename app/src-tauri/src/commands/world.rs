@@ -3,8 +3,8 @@ use std::sync::atomic::Ordering;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use wf_core::{
-    ARBITRATION_FORECAST_TRUSTED, ArbitrationSchedule, CircuitRotation, Core, ItemTable,
-    WorldOfferOwnership, WorldRewardAlert,
+    ARBITRATION_FORECAST_TRUSTED, ArbitrationSchedule, BountyAlertOptions, CircuitRotation, Core,
+    ItemTable, WorldBountyBoard, WorldOfferOwnership, WorldRewardAlert,
 };
 use wf_data::store_item_to_type;
 use wf_worldstate::{
@@ -32,6 +32,7 @@ pub struct WorldStateView {
     pub prime_resurgence: Option<PrimeResurgence>,
     pub nightwave: Option<NightwaveSeason>,
     pub world_reward_alerts: Vec<WorldRewardAlert>,
+    pub bounty_boards: Vec<WorldBountyBoard>,
     pub daily_reset: ResetWindow,
     pub weekly_reset: ResetWindow,
     pub fetched_at: Option<DateTime<Utc>>,
@@ -308,6 +309,7 @@ impl WorldStateView {
                 prime_resurgence: None,
                 nightwave: None,
                 world_reward_alerts: Vec::new(),
+                bounty_boards: Vec::new(),
                 daily_reset: daily_reset_window(now),
                 weekly_reset: weekly_reset_window(now),
                 fetched_at,
@@ -332,6 +334,7 @@ impl WorldStateView {
                 core.catalog().nightwave_act_text(challenge)
             }),
             world_reward_alerts: core.world_reward_alerts(now),
+            bounty_boards: core.bounty_boards(now),
             daily_reset: daily_reset_window(now),
             weekly_reset: weekly_reset_window(now),
             fetched_at,
@@ -352,6 +355,12 @@ pub async fn invasion_weapon_parts(state: Shared<'_>) -> CommandResult<Vec<Invas
         })
         .collect();
     Ok(parts)
+}
+
+#[tauri::command]
+pub async fn bounty_alert_options(state: Shared<'_>) -> CommandResult<BountyAlertOptions> {
+    let state = ready(&state).await?;
+    Ok(lock(&state.core).bounty_alert_options())
 }
 
 #[tauri::command]

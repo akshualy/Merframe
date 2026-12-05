@@ -11,6 +11,7 @@ import type { PrimeResurgence } from "./PrimeResurgence";
 import type { ResetWindow } from "./ResetWindow";
 import type { Sortie } from "./Sortie";
 import type { Timer } from "./Timer";
+import type { WorldBountyBoard } from "./WorldBountyBoard";
 import type { WorldRewardAlert } from "./WorldRewardAlert";
 
-export type WorldStateView = { fissures: Array<Fissure>, baro: BaroStatus | null, baro_manifest: Array<BaroGroup>, sortie: Sortie | null, archon_hunt: ArchonHunt | null, timers: Array<Timer>, daily_deals: Array<DarvoDeal>, market_sales: Array<MarketOffer>, circuit: CircuitRotation | null, prime_resurgence: PrimeResurgence | null, nightwave: NightwaveSeason | null, world_reward_alerts: Array<WorldRewardAlert>, daily_reset: ResetWindow, weekly_reset: ResetWindow, fetched_at: string | null, };
+export type WorldStateView = { fissures: Array<Fissure>, baro: BaroStatus | null, baro_manifest: Array<BaroGroup>, sortie: Sortie | null, archon_hunt: ArchonHunt | null, timers: Array<Timer>, daily_deals: Array<DarvoDeal>, market_sales: Array<MarketOffer>, circuit: CircuitRotation | null, prime_resurgence: PrimeResurgence | null, nightwave: NightwaveSeason | null, world_reward_alerts: Array<WorldRewardAlert>, bounty_boards: Array<WorldBountyBoard>, daily_reset: ResetWindow, weekly_reset: ResetWindow, fetched_at: string | null, };

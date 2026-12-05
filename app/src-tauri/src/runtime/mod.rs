@@ -7,7 +7,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 #[cfg(not(target_os = "linux"))]
 use tauri_plugin_notification::NotificationExt;
 use tracing::{debug, error, info, warn};
-use wf_core::{ArbitrationAlert, CoreEvent};
+use wf_core::{ArbitrationAlert, CoreEvent, Trade};
 
 use crate::envelope::CoreEventEnvelope;
 use crate::event_feed::{self, EventFeed};
@@ -171,22 +171,7 @@ async fn deliver<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, event: &
             }
         }
         CoreEvent::TradeCompleted { trade, .. } => {
-            info!(
-                offered = trade.offered.len(),
-                received = trade.received.len(),
-                plat = trade.plat,
-                "Trade completed"
-            );
-            debug!(
-                offered = ?trade.offered,
-                received = ?trade.received,
-                "Trade items"
-            );
-            count_trade(app, state);
-            emit(app, AppEvent::TradesUpdated);
-            if settings.market.market_auto_close {
-                auto_close(app, state, trade).await;
-            }
+            trade_completed(app, state, &settings, trade).await;
         }
         CoreEvent::FissureAlert { fissure } => {
             let notice = Notice::fissure(fissure);
@@ -202,6 +187,10 @@ async fn deliver<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, event: &
         CoreEvent::WorldRewardAlert { reward } => {
             let notice = Notice::reward(reward);
             world_alert(app, state, &settings, &notice, DiscordMirroredAlert::Reward).await;
+        }
+        CoreEvent::WorldBountyAlert { alert } => {
+            let notice = Notice::bounty(alert);
+            world_alert(app, state, &settings, &notice, DiscordMirroredAlert::Bounty).await;
         }
         CoreEvent::ArbitrationAlert { alert } => {
             arbitration_alert(app, state, &settings, alert).await;
@@ -231,6 +220,30 @@ async fn deliver<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, event: &
             emit_with_reset_checklist(app, state, AppEvent::ResetChecklistUpdated);
         }
         CoreEvent::InventoryUpdated(_) => {}
+    }
+}
+
+async fn trade_completed<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &Arc<AppState>,
+    settings: &Settings,
+    trade: &Trade,
+) {
+    info!(
+        offered = trade.offered.len(),
+        received = trade.received.len(),
+        plat = trade.plat,
+        "Trade completed"
+    );
+    debug!(
+        offered = ?trade.offered,
+        received = ?trade.received,
+        "Trade items"
+    );
+    count_trade(app, state);
+    emit(app, AppEvent::TradesUpdated);
+    if settings.market.market_auto_close {
+        auto_close(app, state, trade).await;
     }
 }
 

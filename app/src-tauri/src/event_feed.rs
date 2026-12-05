@@ -20,7 +20,7 @@ use tracing::{debug, info, warn};
 use wf_core::{
     ArbitrationAlert, ArbitrationRun, CoreEvent, FissureInfo, InventorySummary,
     ResetChecklistGroup, ResetChecklistProgress, ResetChecklistRow, ResetChecklistRowId,
-    RewardScreen, Trade, WorldRewardAlert,
+    RewardScreen, Trade, WorldBountyAlert, WorldRewardAlert,
 };
 
 use crate::runtime::{AppEvent, MarketAutoClose, update_status};
@@ -120,6 +120,9 @@ pub enum FeedEvent {
     WorldRewardAlert {
         reward: WorldRewardAlert,
     },
+    WorldBountyAlert {
+        alert: WorldBountyAlert,
+    },
     ArbitrationAlert {
         alert: ArbitrationAlert,
     },
@@ -184,6 +187,9 @@ impl FeedEvent {
             }),
             CoreEvent::WorldRewardAlert { reward } => Some(Self::WorldRewardAlert {
                 reward: reward.clone(),
+            }),
+            CoreEvent::WorldBountyAlert { alert } => Some(Self::WorldBountyAlert {
+                alert: alert.clone(),
             }),
             CoreEvent::ArbitrationAlert { alert } => Some(Self::ArbitrationAlert {
                 alert: alert.clone(),

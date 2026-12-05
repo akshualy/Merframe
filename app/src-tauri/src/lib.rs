@@ -181,6 +181,7 @@ fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool {
         commands::market::market_set_auctions_visibility,
         commands::world::worldstate,
         commands::world::invasion_weapon_parts,
+        commands::world::bounty_alert_options,
         commands::world::arbitrations,
         commands::arbitrations::arbitration_runs,
         commands::arbitrations::arbitration_live_run,

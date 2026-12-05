@@ -164,6 +164,30 @@
           "type": "object",
           "properties": {
             "alert": {
+              "$ref": "#/$defs/WorldBountyAlert"
+            }
+          },
+          "required": [
+            "alert"
+          ]
+        },
+        "event": {
+          "type": "string",
+          "const": "world_bounty_alert"
+        }
+      },
+      "required": [
+        "event",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "alert": {
               "$ref": "#/$defs/ArbitrationAlert"
             }
           },
@@ -1182,6 +1206,18 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "unlimited"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "yes_no"
             }
           },
@@ -1364,6 +1400,41 @@
         "vaulted",
         "available",
         "unknown"
+      ]
+    },
+    "WorldBountyAlert": {
+      "type": "object",
+      "properties": {
+        "bounties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "expiry": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "remaining_secs": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "rewards": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "syndicate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "syndicate",
+        "bounties",
+        "rewards",
+        "expiry",
+        "remaining_secs"
       ]
     },
     "WorldRewardAlert": {

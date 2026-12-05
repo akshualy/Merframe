@@ -37,6 +37,7 @@ fn kind(event: &CoreEvent) -> &'static str {
         CoreEvent::NewConversation { .. } => "new-conversation",
         CoreEvent::FissureAlert { .. } => "fissure-alert",
         CoreEvent::WorldRewardAlert { .. } => "world-reward-alert",
+        CoreEvent::WorldBountyAlert { .. } => "world-bounty-alert",
         CoreEvent::ArbitrationAlert { .. } => "arbitration-alert",
         CoreEvent::ArbitrationRunUpdated { .. } => "arbitration-run-updated",
         CoreEvent::ArbitrationRunRecorded { .. } => "arbitration-run-recorded",
