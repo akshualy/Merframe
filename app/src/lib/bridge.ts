@@ -8,6 +8,7 @@ import type {
   ArbitrationRun,
   ArbitrationRunExportFormat,
   Auction,
+  BountyAlertOptions,
   CommandError,
   ComparedStat,
   CraftDetails,
@@ -258,6 +259,7 @@ export const api = {
     call<string | null>("export_arbitration_run", { id, format }),
   invasionWeaponParts: () =>
     call<InvasionWeaponPart[]>("invasion_weapon_parts"),
+  bountyAlertOptions: () => call<BountyAlertOptions>("bounty_alert_options"),
   appLogFile: () => call<string>("app_log_file"),
   openDataFolder: () => call<void>("open_data_folder"),
   openGameLogFolder: () => call<void>("open_game_log_folder"),

@@ -5,7 +5,7 @@ import type { Category } from "@/lib/foundry-filters";
 import { readStored, readStoredJson } from "@/lib/storage";
 import type {
   ArcanesTabView,
-  FissurePath,
+  FissureKind,
   ResourceScope,
   ResourceSource,
   StatsHistoryItem,
@@ -17,7 +17,8 @@ interface PreferencesState {
   squadSize: number;
   refinement: string;
   era: string;
-  fissurePath: FissurePath;
+  fissureKinds: FissureKind[];
+  bountyHub: string | null;
   timeframes: Record<TimeframeCard, Timeframe>;
   historyItems: StatsHistoryItem[];
   foundryCategory: Category;
@@ -31,7 +32,8 @@ interface PreferencesState {
   setSquadSize: (squadSize: number) => void;
   setRefinement: (refinement: string) => void;
   setEra: (era: string) => void;
-  setFissurePath: (fissurePath: FissurePath) => void;
+  setFissureKinds: (fissureKinds: FissureKind[]) => void;
+  setBountyHub: (bountyHub: string) => void;
   setTimeframe: (card: TimeframeCard, timeframe: Timeframe) => void;
   setHistoryItems: (historyItems: StatsHistoryItem[]) => void;
   setFoundryCategory: (foundryCategory: Category) => void;
@@ -88,10 +90,8 @@ export const usePreferencesStore = create<PreferencesState>()(
       squadSize: legacySquadSize ? Number(legacySquadSize) : DEFAULT_SQUAD_SIZE,
       refinement: legacy("merframe.relicPlanner.refinement", ANY),
       era: legacy("merframe.relicPlanner.era", "all"),
-      fissurePath: legacy<FissurePath>(
-        "merframe.world.fissurePath",
-        "baseline",
-      ),
+      fissureKinds: ["normal", "steelPath"],
+      bountyHub: null,
       timeframes: DEFAULT_TIMEFRAMES,
       historyItems: DEFAULT_HISTORY_ITEMS,
       foundryCategory: legacy<Category>(
@@ -108,7 +108,8 @@ export const usePreferencesStore = create<PreferencesState>()(
       setSquadSize: (squadSize) => set({ squadSize }),
       setRefinement: (refinement) => set({ refinement }),
       setEra: (era) => set({ era }),
-      setFissurePath: (fissurePath) => set({ fissurePath }),
+      setFissureKinds: (fissureKinds) => set({ fissureKinds }),
+      setBountyHub: (bountyHub) => set({ bountyHub }),
       setTimeframe: (card, timeframe) =>
         set((state) => ({
           timeframes: { ...state.timeframes, [card]: timeframe },
@@ -133,7 +134,8 @@ export const usePreferencesStore = create<PreferencesState>()(
         squadSize: state.squadSize,
         refinement: state.refinement,
         era: state.era,
-        fissurePath: state.fissurePath,
+        fissureKinds: state.fissureKinds,
+        bountyHub: state.bountyHub,
         timeframes: state.timeframes,
         historyItems: state.historyItems,
         foundryCategory: state.foundryCategory,
