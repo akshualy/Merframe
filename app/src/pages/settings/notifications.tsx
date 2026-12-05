@@ -31,6 +31,7 @@ const DISCORD_MIRRORED: { value: DiscordMirroredAlert; label: string }[] = [
   { value: "conversation", label: "New conversations" },
   { value: "fissure", label: "Fissure alerts" },
   { value: "reward", label: "Reward alerts" },
+  { value: "bounty", label: "Bounty alerts" },
   { value: "arbitration", label: "Arbitration alerts" },
   { value: "timer", label: "Cycle timers" },
 ];
@@ -40,6 +41,7 @@ const IN_GAME_TOASTS: { value: InGameToast; label: string }[] = [
   { value: "trade", label: "Completed trades" },
   { value: "fissure", label: "Fissure alerts" },
   { value: "reward", label: "Reward alerts" },
+  { value: "bounty", label: "Bounty alerts" },
   { value: "arbitration", label: "Arbitration alerts" },
   { value: "timer", label: "Timer alerts" },
   { value: "market_close", label: "Closed orders and auctions" },

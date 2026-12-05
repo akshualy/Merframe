@@ -11,6 +11,7 @@ import { cn, scrollToSection } from "@/lib/utils";
 import { useAppStore, useSettings } from "@/stores/app-store";
 import type { Settings } from "@/types";
 import { ArbitrationAlertSettingsSection } from "./arbitrations";
+import { BountyAlertSettings } from "./bounties";
 import { DangerZone } from "./danger-zone";
 import { PricesAndData, UpdateCheckSetting } from "./data";
 import { DisplaySetting } from "./display";
@@ -151,6 +152,7 @@ export function SettingsPage() {
           <FissureAlerts draft={draft} patchAlerts={patchAlerts} />
           <CycleTimers draft={draft} patchAlerts={patchAlerts} />
           <WorldRewardAlertSettings draft={draft} patchAlerts={patchAlerts} />
+          <BountyAlertSettings draft={draft} patchAlerts={patchAlerts} />
           <ArbitrationAlertSettingsSection
             draft={draft}
             patchAlerts={patchAlerts}
