@@ -23,7 +23,8 @@ use crate::ducatering::{self, Ducatering, DucateringFilter};
 use crate::error::{CoreError, Result};
 use crate::events::{
     self, ARBITRATION_FORECAST_TRUSTED, AlertSettings, ArbitrationOutlook, ArbitrationSchedule,
-    CoreEvent, Engine, ScannedRewards, ScannedTrade, WorldRewardAlert,
+    BountyAlertOptions, CoreEvent, Engine, ScannedRewards, ScannedTrade, WorldBountyBoard,
+    WorldRewardAlert,
 };
 use crate::export::{ExportBundle, export};
 use crate::favourites::Favourites;
@@ -325,6 +326,23 @@ impl Core {
         })
     }
 
+    pub fn bounty_boards(&self, now: DateTime<Utc>) -> Vec<WorldBountyBoard> {
+        self.world.as_ref().map_or_else(Vec::new, |world| {
+            events::world_bounty_boards(
+                world,
+                &self.catalog,
+                &self.items,
+                self.account.as_ref(),
+                &self.engine.settings().bounty_filters,
+                now,
+            )
+        })
+    }
+
+    pub fn bounty_alert_options(&self) -> BountyAlertOptions {
+        events::bounty_alert_options(&self.catalog, &self.items)
+    }
+
     pub fn invasion_weapon_parts(&self) -> Vec<&ItemRecord> {
         self.items.invasion_weapon_parts()
     }
@@ -337,8 +355,16 @@ impl Core {
         let mut events = match self.world.as_ref() {
             Some(world) => {
                 let unmastered = unmastered(self.account.as_ref(), &self.catalog);
-                self.engine
-                    .handle_world_state(world, &self.items, &unmastered, now)
+                let first_poll = self.engine.first_world_poll();
+                let mut events =
+                    self.engine
+                        .handle_world_state(world, &self.items, &unmastered, now);
+                if self.engine.settings().bounty_notifications_enabled {
+                    let boards = self.bounty_boards(now);
+                    events.extend(self.engine.bounties.announce(&boards, first_poll, now));
+                }
+
+                events
             }
             None => Vec::new(),
         };
@@ -965,7 +991,9 @@ mod tests {
     use super::*;
     use crate::arbitration_runs::ArbitrationRunStatus;
     use crate::catalog::fixtures::{self, TRINITY_PRIME_SYSTEMS, at, scratch_dir, synced};
-    use crate::events::{CyclePhase, FissureFilter, InventorySummary, TimerAlerts};
+    use crate::events::{
+        BountyAlertFilter, CyclePhase, FissureFilter, InventorySummary, TimerAlerts,
+    };
     use crate::events::{ScannedRelicReward, ScannedTradeItem};
     use crate::prices::FixedPrices;
     use crate::reset_checklist::{ResetChecklistProgress, ResetChecklistRowId};
@@ -1616,6 +1644,30 @@ mod tests {
         core.ingest_inventory(fixtures::INVENTORY, now).unwrap();
         let foundry = core.foundry_tab(None, now).unwrap();
         assert!(!foundry.timers.is_empty());
+    }
+
+    #[test]
+    fn bounty_alerts_when_enabled_after_the_first_poll() {
+        let mut core = core();
+        let alerts = |core: &mut Core, enabled, job: &str| {
+            core.set_alert_settings(AlertSettings {
+                bounty_notifications_enabled: enabled,
+                bounty_filters: vec![BountyAlertFilter {
+                    bounty: Some(format!("/Lotus/Types/Gameplay/Eidolon/Jobs/{job}")),
+                    reward: None,
+                }],
+                ..AlertSettings::default()
+            });
+            let world_state = WorldState::parse(fixtures::WORLD_STATE).expect("world state");
+            core.ingest_world_state(world_state, at(1_788_807_069_000))
+                .iter()
+                .filter(|event| matches!(event, CoreEvent::WorldBountyAlert { .. }))
+                .count()
+        };
+
+        assert_eq!(alerts(&mut core, true, "AssassinateBountyCap"), 0);
+        assert_eq!(alerts(&mut core, false, "AttritionBountyCap"), 0);
+        assert_eq!(alerts(&mut core, true, "AttritionBountyCap"), 1);
     }
 
     #[test]

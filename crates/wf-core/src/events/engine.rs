@@ -7,6 +7,7 @@ use wf_worldstate::{ArbitrationForecast, ArbitrationTiers, WorldState, node_info
 
 use super::alerts::{AlertSettings, fissure_planet};
 use super::arbitrations::{ARBITRATION_FORECAST_TRUSTED, ArbitrationOutlook};
+use super::bounties::BountyAnnouncer;
 use super::rewards::world_reward_alerts;
 use super::{CoreEvent, FissureInfo, InventorySummary};
 use crate::catalog::DUCATS_ITEM;
@@ -25,6 +26,7 @@ pub(crate) struct Engine {
     announced_fissures: HashMap<String, DateTime<Utc>>,
     announced_timers: HashMap<String, DateTime<Utc>>,
     announced_rewards: HashMap<String, DateTime<Utc>>,
+    pub(crate) bounties: BountyAnnouncer,
     announced_arbitrations: HashMap<String, DateTime<Utc>>,
     seen_channels: HashMap<String, DateTime<Utc>>,
 }
@@ -73,6 +75,7 @@ impl Engine {
             announced_fissures: HashMap::new(),
             announced_timers: HashMap::new(),
             announced_rewards: HashMap::new(),
+            bounties: BountyAnnouncer::default(),
             announced_arbitrations: HashMap::new(),
             seen_channels: HashMap::new(),
         }
@@ -80,6 +83,10 @@ impl Engine {
 
     pub fn set_settings(&mut self, settings: AlertSettings) {
         self.settings = settings;
+    }
+
+    pub fn first_world_poll(&self) -> bool {
+        !self.world_state_polled
     }
 
     pub fn settings(&self) -> &AlertSettings {
@@ -114,7 +121,7 @@ impl Engine {
         now: DateTime<Utc>,
     ) -> Vec<CoreEvent> {
         let mut events = Vec::new();
-        let first_poll = !self.world_state_polled;
+        let first_poll = self.first_world_poll();
         self.world_state_polled = true;
         for fissure in world.fissures(now) {
             let key = format!("{}@{}", fissure.node_id, fissure.expiry.timestamp());

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use wf_worldstate::{EARTH_AND_CETUS, Fissure, RelicTier, mission_type_name, node_and_planet};
 
 use super::arbitrations::ArbitrationAlertSettings;
+use super::bounties::BountyAlertFilter;
 use super::rewards::WorldRewardAlertChoices;
 
 const ANY: &str = "all";
@@ -208,6 +209,8 @@ pub struct AlertSettings {
     pub timer_lead_secs: i64,
     pub reward_notifications_enabled: bool,
     pub rewards: WorldRewardAlertChoices,
+    pub bounty_notifications_enabled: bool,
+    pub bounty_filters: Vec<BountyAlertFilter>,
     pub arbitrations: ArbitrationAlertSettings,
 }
 
@@ -220,6 +223,8 @@ impl Default for AlertSettings {
             timer_lead_secs: 180,
             reward_notifications_enabled: false,
             rewards: WorldRewardAlertChoices::default(),
+            bounty_notifications_enabled: false,
+            bounty_filters: Vec::new(),
             arbitrations: ArbitrationAlertSettings::default(),
         }
     }
@@ -487,6 +492,11 @@ mod tests {
                 ],
                 ..WorldRewardAlertChoices::default()
             },
+            bounty_notifications_enabled: true,
+            bounty_filters: vec![BountyAlertFilter {
+                bounty: None,
+                reward: Some("/Lotus/Types/Items/MiscItems/CetusWispItem".to_owned()),
+            }],
             arbitrations: ArbitrationAlertSettings {
                 enabled: true,
                 reminders: BTreeSet::from(["1727892000:SolNode64".to_owned()]),
