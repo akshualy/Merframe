@@ -11,6 +11,7 @@ import {
   RivenSlot,
 } from "@/components/overlay-slots";
 import { Page, Section, WarningNote } from "@/components/page";
+import { RivenOverlayOptions } from "@/components/riven-overlay-options";
 import { Button } from "@/components/ui/button";
 import { PositionPicker } from "@/components/ui/position-picker";
 import { CommittedSlider } from "@/components/ui/slider";
@@ -65,6 +66,12 @@ function renderNote(mode: OverlayMode, support: OverlaySupport | undefined) {
   return support?.windows_possible
     ? "Overlays render as windows over the game and here."
     : "Overlay windows are unavailable in this session. Overlays render in this tab only.";
+}
+
+function rivenNote(split: boolean) {
+  return split
+    ? "Shown while you inspect or cycle a riven. Split fixes the placement: your current roll on the left, the offered roll on the right."
+    : "Shown while you inspect or cycle a riven.";
 }
 
 function Focused({
@@ -145,6 +152,7 @@ export function OverlaysPage() {
     kind: OverlayKind,
     setting: PlacementSetting,
     enabled: boolean,
+    placed = true,
   ) => (
     <div className="flex shrink-0 items-start gap-3">
       <Button
@@ -160,7 +168,7 @@ export function OverlaysPage() {
         label="Placement"
         value={settings[setting]}
         options={PLACEMENTS}
-        disabled={!master}
+        disabled={!master || !placed}
         onChange={(value) => saveSettings({ [setting]: value })}
       />
     </div>
@@ -350,13 +358,27 @@ export function OverlaysPage() {
             enabled={settings.overlay_riven}
             disabled={!master}
             onEnabled={(enabled) => saveSettings({ overlay_riven: enabled })}
-          />
+          >
+            <RivenOverlayOptions
+              settings={settings}
+              disabled={!master}
+              update={saveSettings}
+            />
+          </CardControls>
         }
-        action={actions("riven", "overlay_riven_placement", riven)}
-        description={riven ? "Shown while you inspect or cycle a riven." : OFF}
+        action={actions(
+          "riven",
+          "overlay_riven_placement",
+          riven,
+          !settings.overlay_riven_split,
+        )}
+        description={riven ? rivenNote(settings.overlay_riven_split) : OFF}
       >
         <Focused trigger={riven ? overlays.riven : null}>
-          <RivenSlot trigger={riven ? overlays.riven : null} />
+          <RivenSlot
+            trigger={riven ? overlays.riven : null}
+            options={settings}
+          />
         </Focused>
       </Section>
 

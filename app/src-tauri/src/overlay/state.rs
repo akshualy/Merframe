@@ -3,7 +3,8 @@ use wf_core::{ArbitrationRun, DucateringProgress, RewardScreen, RivenRow};
 
 use super::{Kind, OverlayMonitor, window_shows};
 use crate::settings::{
-    Motion, OVERLAY_OPACITY_DEFAULT, RecommendationRefinement, Settings, TextSize,
+    Motion, OVERLAY_OPACITY_DEFAULT, RecommendationRefinement, RivenOverlaySettings, Settings,
+    TextSize,
 };
 use crate::state::AppState;
 
@@ -46,6 +47,8 @@ pub struct OverlayDisplay {
     pub text_size: TextSize,
     pub motion: Motion,
     pub ducatering_clipboard: bool,
+    #[serde(flatten)]
+    pub riven: RivenOverlaySettings,
 }
 
 impl From<&Settings> for OverlayDisplay {
@@ -55,6 +58,7 @@ impl From<&Settings> for OverlayDisplay {
             text_size: settings.text_size,
             motion: settings.motion,
             ducatering_clipboard: settings.overlays.ducatering.ducatering_clipboard,
+            riven: settings.overlays.riven,
         }
     }
 }
@@ -85,6 +89,7 @@ impl Default for OverlayState {
                 text_size: TextSize::default(),
                 motion: Motion::default(),
                 ducatering_clipboard: true,
+                riven: RivenOverlaySettings::default(),
             },
             reward: None,
             recommendation: None,
@@ -101,7 +106,7 @@ impl Default for OverlayState {
 
 impl OverlayState {
     pub(super) fn shows(&self, state: &AppState, only_while_game_active: bool, kind: Kind) -> bool {
-        let focused = if self.preview == Some(kind) {
+        let focused = if self.preview == Some(kind.tested_with()) {
             None
         } else {
             state.focus.focused()
@@ -114,10 +119,18 @@ impl OverlayState {
             Kind::RelicReward => self.reward.is_some(),
             Kind::RelicRecommendation => self.recommendation.is_some(),
             Kind::Riven => self.riven.is_some(),
+            Kind::RivenOfferedRoll => self.display.riven.overlay_riven_split && self.offers_roll(),
             Kind::Ducatering => self.ducatering.is_some(),
             Kind::Notification => self.notification.is_some(),
             Kind::ArbitrationLive => self.arbitration.is_some(),
         }
+    }
+
+    fn offers_roll(&self) -> bool {
+        self.riven
+            .as_ref()
+            .and_then(|trigger| trigger.before.as_ref())
+            .is_some_and(|before| before.pending.is_some())
     }
 
     pub(super) fn clear(&mut self, kind: Kind) {
@@ -126,6 +139,7 @@ impl OverlayState {
             Kind::RelicReward => self.reward = None,
             Kind::RelicRecommendation => self.recommendation = None,
             Kind::Riven => self.riven = None,
+            Kind::RivenOfferedRoll => {}
             Kind::Ducatering => self.ducatering = None,
             Kind::Notification => self.notification = None,
             Kind::ArbitrationLive => self.arbitration = None,

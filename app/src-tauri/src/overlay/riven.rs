@@ -6,7 +6,7 @@ use tracing::debug;
 use wf_core::{KeptRoll, RivenRow, riven_display_name, riven_kept_roll};
 
 use super::screens::PendingAnswer;
-use super::{Kind, RivenTrigger, enabled, lua_read, show, update_slots};
+use super::{Kind, RivenTrigger, enabled, lua_read, settle_offered_roll, show, update_slots};
 use crate::runtime::{AppEvent, blocking, emit};
 use crate::state::{AppState, lock, read};
 
@@ -111,6 +111,7 @@ fn hold_cycled_roll<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, row: 
                 }
             });
             if held {
+                settle_offered_roll(&app, &owned);
                 emit(&app, AppEvent::InventoryUpdated(owned.status_snapshot()));
             }
 

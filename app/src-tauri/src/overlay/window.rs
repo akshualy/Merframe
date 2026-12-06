@@ -65,7 +65,7 @@ pub(super) fn bounds_for(
     let (width, height) = match kind {
         Kind::RelicReward => (1000.0 * scale * text, 295.0 * text),
         Kind::RelicRecommendation => (480.0 * text, (60.0 + 30.0 * f64::from(rows)) * text),
-        Kind::Riven => (700.0 * text, 900.0 * scale * text),
+        Kind::Riven | Kind::RivenOfferedRoll => (700.0 * text, 900.0 * scale * text),
         Kind::Ducatering => (420.0 * text, 460.0 * text),
         Kind::Notification => (380.0 * text, 100.0 * text),
         Kind::ArbitrationLive => (420.0 * text, 190.0 * text),
@@ -86,6 +86,7 @@ pub(super) fn bounds_for(
             Kind::RelicReward => (middle - 15.0, (630.0 * scale).round()),
             Kind::RelicRecommendation
             | Kind::Riven
+            | Kind::RivenOfferedRoll
             | Kind::Ducatering
             | Kind::Notification
             | Kind::ArbitrationLive => (middle, (screen.height / 2.0 - height / 2.0).round()),
@@ -378,6 +379,22 @@ mod tests {
             )
             .height,
             667.0
+        );
+    }
+
+    #[test]
+    fn split_riven_ignores_its_placement() {
+        let settings: Settings = serde_json::from_str(
+            r#"{"overlay_riven_split":true,"overlay_riven_placement":"centre"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            placement_of(&settings, Kind::Riven),
+            OverlayPlacement::TopLeft
+        );
+        assert_eq!(
+            placement_of(&settings, Kind::RivenOfferedRoll),
+            OverlayPlacement::TopRight
         );
     }
 

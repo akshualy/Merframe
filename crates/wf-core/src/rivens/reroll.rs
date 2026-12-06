@@ -58,6 +58,21 @@ impl Grader<'_> {
     }
 }
 
+impl From<&RivenRow> for PendingRoll {
+    fn from(row: &RivenRow) -> Self {
+        Self {
+            name: row.name.clone(),
+            rerolls: row.rerolls,
+            polarity: row.polarity,
+            grade: row.grade,
+            grade_letter: row.grade_letter,
+            attributes: row.attributes.clone(),
+            splices: row.splices.clone(),
+            good_roll: row.good_roll.clone(),
+        }
+    }
+}
+
 impl RivenRow {
     pub(super) fn with_roll(self, roll: PendingRoll) -> Self {
         Self {

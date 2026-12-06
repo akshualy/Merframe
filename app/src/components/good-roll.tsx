@@ -74,17 +74,30 @@ export function GoodRollMarker({ view }: { view: GoodRollView | null }) {
   );
 }
 
+function closestAlternative(
+  alternatives: AlternativeMatch[],
+): AlternativeMatch[] {
+  const complete = alternatives.filter((alternative) => alternative.complete);
+  return (complete.length > 0 ? complete : alternatives).slice(0, 1);
+}
+
 export function GoodRollBlock({
   view,
+  single = false,
   className,
 }: {
   view: GoodRollView;
+  single?: boolean;
   className?: string;
 }) {
+  const alternatives = single
+    ? closestAlternative(view.alternatives)
+    : view.alternatives;
+
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <span className="text-primary text-sm">Desired positives</span>
-      {view.alternatives.map((alternative, index) => (
+      {alternatives.map((alternative, index) => (
         <Fragment key={statKey(alternative)}>
           {index > 0 && <OrRule />}
           <Alternative alternative={alternative} />
