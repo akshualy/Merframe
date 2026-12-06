@@ -1,5 +1,6 @@
 mod alerts;
 mod arbitrations;
+mod bounties;
 mod engine;
 mod rewards;
 
@@ -14,6 +15,11 @@ pub use arbitrations::{
     ARBITRATION_FORECAST_TRUSTED, ArbitrationAlert, ArbitrationAlertFilter,
     ArbitrationAlertSettings, ArbitrationSchedule, ArbitrationSlot,
 };
+pub use bounties::{
+    BountyAlertFilter, BountyAlertOption, BountyAlertOptions, WorldBounty, WorldBountyAlert,
+    WorldBountyBoard, WorldBountyReward,
+};
+pub(crate) use bounties::{bounty_alert_options, world_bounty_boards};
 pub(crate) use engine::{Engine, inventory_events};
 pub(crate) use rewards::world_reward_alerts;
 pub use rewards::{
@@ -104,6 +110,9 @@ pub enum CoreEvent {
     WorldRewardAlert {
         reward: WorldRewardAlert,
     },
+    WorldBountyAlert {
+        alert: WorldBountyAlert,
+    },
     ArbitrationAlert {
         alert: ArbitrationAlert,
     },
@@ -131,6 +140,7 @@ impl CoreEvent {
             Self::NewConversation { .. } => "NewConversation",
             Self::FissureAlert { .. } => "FissureAlert",
             Self::WorldRewardAlert { .. } => "WorldRewardAlert",
+            Self::WorldBountyAlert { .. } => "WorldBountyAlert",
             Self::ArbitrationAlert { .. } => "ArbitrationAlert",
             Self::ArbitrationRunUpdated { .. } => "ArbitrationRunUpdated",
             Self::ArbitrationRunRecorded { .. } => "ArbitrationRunRecorded",

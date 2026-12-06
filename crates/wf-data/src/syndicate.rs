@@ -4,6 +4,7 @@ use serde::Deserialize;
 
 use crate::dictionary::Dictionary;
 use crate::error::{DataError, Result};
+use crate::markup::title_name;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,25 +57,6 @@ pub struct Syndicate {
     pub alignments: HashMap<String, f64>,
     pub titles: Vec<SyndicateTitle>,
     pub offers: Vec<SyndicateOffer>,
-}
-
-fn title_name(text: &str) -> String {
-    if text.chars().any(char::is_lowercase) {
-        return text.to_owned();
-    }
-
-    text.split(' ')
-        .map(|word| {
-            let mut letters = word.chars();
-            letters.next().map_or_default(|first| {
-                first
-                    .to_uppercase()
-                    .chain(letters.flat_map(char::to_lowercase))
-                    .collect::<String>()
-            })
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 fn syndicate(tag: String, raw: RawSyndicate, dictionary: &Dictionary) -> Option<Syndicate> {
@@ -156,8 +138,6 @@ mod tests {
             syndicate("VentKidsSyndicate").titles[2].name,
             "Proper Felon"
         );
-        assert_eq!(title_name("CLEARANCE: AGNESIS"), "Clearance: Agnesis");
-        assert_eq!(title_name("2-for-1"), "2-for-1");
     }
 
     #[test]

@@ -1,4 +1,12 @@
+import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+export interface OptionTab<T extends string> {
+  value: T;
+  label: string;
+  icon?: ReactNode;
+  mark?: string | false;
+}
 
 export function OptionTabs<T extends string>({
   value,
@@ -6,7 +14,7 @@ export function OptionTabs<T extends string>({
   onChange,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: OptionTab<T>[];
   onChange: (value: T) => void;
 }) {
   return (
@@ -18,7 +26,15 @@ export function OptionTabs<T extends string>({
       <TabsList>
         {options.map((option) => (
           <TabsTrigger key={option.value} value={option.value}>
+            {option.icon}
             {option.label}
+            {option.mark && (
+              <span
+                role="img"
+                aria-label={option.mark}
+                className="bg-warning size-2 rounded-full"
+              />
+            )}
           </TabsTrigger>
         ))}
       </TabsList>

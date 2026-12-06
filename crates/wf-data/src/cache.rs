@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use futures_util::future::{join, join5, try_join_all, try_join3};
+use futures_util::future::{join4, join5, try_join_all, try_join3};
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
+use crate::bounty::BountyTables;
 use crate::dictionary::Dictionary;
 use crate::error::{DataError, Result};
 use crate::game_data::GameData;
@@ -68,13 +69,17 @@ impl CacheMeta {
     }
 }
 
-pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameData> {
-    tokio::fs::create_dir_all(dir)
-        .await
-        .map_err(cache_io(dir))?;
-    let meta_path = dir.join("etag.json");
-    let mut meta = read_meta(&meta_path).await;
+struct ItemFiles {
+    items: Vec<String>,
+    relics: String,
+    components: String,
+}
 
+async fn fetch_item_files(
+    dir: &Path,
+    client: &reqwest::Client,
+    meta: &mut CacheMeta,
+) -> Result<ItemFiles> {
     let item_files: Vec<String> = ITEM_CATEGORIES
         .iter()
         .map(|category| format!("{category}.json"))
@@ -83,10 +88,10 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
         try_join_all(
             item_files
                 .iter()
-                .map(|file_name| fetch_or_use_cache(dir, WFCD_ITEMS, file_name, client, &meta)),
+                .map(|file_name| fetch_or_use_cache(dir, WFCD_ITEMS, file_name, client, meta)),
         ),
-        fetch_or_use_cache(dir, WFCD_ITEMS, RELICS_FILE, client, &meta),
-        fetch_or_use_cache(dir, WFCD_ITEMS, COMPONENTS_FILE, client, &meta),
+        fetch_or_use_cache(dir, WFCD_ITEMS, RELICS_FILE, client, meta),
+        fetch_or_use_cache(dir, WFCD_ITEMS, COMPONENTS_FILE, client, meta),
     )
     .await?;
 
@@ -98,21 +103,39 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
     meta.record(RELICS_FILE, relics_entry);
     meta.record(COMPONENTS_FILE, components_entry);
 
-    let ((dictionary, nightwave_acts, syndicates, booster_packs, vendors), regions) = join(
+    Ok(ItemFiles {
+        items: item_bodies,
+        relics: relics_body,
+        components: components_body,
+    })
+}
+
+pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameData> {
+    tokio::fs::create_dir_all(dir)
+        .await
+        .map_err(cache_io(dir))?;
+    let meta_path = dir.join("etag.json");
+    let mut meta = read_meta(&meta_path).await;
+    let files = fetch_item_files(dir, client, &mut meta).await?;
+    let fetch_export =
+        |file_name| fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, file_name, client, &meta);
+
+    let (
+        (dictionary, nightwave_acts, syndicates, booster_packs, vendors),
+        regions,
+        bounties,
+        rewards,
+    ) = join4(
         join5(
-            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, DICTIONARY_FILE, client, &meta),
-            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, NIGHTWAVE_ACTS_FILE, client, &meta),
-            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, SYNDICATES_FILE, client, &meta),
-            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, BOOSTER_PACKS_FILE, client, &meta),
-            fetch_or_use_cache(dir, PUBLIC_EXPORT_PLUS, VENDORS_FILE, client, &meta),
+            fetch_export(DICTIONARY_FILE),
+            fetch_export(NIGHTWAVE_ACTS_FILE),
+            fetch_export(SYNDICATES_FILE),
+            fetch_export(BOOSTER_PACKS_FILE),
+            fetch_export(VENDORS_FILE),
         ),
-        fetch_or_use_cache(
-            dir,
-            PUBLIC_EXPORT_PLUS,
-            StarChart::EXPORT_FILE,
-            client,
-            &meta,
-        ),
+        fetch_export(StarChart::EXPORT_FILE),
+        fetch_export(BountyTables::BOUNTIES_FILE),
+        fetch_export(BountyTables::REWARDS_FILE),
     )
     .await;
     let dictionary = parsed_or_default([(DICTIONARY_FILE, dictionary)], &mut meta, |[body]| {
@@ -137,14 +160,24 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
         StarChart::from_json(body)
     });
 
+    let bounty_tables = parsed_or_default(
+        [
+            (BountyTables::BOUNTIES_FILE, bounties),
+            (BountyTables::REWARDS_FILE, rewards),
+        ],
+        &mut meta,
+        |[bounties, rewards]| BountyTables::from_json(bounties, rewards, &dictionary),
+    );
+
     write_meta(&meta_path, &meta).await?;
 
     Ok(
-        GameData::from_json_parts(&item_bodies, &relics_body, &components_body)?
+        GameData::from_json_parts(&files.items, &files.relics, &files.components)?
             .with_nightwave_acts(nightwave_acts)
             .with_syndicates(syndicates)
             .with_vosfor_packs(vosfor_packs)
-            .with_star_chart(star_chart),
+            .with_star_chart(star_chart)
+            .with_bounty_tables(bounty_tables),
     )
 }
 

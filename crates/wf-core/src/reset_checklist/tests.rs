@@ -490,7 +490,7 @@ fn trades_and_focus() {
 }
 
 #[test]
-fn gifts_like_trades() {
+fn gifts_remaining() {
     let with_gifts = |gifts: Option<u32>| {
         fixtures::inventory_with(|value| match gifts {
             Some(gifts) => value["GiftsRemaining"] = gifts.into(),
@@ -500,7 +500,7 @@ fn gifts_like_trades() {
         })
     };
 
-    let tomorrow = tab_of(&with_gifts(Some(3)), synced_at() + TimeDelta::days(1));
+    let tomorrow = tab_of(&with_gifts(Some(1337)), synced_at() + TimeDelta::days(1));
 
     assert_eq!(
         progress(&with_gifts(Some(3)), ResetChecklistRowId::Gifts),
@@ -512,6 +512,10 @@ fn gifts_like_trades() {
     assert_eq!(
         row(&tomorrow, ResetChecklistRowId::Gifts).progress,
         ResetChecklistProgress::Remaining { left: 14, cap: 14 }
+    );
+    assert_eq!(
+        progress(&with_gifts(Some(1337)), ResetChecklistRowId::Gifts),
+        (ResetChecklistProgress::Unlimited, false)
     );
     assert_eq!(
         progress(&with_gifts(None), ResetChecklistRowId::Gifts),

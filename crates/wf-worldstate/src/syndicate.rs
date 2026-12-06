@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use wf_mongo::ObjectId;
 
+use crate::bounty::RawBountyJob;
 use crate::window::Window;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -14,6 +15,8 @@ pub struct SyndicateMission {
     pub tag: String,
     #[serde(default)]
     pub nodes: Vec<String>,
+    #[serde(default)]
+    pub jobs: Vec<RawBountyJob>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +66,7 @@ pub(crate) mod fixtures {
             window: window(activation_ms, expiry_ms),
             tag: tag.to_owned(),
             nodes: nodes.iter().map(|&node| node.to_owned()).collect(),
+            jobs: Vec::new(),
         }
     }
 }

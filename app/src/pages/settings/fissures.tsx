@@ -1,13 +1,9 @@
-import { Plus, Trash2 } from "lucide-react";
 import { OptionSelect } from "@/components/option-select";
 import { Section } from "@/components/page";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { type FilterOption, plainOptions } from "@/lib/filters";
-import { occurrenceKeys } from "@/lib/keys";
 import { RELIC_TIERS } from "@/lib/relics";
 import type { FissureFilter, FissureSubtype, Settings } from "@/types";
-import { type PatchAlerts, SwitchRow } from "./row";
+import { FilterColumn, FilterRows, type PatchAlerts, SwitchRow } from "./row";
 
 const ANY = "all";
 
@@ -83,8 +79,7 @@ function ColumnSelect<T extends string>({
   onChange: (value: T | typeof ANY) => void;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <Label className="text-xs">{label}</Label>
+    <FilterColumn label={label}>
       <OptionSelect<T | typeof ANY>
         label={label}
         value={value}
@@ -92,7 +87,7 @@ function ColumnSelect<T extends string>({
         onChange={onChange}
         className="w-full"
       />
-    </div>
+    </FilterColumn>
   );
 }
 
@@ -103,17 +98,6 @@ export function FissureAlerts({
   draft: Settings;
   patchAlerts: PatchAlerts;
 }) {
-  const filters = draft.alerts.fissure_filters;
-  const filterKeys = occurrenceKeys(
-    filters.map((filter) => JSON.stringify(filter)),
-  );
-  const patchFilter = (index: number, next: Partial<FissureFilter>) =>
-    patchAlerts({
-      fissure_filters: filters.map((row, position) =>
-        position === index ? { ...row, ...next } : row,
-      ),
-    });
-
   return (
     <Section
       title="Fissure Alerts"
@@ -129,78 +113,46 @@ export function FissureAlerts({
           Notify about relic fissures and Void Storms
         </SwitchRow>
 
-        {filters.map((row, index) => (
-          <div
-            key={filterKeys[index]}
-            className="grid items-end gap-3 @sm:grid-cols-[1fr_1fr_1fr_1fr_auto]"
-          >
-            <ColumnSelect
-              label="Tier"
-              value={row.tier}
-              anyLabel="Any tier"
-              options={TIERS}
-              onChange={(tier) => patchFilter(index, { tier })}
-            />
-            <ColumnSelect
-              label="Mission"
-              value={row.mission}
-              anyLabel="Any mission"
-              options={MISSION_TYPES}
-              onChange={(mission) => patchFilter(index, { mission })}
-            />
-            <ColumnSelect
-              label="Location"
-              value={row.location}
-              anyLabel="Any planet"
-              options={LOCATIONS}
-              onChange={(location) => patchFilter(index, { location })}
-            />
-            <ColumnSelect
-              label="Subtype"
-              value={row.subtype}
-              anyLabel="Any subtype"
-              options={SUBTYPES}
-              onChange={(subtype) => patchFilter(index, { subtype })}
-            />
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Remove row"
-              onClick={() =>
-                patchAlerts({
-                  fissure_filters: filters.filter(
-                    (_, position) => position !== index,
-                  ),
-                })
-              }
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        ))}
-
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          disabled={!draft.alerts.fissure_notifications_enabled}
-          onClick={() =>
-            patchAlerts({
-              fissure_filters: [
-                ...filters,
-                {
-                  tier: ANY,
-                  mission: ANY,
-                  location: ANY,
-                  subtype: ANY,
-                },
-              ],
-            })
-          }
+        <FilterRows<FissureFilter>
+          rows={draft.alerts.fissure_filters}
+          blank={{ tier: ANY, mission: ANY, location: ANY, subtype: ANY }}
+          addDisabled={!draft.alerts.fissure_notifications_enabled}
+          columns="@sm:grid-cols-[1fr_1fr_1fr_1fr_auto]"
+          onChange={(fissure_filters) => patchAlerts({ fissure_filters })}
         >
-          <Plus className="size-4" />
-          Add Row
-        </Button>
+          {(row, patch) => (
+            <>
+              <ColumnSelect
+                label="Tier"
+                value={row.tier}
+                anyLabel="Any tier"
+                options={TIERS}
+                onChange={(tier) => patch({ tier })}
+              />
+              <ColumnSelect
+                label="Mission"
+                value={row.mission}
+                anyLabel="Any mission"
+                options={MISSION_TYPES}
+                onChange={(mission) => patch({ mission })}
+              />
+              <ColumnSelect
+                label="Location"
+                value={row.location}
+                anyLabel="Any planet"
+                options={LOCATIONS}
+                onChange={(location) => patch({ location })}
+              />
+              <ColumnSelect
+                label="Subtype"
+                value={row.subtype}
+                anyLabel="Any subtype"
+                options={SUBTYPES}
+                onChange={(subtype) => patch({ subtype })}
+              />
+            </>
+          )}
+        </FilterRows>
       </div>
     </Section>
   );

@@ -164,13 +164,17 @@ fn requirement(offer: &WorldRewardOffer) -> Option<String> {
     }
 }
 
+pub(super) fn counted_label(count: i64, name: &str) -> String {
+    if count > 1 {
+        format!("{count} x {name}")
+    } else {
+        name.to_owned()
+    }
+}
+
 fn world_reward_alert(offer: WorldRewardOffer, items: &ItemTable) -> WorldRewardAlert {
     let record = items.resolve(&offer.item_type);
-    let label = if offer.count > 1 {
-        format!("{} x {}", offer.count, record.name)
-    } else {
-        record.name.clone()
-    };
+    let label = counted_label(offer.count, &record.name);
     let location = offer
         .node_name
         .map(str::to_owned)

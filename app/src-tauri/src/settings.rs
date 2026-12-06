@@ -239,6 +239,7 @@ pub enum InGameToast {
     Trade,
     Fissure,
     Reward,
+    Bounty,
     Arbitration,
     Timer,
     MarketClose,
@@ -281,6 +282,7 @@ pub enum DiscordMirroredAlert {
     Conversation,
     Fissure,
     Reward,
+    Bounty,
     Arbitration,
     Timer,
 }

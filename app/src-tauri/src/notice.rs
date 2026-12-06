@@ -2,8 +2,8 @@ use std::fmt::Write as _;
 
 use serde::Serialize;
 use wf_core::{
-    ArbitrationAlert, ArbitrationRun, CoreEvent, FissureInfo, InventorySummary, WorldRewardAlert,
-    counted, thousands,
+    ArbitrationAlert, ArbitrationRun, CoreEvent, FissureInfo, InventorySummary, WorldBountyAlert,
+    WorldRewardAlert, counted, thousands,
 };
 use wf_worldstate::{EARTH_AND_CETUS, WorldRewardSource};
 
@@ -40,6 +40,7 @@ impl Notice {
             CoreEvent::NewConversation { player, .. } => Some(Self::conversation(player)),
             CoreEvent::FissureAlert { fissure } => Some(Self::fissure(fissure)),
             CoreEvent::WorldRewardAlert { reward } => Some(Self::reward(reward)),
+            CoreEvent::WorldBountyAlert { alert } => Some(Self::bounty(alert)),
             CoreEvent::ArbitrationAlert { alert } => Some(Self::arbitration(alert)),
             CoreEvent::ArbitrationRunRecorded { run } => Some(Self::arbitration_run(run)),
             CoreEvent::TimerAlert {
@@ -135,6 +136,29 @@ impl Notice {
             body,
             tone: Tone::Warning,
             in_game: Some(InGameToast::Reward),
+        }
+    }
+
+    pub fn bounty(alert: &WorldBountyAlert) -> Self {
+        let (title, listed) = match alert.bounties.as_slice() {
+            [bounty] => (format!("{} bounty: {bounty}", alert.syndicate), None),
+            bounties => (
+                format!("{} {} bounties", bounties.len(), alert.syndicate),
+                Some(bounties.join(", ")),
+            ),
+        };
+        let rewards = (!alert.rewards.is_empty()).then(|| alert.rewards.join(", "));
+        let left = format!("{} left", countdown(alert.remaining_secs));
+        Self {
+            title,
+            body: listed
+                .into_iter()
+                .chain(rewards)
+                .chain([left])
+                .collect::<Vec<String>>()
+                .join(". "),
+            tone: Tone::Warning,
+            in_game: Some(InGameToast::Bounty),
         }
     }
 
@@ -386,6 +410,30 @@ mod tests {
         assert_eq!(countdown(25 * 60 + 5), "25m 05s");
         assert_eq!(countdown(3 * 3600 + 120), "3h 02m");
         assert_eq!(countdown(2 * 86_400 + 5 * 3600), "2d 5h");
+    }
+
+    #[test]
+    fn bounty_notice() {
+        let alert = |bounties: &[&str], rewards: &[&str]| WorldBountyAlert {
+            syndicate: String::from("Ostrons"),
+            bounties: bounties.iter().map(|&name| name.to_owned()).collect(),
+            rewards: rewards.iter().map(|&name| name.to_owned()).collect(),
+            expiry: DateTime::from_timestamp(9000, 0).unwrap(),
+            remaining_secs: 8940,
+        };
+        let one = Notice::bounty(&alert(&["Spy Catcher (40-60)"], &["2 x Cetus Wisp"]));
+        let two = Notice::bounty(&alert(
+            &["Spy Catcher (40-60)", "Cull The Enemy (5-15)"],
+            &[],
+        ));
+
+        assert_eq!(one.title, "Ostrons bounty: Spy Catcher (40-60)");
+        assert_eq!(one.body, "2 x Cetus Wisp. 2h 29m left");
+        assert_eq!(two.title, "2 Ostrons bounties");
+        assert_eq!(
+            two.body,
+            "Spy Catcher (40-60), Cull The Enemy (5-15). 2h 29m left"
+        );
     }
 
     #[test]

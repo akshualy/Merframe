@@ -85,6 +85,8 @@ function progressText(progress: ResetChecklistProgress): string | null {
       return countedText(progress.done, progress.total);
     case "remaining":
       return `${num(progress.left)} left of ${num(progress.cap)}`;
+    case "unlimited":
+      return "No limit";
     case "manual":
     case "yes_no":
       return null;

@@ -17,11 +17,13 @@ export function ItemSearch<T extends Searchable>({
   items,
   placeholder,
   disabled,
+  listOnFocus = false,
   onPick,
 }: {
   items: readonly T[];
   placeholder: string;
   disabled?: boolean;
+  listOnFocus?: boolean;
   onPick: (item: T) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -30,8 +32,9 @@ export function ItemSearch<T extends Searchable>({
   const matches = useMemo(() => {
     const search = query.trim().toLowerCase();
     if (!search) {
-      return [];
+      return listOnFocus ? items : [];
     }
+
     return items
       .filter((item) => item.name.toLowerCase().includes(search))
       .sort(
@@ -40,7 +43,7 @@ export function ItemSearch<T extends Searchable>({
           Number(a.name.toLowerCase() === search),
       )
       .slice(0, 20);
-  }, [items, query]);
+  }, [items, query, listOnFocus]);
 
   const listed = open && matches.length > 0;
   return (
@@ -57,7 +60,7 @@ export function ItemSearch<T extends Searchable>({
             setQuery(next);
             setOpen(true);
           }}
-          onFocus={() => setOpen(query.trim().length > 0)}
+          onFocus={() => setOpen(listOnFocus || query.trim().length > 0)}
           onBlur={() => setOpen(false)}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -89,11 +92,13 @@ export function ItemSearch<T extends Searchable>({
                 onPick(item);
               }}
             >
-              <ItemImage
-                imageName={item.image_name}
-                size={24}
-                alt={item.name}
-              />
+              {item.image_name && (
+                <ItemImage
+                  imageName={item.image_name}
+                  size={24}
+                  alt={item.name}
+                />
+              )}
               <span className="truncate">{item.name}</span>
             </CommandItem>
           ))}
