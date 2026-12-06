@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::bail;
 use chrono::Utc;
 use tauri::{AppHandle, Runtime};
-use wf_core::{Ducatering, ItemSummary};
+use wf_core::{Ducatering, ItemSummary, PendingRoll};
 
 use super::relic::recommendation_trigger;
 use super::riven::show_riven;
@@ -55,11 +55,17 @@ fn show_sample<R: Runtime>(
         }
         Kind::Riven => {
             let tab = lock(&state.core).rivens_tab().ok_or_else(no_inventory)?;
-            let Some(row) = tab.unveiled.into_iter().next() else {
+            let Some(mut row) = tab.unveiled.into_iter().next() else {
                 bail!("No unveiled riven in the inventory");
             };
+
+            if read(&state.settings).overlays.riven.overlay_riven_split {
+                row.pending = Some(PendingRoll::from(&row));
+            }
+
             show_riven(app, state, row);
         }
+        Kind::RivenOfferedRoll => bail!("The offered roll is tested with the Riven overlay"),
         Kind::Ducatering => {
             let progress = ducatering_run(state)?.progress();
             on_ducatering(app, state, Some(progress));

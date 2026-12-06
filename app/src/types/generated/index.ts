@@ -210,6 +210,8 @@ export type * from "./RewardScreen";
 export type * from "./RewardTrigger";
 export type * from "./RivenAttributeInstance";
 export type * from "./RivenComparables";
+export type * from "./RivenOverlayRecommendation";
+export type * from "./RivenOverlaySettings";
 export type * from "./RivenRow";
 export type * from "./RivenTrigger";
 export type * from "./RivensTab";

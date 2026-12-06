@@ -16,6 +16,7 @@ import type {
   DucateringProgress,
   RecommendationTrigger,
   RewardTrigger,
+  RivenOverlaySettings,
   RivenTrigger,
 } from "@/types";
 
@@ -79,9 +80,13 @@ export function RecommendationSlot({
 
 export function RivenSlot({
   trigger,
+  options,
+  roll = "both",
   compact = false,
 }: {
   trigger: RivenTrigger | null;
+  options: RivenOverlaySettings;
+  roll?: "both" | "current" | "offered";
   compact?: boolean;
 }) {
   if (!trigger) {
@@ -91,15 +96,32 @@ export function RivenSlot({
       </EmptyNote>
     );
   }
-  const { before, linked, attribution } = trigger;
+  const { before, linked } = trigger;
+  const attribution =
+    options.overlay_riven_recommendation === "hidden"
+      ? null
+      : trigger.attribution;
   if (before) {
-    const after = before.pending
+    const offered = before.pending
       ? { ...before, ...before.pending, pending: null }
       : null;
+    if (roll === "offered") {
+      return (
+        offered && (
+          <RivenRerollOverlay
+            before={offered}
+            after={null}
+            options={options}
+            compact={compact}
+          />
+        )
+      );
+    }
     return (
       <RivenRerollOverlay
         before={before}
-        after={after}
+        after={roll === "both" ? offered : null}
+        options={options}
         attribution={attribution}
         compact={compact}
       />
@@ -115,6 +137,7 @@ export function RivenSlot({
   return (
     <RivenOverlay
       rivens={[linked]}
+      options={options}
       attribution={attribution}
       compact={compact}
     />

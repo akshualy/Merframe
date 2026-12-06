@@ -21,14 +21,20 @@ export const OVERLAY_HASH = "#/overlay/";
 
 const OVERLAY_CLASS = "overlay-window";
 
+const FIT = {
+  left: "w-fit",
+  centre: "mx-auto w-fit",
+  right: "ml-auto w-fit",
+};
+
 function OverlayFrame({
   opacity,
-  fit = false,
+  fit,
   scroll = true,
   children,
 }: {
   opacity: number;
-  fit?: boolean;
+  fit?: keyof typeof FIT;
   scroll?: boolean;
   children: ReactNode;
 }) {
@@ -38,7 +44,7 @@ function OverlayFrame({
       className={cn(
         "bg-card text-card-foreground flex max-h-full flex-col gap-2 rounded-xl border p-2",
         scroll ? "overflow-y-auto" : "overflow-hidden",
-        fit && "mx-auto w-fit",
+        fit && FIT[fit],
       )}
     >
       {children}
@@ -72,6 +78,7 @@ export function OverlayWindow() {
   }, [loaded]);
 
   const comparing = overlays.riven?.before?.pending != null;
+  const split = overlays.overlay_riven_split;
 
   useEffect(() => {
     if (!comparing) {
@@ -93,7 +100,7 @@ export function OverlayWindow() {
           path="relic"
           element={
             overlays.reward && (
-              <OverlayFrame opacity={overlays.opacity} fit>
+              <OverlayFrame opacity={overlays.opacity} fit="centre">
                 <RewardSlot trigger={overlays.reward} compact />
               </OverlayFrame>
             )
@@ -113,8 +120,32 @@ export function OverlayWindow() {
           path="riven"
           element={
             overlays.riven && (
-              <OverlayFrame opacity={overlays.opacity} fit>
-                <RivenSlot trigger={overlays.riven} compact />
+              <OverlayFrame
+                opacity={overlays.opacity}
+                fit={split ? "left" : "centre"}
+              >
+                <RivenSlot
+                  trigger={overlays.riven}
+                  options={overlays}
+                  roll={split ? "current" : "both"}
+                  compact
+                />
+              </OverlayFrame>
+            )
+          }
+        />
+        <Route
+          path="riven-offered"
+          element={
+            comparing &&
+            split && (
+              <OverlayFrame opacity={overlays.opacity} fit="right">
+                <RivenSlot
+                  trigger={overlays.riven}
+                  options={overlays}
+                  roll="offered"
+                  compact
+                />
               </OverlayFrame>
             )
           }

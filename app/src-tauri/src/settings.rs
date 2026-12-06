@@ -141,6 +141,16 @@ pub enum RecommendationRefinement {
     Owned,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum RivenOverlayRecommendation {
+    #[default]
+    All,
+    Single,
+    Hidden,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 #[serde(default)]
@@ -438,6 +448,29 @@ pub struct OverlaySettings {
     pub ducatering: DucateringSettings,
     #[serde(flatten)]
     pub arbitration: ArbitrationOverlaySettings,
+    #[serde(flatten)]
+    pub riven: RivenOverlaySettings,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct RivenOverlaySettings {
+    pub overlay_riven_recommendation: RivenOverlayRecommendation,
+    pub overlay_riven_market_listings: bool,
+    pub overlay_riven_trash_price: bool,
+    pub overlay_riven_split: bool,
+}
+
+impl Default for RivenOverlaySettings {
+    fn default() -> Self {
+        Self {
+            overlay_riven_recommendation: RivenOverlayRecommendation::All,
+            overlay_riven_market_listings: true,
+            overlay_riven_trash_price: true,
+            overlay_riven_split: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -613,6 +646,7 @@ impl Default for OverlaySettings {
             overlay_account_balance: true,
             ducatering: DucateringSettings::default(),
             arbitration: ArbitrationOverlaySettings::default(),
+            riven: RivenOverlaySettings::default(),
         }
     }
 }
@@ -1047,6 +1081,8 @@ mod tests {
         assert_eq!(settings.overlays.overlay_mode, OverlayMode::Auto);
         assert!(settings.overlays.overlay_only_while_game_active);
         assert!(settings.overlays.overlay_account_balance);
+        assert!(settings.overlays.riven.overlay_riven_trash_price);
+        assert!(!settings.overlays.riven.overlay_riven_split);
         assert!(!settings.copy_relic_rewards);
         assert!(settings.check_for_updates);
         assert!(!settings.discord.mirrored.any());

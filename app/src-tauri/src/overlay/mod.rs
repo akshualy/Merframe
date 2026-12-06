@@ -50,10 +50,11 @@ pub use state::{
 };
 use window::{open, park, place, retire, reveal, window_bounds};
 
-pub const KINDS: [Kind; 6] = [
+pub const KINDS: [Kind; 7] = [
     Kind::RelicReward,
     Kind::RelicRecommendation,
     Kind::Riven,
+    Kind::RivenOfferedRoll,
     Kind::Ducatering,
     Kind::Notification,
     Kind::ArbitrationLive,
@@ -72,6 +73,7 @@ pub enum Kind {
     RelicReward,
     RelicRecommendation,
     Riven,
+    RivenOfferedRoll,
     Ducatering,
     Notification,
     ArbitrationLive,
@@ -83,6 +85,7 @@ impl Kind {
             Self::RelicReward => "overlay-relic",
             Self::RelicRecommendation => "overlay-recommend",
             Self::Riven => "overlay-riven",
+            Self::RivenOfferedRoll => "overlay-riven-offered",
             Self::Ducatering => "overlay-ducatering",
             Self::Notification => "overlay-notify",
             Self::ArbitrationLive => "overlay-arbitration",
@@ -93,11 +96,19 @@ impl Kind {
         matches!(self, Self::Notification)
     }
 
+    pub(super) const fn tested_with(self) -> Self {
+        match self {
+            Self::RivenOfferedRoll => Self::Riven,
+            kind => kind,
+        }
+    }
+
     pub(super) const fn route(self) -> &'static str {
         match self {
             Self::RelicReward => "index.html#/overlay/relic",
             Self::RelicRecommendation => "index.html#/overlay/recommend",
             Self::Riven => "index.html#/overlay/riven",
+            Self::RivenOfferedRoll => "index.html#/overlay/riven-offered",
             Self::Ducatering => "index.html#/overlay/ducatering",
             Self::Notification => "index.html#/overlay/notify",
             Self::ArbitrationLive => "index.html#/overlay/arbitration",
@@ -109,6 +120,7 @@ impl Kind {
             Self::RelicReward => "Merframe relic rewards",
             Self::RelicRecommendation => "Merframe relic recommendation",
             Self::Riven => "Merframe riven",
+            Self::RivenOfferedRoll => "Merframe offered riven roll",
             Self::Ducatering => "Merframe Ducatering",
             Self::Notification => "Merframe notification",
             Self::ArbitrationLive => "Merframe arbitration",
@@ -122,10 +134,22 @@ pub fn enabled(settings: &Settings, kind: Kind) -> bool {
             Kind::RelicReward => settings.overlays.shown.overlay_relic_reward,
             Kind::RelicRecommendation => settings.overlays.shown.overlay_relic_recommendation,
             Kind::Riven => settings.overlays.shown.overlay_riven,
+            Kind::RivenOfferedRoll => {
+                settings.overlays.shown.overlay_riven && settings.overlays.riven.overlay_riven_split
+            }
             Kind::Ducatering => settings.overlays.ducatering.overlay_ducatering,
             Kind::Notification => settings.toasts.toasts_in_game,
             Kind::ArbitrationLive => settings.overlays.arbitration.overlay_arbitration,
         }
+}
+
+fn due(state: &AppState, settings: &Settings, slots: &OverlayState, kind: Kind) -> bool {
+    enabled(settings, kind)
+        && slots.shows(
+            state,
+            settings.overlays.overlay_only_while_game_active,
+            kind,
+        )
 }
 
 fn window_shows(only_while_game_active: bool, focused: Option<bool>, due: bool) -> bool {
@@ -144,7 +168,9 @@ fn placement_of(settings: &Settings, kind: Kind) -> OverlayPlacement {
     match kind {
         Kind::RelicReward => placements.overlay_relic_reward_placement,
         Kind::RelicRecommendation => placements.overlay_relic_recommendation_placement,
+        Kind::Riven if settings.overlays.riven.overlay_riven_split => OverlayPlacement::TopLeft,
         Kind::Riven => placements.overlay_riven_placement,
+        Kind::RivenOfferedRoll => OverlayPlacement::TopRight,
         Kind::Ducatering => settings.overlays.ducatering.overlay_ducatering_placement,
         Kind::Notification => settings.toasts.toasts_in_game_position.into(),
         Kind::ArbitrationLive => settings.overlays.arbitration.overlay_arbitration_placement,
@@ -274,6 +300,7 @@ pub fn on_log_event<R: Runtime>(
         }
         LogEvent::RivenRerollScreenLoaded => {
             lock(&state.overlays.screens).cycling.screen_loaded(at);
+            preload(app, state, Kind::RivenOfferedRoll);
             check_screen_script(app, state, OverlayGameScreen::RivenStation);
             show_station_selection(app, state);
         }
@@ -474,6 +501,20 @@ fn show<R: Runtime>(
     if windowed && lock(&state.overlays.state).shows(state, only_while_game_active, kind) {
         surface(app, state, kind);
     }
+
+    if kind == Kind::Riven {
+        settle_offered_roll(app, state);
+    }
+}
+
+fn settle_offered_roll<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
+    let kind = Kind::RivenOfferedRoll;
+
+    let shows = {
+        let settings = read(&state.settings);
+        windowed(state, &settings) && due(state, &settings, &lock(&state.overlays.state), kind)
+    };
+    settle(app, state, kind, shows);
 }
 
 fn load<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, kind: Kind) {
@@ -582,13 +623,7 @@ pub fn on_page_ready<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, labe
     };
     info!(label, millis = waited.as_millis(), "Overlay page ready");
     let settings = read(&state.settings);
-    let shows = enabled(&settings, kind)
-        && lock(&state.overlays.state).shows(
-            state,
-            settings.overlays.overlay_only_while_game_active,
-            kind,
-        );
-    if shows {
+    if due(state, &settings, &lock(&state.overlays.state), kind) {
         reveal(app, kind);
     }
 }
@@ -622,6 +657,10 @@ fn hide<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, kind: Kind) {
     if cleared {
         rest(app, state, kind);
     }
+
+    if kind == Kind::Riven {
+        rest(app, state, Kind::RivenOfferedRoll);
+    }
 }
 
 fn follow_game_window<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
@@ -631,11 +670,8 @@ fn follow_game_window<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
             return;
         }
 
-        let only_while_game_active = settings.overlays.overlay_only_while_game_active;
         let slots = lock(&state.overlays.state);
-        KINDS.map(|kind| {
-            enabled(&settings, kind) && slots.shows(state, only_while_game_active, kind)
-        })
+        KINDS.map(|kind| due(state, &settings, &slots, kind))
     };
 
     for (kind, shows) in KINDS.into_iter().zip(shown) {
@@ -687,6 +723,10 @@ mod tests {
         assert!(!enabled(&one_toggle_off, Kind::Riven));
         assert!(enabled(&one_toggle_off, Kind::RelicReward));
         assert!(enabled(&one_toggle_off, Kind::Ducatering));
+
+        assert!(!enabled(&settings, Kind::RivenOfferedRoll));
+        let split: Settings = serde_json::from_str(r#"{"overlay_riven_split":true}"#).unwrap();
+        assert!(enabled(&split, Kind::RivenOfferedRoll));
     }
 
     #[test]
@@ -724,6 +764,7 @@ mod tests {
                 "overlay-relic",
                 "overlay-recommend",
                 "overlay-riven",
+                "overlay-riven-offered",
                 "overlay-ducatering",
                 "overlay-notify",
                 "overlay-arbitration"
