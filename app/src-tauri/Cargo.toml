@@ -53,6 +53,8 @@ gdk = { workspace = true }
 gtk = { workspace = true }
 notify-rust = { workspace = true }
 x11rb = { workspace = true }
+libloading = { workspace = true }
+wayland-client = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true }

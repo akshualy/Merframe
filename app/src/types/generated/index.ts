@@ -100,6 +100,7 @@ export type * from "./ItemStatus";
 export type * from "./ItemSummary";
 export type * from "./KuvaWeeklySummary";
 export type * from "./LastTradeSettings";
+export type * from "./LayerShellSettings";
 export type * from "./Level";
 export type * from "./LevelUpRoute";
 export type * from "./LevelUpRouteListing";
