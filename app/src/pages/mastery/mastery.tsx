@@ -1,11 +1,11 @@
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Target } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Amount } from "@/components/currency";
 import { FavouriteStar } from "@/components/favourite-star";
-import { GameIcon } from "@/components/game-icon";
+import { GameIcon, LucideSlotGameIcon } from "@/components/game-icon";
 import { ItemImage, prefetchImages } from "@/components/item-image";
 import { MasteryRequirement } from "@/components/mastery-requirement";
-import { OptionTabs } from "@/components/option-tabs";
+import { type OptionTab, OptionTabs } from "@/components/option-tabs";
 import { CardGrid, EmptyNote, Page, Section, Surface } from "@/components/page";
 import { Pagination } from "@/components/pagination";
 import { Badge } from "@/components/ui/badge";
@@ -40,9 +40,17 @@ const ORDERINGS: { value: MasteryOrdering; label: string }[] = [
 
 type MasteryPageTab = "overview" | "star_chart";
 
-const PAGE_TABS: { value: MasteryPageTab; label: string }[] = [
-  { value: "overview", label: "Overview" },
-  { value: "star_chart", label: "Star Chart" },
+const PAGE_TABS: OptionTab<MasteryPageTab>[] = [
+  {
+    value: "overview",
+    label: "Overview",
+    icon: <LucideSlotGameIcon name="mastered" />,
+  },
+  {
+    value: "star_chart",
+    label: "Star Chart",
+    icon: <Target />,
+  },
 ];
 
 const INTRINSIC_KINDS = ["duviriIntrinsics", "railjackIntrinsics"];
@@ -252,9 +260,12 @@ export function MasteryPage() {
       loading={loading && !data}
       error={error ?? saveError}
     >
-      <div className="flex">
-        <OptionTabs value={tab} options={PAGE_TABS} onChange={setTab} />
-      </div>
+      <OptionTabs
+        variant="page"
+        value={tab}
+        options={PAGE_TABS}
+        onChange={setTab}
+      />
       {tab === "star_chart" && data && (
         <MasteryStarChart
           overview={data.star_chart}

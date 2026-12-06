@@ -37,6 +37,21 @@ const MONOCHROME_GLYPHS = [
   "polarity-penjaga",
   "polarity-umbra",
   "polarity-any",
+  "mods",
+  "arcane",
+  "misc",
+  "prime-parts",
+  "syndicate",
+  "category-all",
+  "warframe",
+  "necramech",
+  "primary",
+  "secondary",
+  "melee",
+  "modular",
+  "archwing",
+  "companion",
+  "landing-craft",
 ] as const;
 
 const COLOURED_GLYPHS = [
@@ -183,7 +198,13 @@ export function LucideSlotGameIcon({
   name: GameIconName;
   className?: string;
 }) {
-  return <GameIcon name={name} size={20} className={cn("-m-0.5", className)} />;
+  return (
+    <GameIcon
+      name={name}
+      size={20}
+      className={cn("-m-0.5 size-5", className)}
+    />
+  );
 }
 
 export function RelicTierIcon({ tier, size }: { tier: string; size: number }) {

@@ -2,10 +2,10 @@ import { CalendarDays, History } from "lucide-react";
 import { useState } from "react";
 import { FilterGrid } from "@/components/filter-grid";
 import { FilterSelect } from "@/components/filter-select";
-import { OptionTabs } from "@/components/option-tabs";
+import { OptionTabs, OptionTabsList } from "@/components/option-tabs";
 import { Page, Section, WarningNote } from "@/components/page";
 import { SearchInput } from "@/components/search-input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { useFilters } from "@/hooks/use-filters";
 import { useNow } from "@/hooks/use-now";
@@ -164,17 +164,22 @@ export function ArbitrationsPage() {
         marks={marks}
       />
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-4 h-10">
-          <TabsTrigger value="forecast" className="h-8 px-3 text-base">
-            <CalendarDays className="size-4" />
-            Forecast
-          </TabsTrigger>
-          <TabsTrigger value="history" className="h-8 px-3 text-base">
-            <History className="size-4" />
-            Run History ({num(runs?.length ?? 0)})
-          </TabsTrigger>
-        </TabsList>
+      <Tabs className="gap-6" value={tab} onValueChange={setTab}>
+        <OptionTabsList
+          variant="page"
+          options={[
+            {
+              value: "forecast",
+              label: "Forecast",
+              icon: <CalendarDays />,
+            },
+            {
+              value: "history",
+              label: `Run History (${num(runs?.length ?? 0)})`,
+              icon: <History />,
+            },
+          ]}
+        />
         <TabsContent value="forecast" className="flex flex-col gap-6">
           <div className="grid gap-3 @lg:grid-cols-2">
             <FavouriteNodesPanel

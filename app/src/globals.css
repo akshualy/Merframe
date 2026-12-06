@@ -4,6 +4,7 @@
 @import "@fontsource-variable/hanken-grotesk/wght-italic.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant tabs-page (&:is([data-variant="page"] > *));
 
 :root {
   --primary: oklch(0.357 0.044 44.788);

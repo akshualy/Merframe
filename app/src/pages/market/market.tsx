@@ -1,4 +1,10 @@
-import { LogOut, MessagesSquare, Store } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Gavel,
+  LogOut,
+  MessagesSquare,
+  Store,
+} from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -8,12 +14,13 @@ import {
 } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Amount } from "@/components/currency";
+import { OptionTabsList } from "@/components/option-tabs";
 import { Page, Section, Stat } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLatestAttempt } from "@/hooks/use-latest-attempt";
 import { useListen } from "@/hooks/use-listen";
 import { useTabParam } from "@/hooks/use-tab-param";
@@ -336,15 +343,22 @@ export function MarketPage() {
           <Skeleton className="h-48 w-full" />
         ) : (
           <div className={cn("transition-opacity", loading && "opacity-60")}>
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList className="mb-4">
-                <TabsTrigger value="orders">
-                  Orders ({num(orders.rows.length)})
-                </TabsTrigger>
-                <TabsTrigger value="auctions">
-                  Auctions ({num(auctions.length)})
-                </TabsTrigger>
-              </TabsList>
+            <Tabs className="gap-6" value={tab} onValueChange={setTab}>
+              <OptionTabsList
+                variant="page"
+                options={[
+                  {
+                    value: "orders",
+                    label: `Orders (${num(orders.rows.length)})`,
+                    icon: <ArrowLeftRight />,
+                  },
+                  {
+                    value: "auctions",
+                    label: `Auctions (${num(auctions.length)})`,
+                    icon: <Gavel />,
+                  },
+                ]}
+              />
               <TabsContent value="orders">
                 <OrdersTable
                   orders={orders}
