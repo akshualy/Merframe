@@ -1,9 +1,18 @@
-import { Save, TriangleAlert, Undo2 } from "lucide-react";
+import {
+  Bell,
+  Handshake,
+  Save,
+  Siren,
+  SlidersHorizontal,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router";
+import { type OptionTab, OptionTabsList } from "@/components/option-tabs";
 import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useTabParam } from "@/hooks/use-tab-param";
 import { api, reportError } from "@/lib/bridge";
 import { notify } from "@/lib/toast";
@@ -25,11 +34,11 @@ import { TraySetting } from "./tray";
 
 type SettingsTab = "general" | "market" | "notifications" | "alerts";
 
-const TABS: { value: SettingsTab; label: string }[] = [
-  { value: "general", label: "General" },
-  { value: "market", label: "Market and Data" },
-  { value: "notifications", label: "Notifications" },
-  { value: "alerts", label: "Alerts" },
+const TABS: OptionTab<SettingsTab>[] = [
+  { value: "general", label: "General", icon: <SlidersHorizontal /> },
+  { value: "market", label: "Market and Data", icon: <Handshake /> },
+  { value: "notifications", label: "Notifications", icon: <Bell /> },
+  { value: "alerts", label: "Alerts", icon: <Siren /> },
 ];
 
 const TAB_CONTENT = "flex w-full flex-none flex-col gap-6";
@@ -103,13 +112,7 @@ export function SettingsPage() {
         value={tab}
         onValueChange={setTab}
       >
-        <TabsList>
-          {TABS.map(({ value, label }) => (
-            <TabsTrigger key={value} value={value}>
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <OptionTabsList variant="page" options={TABS} />
         <div className="sticky top-2 z-10 h-13 flex-1 basis-md">
           {dirty && (
             <div className="bg-card text-card-foreground border-border ml-auto flex w-fit items-center gap-3 rounded-lg border py-2 pr-2 pl-4 text-sm shadow-md">

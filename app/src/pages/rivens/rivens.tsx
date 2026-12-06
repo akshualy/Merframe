@@ -1,12 +1,14 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DataTable } from "@/components/data-table";
 import { FilterField, FilterGrid } from "@/components/filter-grid";
 import { FilterSelect } from "@/components/filter-select";
 import { GoodRollAttribution } from "@/components/good-roll";
 import { prefetchImages } from "@/components/item-image";
+import { OptionTabsList } from "@/components/option-tabs";
 import { EmptyPanel, Page, Section } from "@/components/page";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { useFilters } from "@/hooks/use-filters";
 import { useTabParam } from "@/hooks/use-tab-param";
@@ -105,16 +107,23 @@ export function RivensPage() {
       loading={loading && !data}
       error={error}
     >
-      <Section>
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="mb-4">
-            <TabsTrigger value="unveiled">
-              Unveiled ({num(data?.unveiled.length ?? 0)})
-            </TabsTrigger>
-            <TabsTrigger value="veiled">
-              Veiled ({num(veiledCount)})
-            </TabsTrigger>
-          </TabsList>
+      <Tabs className="gap-6" value={tab} onValueChange={setTab}>
+        <OptionTabsList
+          variant="page"
+          options={[
+            {
+              value: "unveiled",
+              label: `Unveiled (${num(data?.unveiled.length ?? 0)})`,
+              icon: <Eye />,
+            },
+            {
+              value: "veiled",
+              label: `Veiled (${num(veiledCount)})`,
+              icon: <EyeOff />,
+            },
+          ]}
+        />
+        <Section>
           <TabsContent value="unveiled">
             <DataTable
               tableId="rivens"
@@ -189,8 +198,8 @@ export function RivensPage() {
               <EmptyPanel>No veiled rivens in the inventory.</EmptyPanel>
             )}
           </TabsContent>
-        </Tabs>
-      </Section>
+        </Section>
+      </Tabs>
 
       {listing && (
         <RivenListingDialog

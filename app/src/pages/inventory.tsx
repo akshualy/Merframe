@@ -1,17 +1,18 @@
-import { Download } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { Blocks, Download } from "lucide-react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import {
   ARCANE_STATUS_LABELS,
   ArcaneCollectionView,
 } from "@/components/arcane-collection-view";
 import { Amount, PlatinumAndDucats } from "@/components/currency";
 import { Figure } from "@/components/figure";
+import { LucideSlotGameIcon } from "@/components/game-icon";
 import { InventoryTabView } from "@/components/inventory-tab-view";
-import { OptionTabs } from "@/components/option-tabs";
+import { OptionTabs, OptionTabsList } from "@/components/option-tabs";
 import { Page, Section } from "@/components/page";
 import { useSaleSafetySettings } from "@/components/sale-safety";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { VosforPackRanking } from "@/components/vosfor-pack-ranking";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { useInventoryView } from "@/hooks/use-inventory-view";
@@ -33,13 +34,16 @@ import type { ArcaneCollectionStatus, ArcanesTabView } from "@/types";
 const LIQUIDATION_NOTE =
   "Copies beyond what a quarter of the last 30 days of trades could absorb count at the buy price, or nothing without a buyer";
 
-const TAB_LABELS: Record<InventoryTabKey, string> = {
-  parts: "All Parts",
-  relics: "Relics",
-  mods: "Mods",
-  arcanes: "Arcanes",
-  misc: "Misc",
-  sets: "Sets",
+const TABS: Record<InventoryTabKey, { label: string; icon: ReactNode }> = {
+  parts: {
+    label: "All Parts",
+    icon: <LucideSlotGameIcon name="prime-parts" />,
+  },
+  relics: { label: "Relics", icon: <LucideSlotGameIcon name="relic" /> },
+  mods: { label: "Mods", icon: <LucideSlotGameIcon name="mods" /> },
+  arcanes: { label: "Arcanes", icon: <LucideSlotGameIcon name="arcane" /> },
+  misc: { label: "Misc", icon: <LucideSlotGameIcon name="misc" /> },
+  sets: { label: "Sets", icon: <Blocks /> },
 };
 
 const ARCANE_VIEWS: { value: ArcanesTabView; label: string }[] = [
@@ -117,49 +121,50 @@ export function InventoryPage() {
       loading={loading && !data}
       error={error}
     >
-      <Section>
-        <Tabs value={tab} onValueChange={setTab}>
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
-            <TabsList>
-              {INVENTORY_TABS.map((key) => (
-                <TabsTrigger key={key} value={key}>
-                  {TAB_LABELS[key]} ({num(data?.[key].length ?? 0)})
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-              {arcaneData ? (
-                <>
-                  <Figure
-                    label={ARCANE_STATUS_LABELS.maxed}
-                    value={`${num(collected.maxed)} of ${num(collected.total)}`}
-                  />
-                  <Figure
-                    label={ARCANE_STATUS_LABELS.can_be_maxed}
-                    title="Arcanes with enough copies to reach their max rank"
-                    value={num(collected.canBeMaxed)}
-                  />
-                </>
-              ) : (
+      <Tabs className="gap-6" value={tab} onValueChange={setTab}>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <OptionTabsList
+            variant="page"
+            options={INVENTORY_TABS.map((key) => ({
+              value: key,
+              label: `${TABS[key].label} (${num(data?.[key].length ?? 0)})`,
+              icon: TABS[key].icon,
+            }))}
+          />
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            {arcaneData ? (
+              <>
                 <Figure
-                  label="This tab"
-                  title={`${pageScope}. ${LIQUIDATION_NOTE}`}
-                  value={
-                    <PlatinumAndDucats
-                      platinum={pageTotals.liquidationValue}
-                      ducats={showsDucats ? pageTotals.ducats : null}
-                    />
-                  }
+                  label={ARCANE_STATUS_LABELS.maxed}
+                  value={`${num(collected.maxed)} of ${num(collected.total)}`}
                 />
-              )}
+                <Figure
+                  label={ARCANE_STATUS_LABELS.can_be_maxed}
+                  title="Arcanes with enough copies to reach their max rank"
+                  value={num(collected.canBeMaxed)}
+                />
+              </>
+            ) : (
               <Figure
-                label="Account"
-                title={`Every tab but Sets, which holds the same parts. ${LIQUIDATION_NOTE}`}
-                value={<Amount currency="platinum">{num(accountValue)}</Amount>}
+                label="This tab"
+                title={`${pageScope}. ${LIQUIDATION_NOTE}`}
+                value={
+                  <PlatinumAndDucats
+                    platinum={pageTotals.liquidationValue}
+                    ducats={showsDucats ? pageTotals.ducats : null}
+                  />
+                }
               />
-            </div>
+            )}
+            <Figure
+              label="Account"
+              title={`Every tab but Sets, which holds the same parts. ${LIQUIDATION_NOTE}`}
+              value={<Amount currency="platinum">{num(accountValue)}</Amount>}
+            />
           </div>
+        </div>
 
+        <Section>
           <TabsContent value={tab} className="flex flex-col gap-3">
             {tab === "arcanes" && (
               <OptionTabs
@@ -185,8 +190,8 @@ export function InventoryPage() {
               <ArcaneCollectionView data={arcaneData} />
             )}
           </TabsContent>
-        </Tabs>
-      </Section>
+        </Section>
+      </Tabs>
     </Page>
   );
 }

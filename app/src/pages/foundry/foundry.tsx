@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClearFilters, FilterGrid } from "@/components/filter-grid";
 import { FilterSegment } from "@/components/filter-segment";
+import { type GameIconName, LucideSlotGameIcon } from "@/components/game-icon";
 import { prefetchImages } from "@/components/item-image";
 import { OptionTabs } from "@/components/option-tabs";
 import {
@@ -17,6 +18,7 @@ import { usePaged } from "@/hooks/use-paged";
 import { api } from "@/lib/bridge";
 import {
   CATEGORIES,
+  type Category,
   choice,
   FILTERS,
   type Filters,
@@ -32,7 +34,24 @@ import { FoundryCard } from "./card";
 import { FoundryQueue } from "./queue";
 import { FoundryTreeDialog } from "./tree-dialog";
 
-const CATEGORY_TABS = CATEGORIES.map(([value, label]) => ({ value, label }));
+const CATEGORY_ICONS: Record<Category, GameIconName> = {
+  all: "category-all",
+  warframe: "warframe",
+  necramech: "necramech",
+  primary: "primary",
+  secondary: "secondary",
+  melee: "melee",
+  modular: "modular",
+  arch: "archwing",
+  companion: "companion",
+  landing_craft: "landing-craft",
+};
+
+const CATEGORY_TABS = CATEGORIES.map(([value, label]) => ({
+  value,
+  label,
+  icon: <LucideSlotGameIcon name={CATEGORY_ICONS[value]} />,
+}));
 
 export function FoundryPage() {
   const { data, error, loading } = useAsyncData("foundry_tab", api.foundryTab, [
@@ -92,6 +111,12 @@ export function FoundryPage() {
         <FoundryQueue builds={data.pending} />
       )}
 
+      <OptionTabs
+        variant="page"
+        value={category}
+        options={CATEGORY_TABS}
+        onChange={setCategory}
+      />
       <Section
         action={
           <div className="flex items-center gap-3">
@@ -115,12 +140,6 @@ export function FoundryPage() {
         }
       >
         <div className="flex flex-col gap-3">
-          <OptionTabs
-            value={category}
-            options={CATEGORY_TABS}
-            onChange={setCategory}
-          />
-
           <FilterGrid>
             {groups.map((group) => {
               const { value, fixed } = choice(

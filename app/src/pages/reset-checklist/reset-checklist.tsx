@@ -1,8 +1,8 @@
-import { ChevronDown } from "lucide-react";
-import { OptionTabs } from "@/components/option-tabs";
+import { ChevronDown, ListTodo, Store } from "lucide-react";
+import { LucideSlotGameIcon } from "@/components/game-icon";
+import { type OptionTab, OptionTabs } from "@/components/option-tabs";
 import { Page } from "@/components/page";
 import { CheckboxMenu } from "@/components/ui/checkbox-menu";
-import { Hint } from "@/components/ui/hint";
 import { SwitchField } from "@/components/ui/switch";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { useNow } from "@/hooks/use-now";
@@ -10,7 +10,7 @@ import { useRollover } from "@/hooks/use-rollover";
 import { useTabParam } from "@/hooks/use-tab-param";
 import { api, type EventName, reportError } from "@/lib/bridge";
 import { toggled } from "@/lib/filters";
-import { counted, dateTime } from "@/lib/format";
+import { counted } from "@/lib/format";
 import { useAppStore, useSettings } from "@/stores/app-store";
 import type {
   ResetChecklistGroup,
@@ -26,10 +26,14 @@ import { ResetChecklistSyndicates } from "./syndicates";
 
 type ResetChecklistPageTab = "checklist" | "shops" | "syndicates";
 
-const PAGE_TABS: { value: ResetChecklistPageTab; label: string }[] = [
-  { value: "checklist", label: "Checklist" },
-  { value: "shops", label: "Shops" },
-  { value: "syndicates", label: "Syndicates" },
+const PAGE_TABS: OptionTab<ResetChecklistPageTab>[] = [
+  { value: "checklist", label: "Checklist", icon: <ListTodo /> },
+  { value: "shops", label: "Shops", icon: <Store /> },
+  {
+    value: "syndicates",
+    label: "Syndicates",
+    icon: <LucideSlotGameIcon name="syndicate" />,
+  },
 ];
 
 const RESET_CHECKLIST_RELOAD_EVENTS: readonly EventName[] = [
@@ -58,12 +62,6 @@ function checklistResets(
   tab: ResetChecklistTab,
 ): Record<ResetChecklistGroup, ResetWindow | null> {
   return { daily: tab.daily, sortie: tab.sortie, weekly: tab.weekly };
-}
-
-function syncedNote(syncedAt: string | null) {
-  return syncedAt === null
-    ? "The inventory has no sync time, so automatic checks may be out of date"
-    : `Checks use the inventory synced on ${dateTime(syncedAt)}`;
 }
 
 function resetInstants(tab: ResetChecklistTab | null): string[] {
@@ -173,27 +171,29 @@ export function ResetChecklistPage() {
       loading={shown.loading && !shown.data}
       error={shown.error}
     >
-      <OptionTabs value={tab} options={PAGE_TABS} onChange={setTab} />
+      <OptionTabs
+        variant="page"
+        value={tab}
+        options={PAGE_TABS}
+        onChange={setTab}
+      />
       {tab === "checklist" && data && (
-        <>
-          <Hint>{syncedNote(data.synced_at)}</Hint>
-          <div className="grid items-start gap-4 @5xl:grid-cols-2">
-            {CHECKLIST_COLUMNS.map((column) => (
-              <div key={column.join()} className="flex flex-col gap-4">
-                {column.map((group) => (
-                  <ResetChecklistSection
-                    key={group}
-                    title={CHECKLIST_TITLES[group]}
-                    reset={checklistResets(data)[group]}
-                    rows={open.filter((row) => row.group === group)}
-                    now={now}
-                    onCheck={check}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        </>
+        <div className="grid items-start gap-4 @5xl:grid-cols-2">
+          {CHECKLIST_COLUMNS.map((column) => (
+            <div key={column.join()} className="flex flex-col gap-4">
+              {column.map((group) => (
+                <ResetChecklistSection
+                  key={group}
+                  title={CHECKLIST_TITLES[group]}
+                  reset={checklistResets(data)[group]}
+                  rows={open.filter((row) => row.group === group)}
+                  now={now}
+                  onCheck={check}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
       )}
       {tab === "shops" && data && (
         <ResetChecklistVendorPurchases

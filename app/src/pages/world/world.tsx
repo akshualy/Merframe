@@ -1,5 +1,5 @@
 import { Globe, ScrollText } from "lucide-react";
-import { GameIcon } from "@/components/game-icon";
+import { GameIcon, LucideSlotGameIcon } from "@/components/game-icon";
 import { type OptionTab, OptionTabs } from "@/components/option-tabs";
 import { EmptyNote, Page, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -101,20 +101,22 @@ export function WorldPage() {
       icon: <ScrollText />,
       mark: alertingBounties > 0 && ALERT_MARK,
     },
-    { value: "missions", label: "Missions", icon: <GameIcon name="sortie" /> },
+    {
+      value: "missions",
+      label: "Missions",
+      icon: <LucideSlotGameIcon name="sortie" />,
+    },
     {
       value: "vendors",
       label: "Vendors",
-      icon: <GameIcon name="baro" />,
+      icon: <LucideSlotGameIcon name="baro" />,
       mark: baroLeavesIn > 0 && "Baro Ki'Teer is here",
     },
   ];
 
   return (
     <Page title="World" quote="world">
-      <div className="flex">
-        <OptionTabs value={tab} options={tabs} onChange={setTab} />
-      </div>
+      <OptionTabs variant="page" value={tab} options={tabs} onChange={setTab} />
 
       {tab === "overview" && (
         <>
