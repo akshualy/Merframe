@@ -1425,6 +1425,12 @@
             "type": "string"
           }
         },
+        "rotations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "syndicate": {
           "type": "string"
         }
@@ -1433,6 +1439,7 @@
         "syndicate",
         "bounties",
         "rewards",
+        "rotations",
         "expiry",
         "remaining_secs"
       ]

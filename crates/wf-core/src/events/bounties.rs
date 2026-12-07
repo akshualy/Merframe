@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use indexmap::{IndexMap, IndexSet};
@@ -13,27 +13,31 @@ use crate::catalog::{Catalog, display_name_from_path, is_part};
 use crate::identity::{ItemKind, ItemRecord, ItemTable};
 use crate::text::thousands;
 
-struct BountySyndicate {
-    tag: &'static str,
-    job_directory: &'static str,
+pub(super) struct BountySyndicate {
+    pub(super) tag: &'static str,
+    pub(super) job_directory: &'static str,
     paid_in: &'static str,
+    pub(super) isolation_vaults: bool,
 }
 
-const BOUNTY_SYNDICATES: [BountySyndicate; 3] = [
+pub(super) const BOUNTY_SYNDICATES: [BountySyndicate; 3] = [
     BountySyndicate {
         tag: "CetusSyndicate",
         job_directory: "/Lotus/Types/Gameplay/Eidolon/Jobs/",
         paid_in: "Standing",
+        isolation_vaults: false,
     },
     BountySyndicate {
         tag: "SolarisSyndicate",
         job_directory: "/Lotus/Types/Gameplay/Venus/Jobs/",
         paid_in: "Standing",
+        isolation_vaults: false,
     },
     BountySyndicate {
         tag: "EntratiSyndicate",
         job_directory: "/Lotus/Types/Gameplay/InfestedMicroplanet/Jobs/",
         paid_in: "Mother Tokens",
+        isolation_vaults: true,
     },
 ];
 
@@ -45,9 +49,11 @@ const ENDO_BUNDLES: [(&str, u32); 2] = [
     ("/Lotus/Upgrades/Mods/FusionBundles/RareFusionBundle", 80),
 ];
 
+pub(super) const ISOLATION_VAULT: &str = "Isolation Vault";
+
 const CREDITS_DIRECTORY: &str = "/Lotus/Types/PickUps/Credits/";
 
-fn endo_per_bundle(item_type: &str) -> Option<u32> {
+pub(super) fn endo_per_bundle(item_type: &str) -> Option<u32> {
     ENDO_BUNDLES
         .iter()
         .find(|(bundle, _)| *bundle == item_type)
@@ -86,6 +92,21 @@ impl BountyAlertFilter {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct BountyRotationAlertFilter {
+    pub syndicate: String,
+    pub isolation_vaults: bool,
+    pub rotation: char,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct WorldBountyRotation {
+    pub label: String,
+    pub alerting: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 pub struct WorldBountyReward {
@@ -114,7 +135,7 @@ pub struct WorldBountyBoard {
     pub syndicate_tag: String,
     pub syndicate: String,
     pub expiry: DateTime<Utc>,
-    pub reward_rotation: Option<char>,
+    pub rotations: Vec<WorldBountyRotation>,
     pub bounties: Vec<WorldBounty>,
 }
 
@@ -125,26 +146,12 @@ pub struct WorldBountyAlert {
     pub syndicate: String,
     pub bounties: Vec<String>,
     pub rewards: Vec<String>,
+    pub rotations: Vec<String>,
     pub expiry: DateTime<Utc>,
     pub remaining_secs: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
-pub struct BountyAlertOption {
-    pub value: String,
-    pub name: String,
-    pub image_name: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
-pub struct BountyAlertOptions {
-    pub bounties: Vec<BountyAlertOption>,
-    pub rewards: Vec<BountyAlertOption>,
-}
-
-fn syndicate_name(catalog: &Catalog, tag: &str) -> String {
+pub(super) fn syndicate_name(catalog: &Catalog, tag: &str) -> String {
     catalog
         .data()
         .syndicates()
@@ -158,11 +165,11 @@ fn bounty_name(tables: &BountyTables, kind: &BountyKind) -> String {
         BountyKind::Job(job_type) => tables
             .name(job_type)
             .map_or_else(|| display_name_from_path(job_type), str::to_owned),
-        BountyKind::IsolationVault => "Isolation Vault".to_owned(),
+        BountyKind::IsolationVault => ISOLATION_VAULT.to_owned(),
     }
 }
 
-fn reward_image_name(record: &ItemRecord) -> Option<String> {
+pub(super) fn reward_image_name(record: &ItemRecord) -> Option<String> {
     if record.unique_name.starts_with(CREDITS_DIRECTORY) {
         return Some("game/credits.png".to_owned());
     }
@@ -233,6 +240,7 @@ fn world_bounty_rewards(
 fn world_bounty(
     board: &BountyBoard,
     bounty: &Bounty,
+    group_rotation: Option<char>,
     holdings: &Holdings,
     filters: &[BountyAlertFilter],
 ) -> WorldBounty {
@@ -262,20 +270,39 @@ fn world_bounty(
             format!("{min_level}-{max_level}")
         },
         payout: format!("{} {paid_in}", thousands(i64::from(bounty.standing))),
-        reward_rotation: bounty.reward_rotation,
+        reward_rotation: rotating_letter(tables, bounty)
+            .filter(|rotation| Some(*rotation) != group_rotation),
         rewards: world_bounty_rewards(reward_stages, holdings, &matching),
         alerting: !matching.is_empty(),
     }
 }
 
-fn most_common_rotation(bounties: &[Bounty]) -> Option<char> {
+fn rotating_letter(tables: &BountyTables, bounty: &Bounty) -> Option<char> {
+    bounty
+        .reward_rotation
+        .filter(|_| !tables.is_only_table_of_tier(&bounty.reward_deck))
+}
+
+fn is_vault(bounty: &Bounty) -> bool {
+    bounty.kind == BountyKind::IsolationVault
+}
+
+fn group_rotation(
+    tables: &BountyTables,
+    bounties: &[Bounty],
+    isolation_vaults: bool,
+) -> Option<char> {
     let mut counts: IndexMap<char, usize> = IndexMap::new();
-    for rotation in bounties.iter().filter_map(|bounty| bounty.reward_rotation) {
+    let group = bounties
+        .iter()
+        .filter(|bounty| is_vault(bounty) == isolation_vaults);
+    for rotation in group.filter_map(|bounty| rotating_letter(tables, bounty)) {
         *counts.entry(rotation).or_default() += 1;
     }
 
     counts
         .into_iter()
+        .rev()
         .max_by_key(|&(_, count)| count)
         .map(|(rotation, _)| rotation)
 }
@@ -286,6 +313,7 @@ pub(crate) fn world_bounty_boards(
     items: &ItemTable,
     account: Option<&Account>,
     filters: &[BountyAlertFilter],
+    rotation_filters: &[BountyRotationAlertFilter],
     now: DateTime<Utc>,
 ) -> Vec<WorldBountyBoard> {
     let holdings = Holdings {
@@ -301,27 +329,46 @@ pub(crate) fn world_bounty_boards(
     };
     let mut boards = world.bounty_boards(now);
     boards.sort_by_key(position);
+    let tables = catalog.data().bounty_tables();
 
     boards
         .iter()
         .map(|board| {
-            let reward_rotation = most_common_rotation(&board.bounties);
-            let mut bounties: Vec<WorldBounty> = board
+            let group_rotations = [false, true]
+                .map(|isolation_vaults| group_rotation(tables, &board.bounties, isolation_vaults));
+            let bounties: Vec<WorldBounty> = board
                 .bounties
                 .iter()
-                .map(|bounty| world_bounty(board, bounty, &holdings, filters))
+                .map(|bounty| {
+                    let group_rotation = group_rotations[usize::from(is_vault(bounty))];
+                    world_bounty(board, bounty, group_rotation, &holdings, filters)
+                })
                 .collect();
-            for bounty in &mut bounties {
-                if bounty.reward_rotation == reward_rotation {
-                    bounty.reward_rotation = None;
-                }
-            }
+            let rotations: Vec<WorldBountyRotation> = [false, true]
+                .into_iter()
+                .zip(group_rotations)
+                .filter_map(|(isolation_vaults, rotation)| {
+                    let rotation = rotation?;
+                    Some(WorldBountyRotation {
+                        label: if isolation_vaults {
+                            format!("{ISOLATION_VAULT} rotation {rotation}")
+                        } else {
+                            format!("Rotation {rotation}")
+                        },
+                        alerting: rotation_filters.iter().any(|filter| {
+                            filter.syndicate == board.syndicate_tag
+                                && filter.isolation_vaults == isolation_vaults
+                                && filter.rotation == rotation
+                        }),
+                    })
+                })
+                .collect();
 
             WorldBountyBoard {
                 syndicate_tag: board.syndicate_tag.clone(),
                 syndicate: syndicate_name(catalog, &board.syndicate_tag),
                 expiry: board.expiry,
-                reward_rotation,
+                rotations,
                 bounties,
             }
         })
@@ -329,7 +376,12 @@ pub(crate) fn world_bounty_boards(
 }
 
 impl WorldBountyAlert {
-    fn of(board: &WorldBountyBoard, bounties: &[&WorldBounty], now: DateTime<Utc>) -> Self {
+    fn of(
+        board: &WorldBountyBoard,
+        bounties: &[&WorldBounty],
+        rotations: Vec<String>,
+        now: DateTime<Utc>,
+    ) -> Self {
         let rewards: IndexSet<String> = bounties
             .iter()
             .flat_map(|bounty| &bounty.rewards)
@@ -344,6 +396,7 @@ impl WorldBountyAlert {
                 .map(|bounty| format!("{} ({})", bounty.name, bounty.level_range))
                 .collect(),
             rewards: rewards.into_iter().collect(),
+            rotations,
             expiry: board.expiry,
             remaining_secs: board.expiry.signed_duration_since(now).num_seconds(),
         }
@@ -356,6 +409,10 @@ pub(crate) struct BountyAnnouncer {
 }
 
 impl BountyAnnouncer {
+    fn first_sight(&mut self, key: String, until: DateTime<Utc>) -> bool {
+        self.announced_until.insert(key, until).is_none()
+    }
+
     pub(crate) fn announce(
         &mut self,
         boards: &[WorldBountyBoard],
@@ -370,15 +427,26 @@ impl BountyAnnouncer {
                 .bounties
                 .iter()
                 .filter(|bounty| bounty.alerting)
-                .filter(|bounty| {
-                    self.announced_until
-                        .insert(bounty.key.clone(), board.expiry)
-                        .is_none()
-                })
+                .filter(|bounty| self.first_sight(bounty.key.clone(), board.expiry))
                 .collect();
-            if !first_poll && !unseen.is_empty() {
+            let rotations: Vec<String> = board
+                .rotations
+                .iter()
+                .filter(|rotation| rotation.alerting)
+                .filter(|rotation| {
+                    let key = format!(
+                        "{}:{}@{}",
+                        board.syndicate_tag,
+                        rotation.label,
+                        board.expiry.timestamp()
+                    );
+                    self.first_sight(key, board.expiry)
+                })
+                .map(|rotation| rotation.label.clone())
+                .collect();
+            if !first_poll && (!unseen.is_empty() || !rotations.is_empty()) {
                 alerts.push(CoreEvent::WorldBountyAlert {
-                    alert: WorldBountyAlert::of(board, &unseen, now),
+                    alert: WorldBountyAlert::of(board, &unseen, rotations, now),
                 });
             }
         }
@@ -387,52 +455,8 @@ impl BountyAnnouncer {
     }
 }
 
-fn sorted_by_name(mut options: Vec<BountyAlertOption>) -> Vec<BountyAlertOption> {
-    options.sort_by(|a, b| a.name.cmp(&b.name));
-    options
-}
-
-pub(crate) fn bounty_alert_options(catalog: &Catalog, items: &ItemTable) -> BountyAlertOptions {
-    let tables = catalog.data().bounty_tables();
-    let bounties = tables
-        .names()
-        .filter_map(|(job_type, name)| {
-            let syndicate = BOUNTY_SYNDICATES
-                .iter()
-                .find(|syndicate| job_type.starts_with(syndicate.job_directory))?;
-            Some(BountyAlertOption {
-                value: job_type.to_owned(),
-                name: format!("{}: {name}", syndicate_name(catalog, syndicate.tag)),
-                image_name: None,
-            })
-        })
-        .collect();
-    let rewards = tables
-        .rewards()
-        .map(|reward| store_item_to_type(&reward.store_item))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .map(|item_type| {
-            let record = items.resolve(&item_type);
-            BountyAlertOption {
-                name: match endo_per_bundle(&item_type) {
-                    Some(endo) => format!("Endo ({endo} per bundle)"),
-                    None => record.name.clone(),
-                },
-                image_name: reward_image_name(&record),
-                value: item_type,
-            }
-        })
-        .collect();
-
-    BountyAlertOptions {
-        bounties: sorted_by_name(bounties),
-        rewards: sorted_by_name(rewards),
-    }
-}
-
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use wf_data::{Dictionary, GameData};
 
     use super::*;
@@ -464,6 +488,8 @@ mod tests {
              {"type":"/Lotus/StoreItems/Types/Items/MiscItems/CetusWispItem","itemCount":2,"probability":0.2},
              {"type":"/Lotus/StoreItems/Upgrades/Mods/FusionBundles/UncommonFusionBundle","itemCount":30,"probability":0.5}]
         ],
+        "/Lotus/Types/Game/MissionDecks/VenusJobMissionRewards/VenusTierBTableARewards": [],
+        "/Lotus/Types/Game/MissionDecks/VenusJobMissionRewards/VenusTierCTableBRewards": [],
         "/Lotus/Types/Game/MissionDecks/VenusJobMissionRewards/VenusTierCTableARewards": [
             [{"type":"/Lotus/StoreItems/Types/PickUps/Credits/1500Credits","itemCount":1,"probability":1.0}]
         ]
@@ -475,7 +501,7 @@ mod tests {
     const DICTIONARY: &str =
         r#"{"/Lotus/Language/SolarisJobs/IntelJobSpyTitle":"FINANCIAL LIBERATION"}"#;
 
-    fn catalog() -> Catalog {
+    pub(in crate::events) fn catalog() -> Catalog {
         let dictionary = Dictionary::from_json(DICTIONARY).unwrap();
         let tables = BountyTables::from_json(BOUNTIES, REWARDS, &dictionary).unwrap();
         Catalog::new(
@@ -485,7 +511,10 @@ mod tests {
         )
     }
 
-    fn boards_at(filters: &[BountyAlertFilter], now_ms: i64) -> Vec<WorldBountyBoard> {
+    fn boards_with(
+        filters: &[BountyAlertFilter],
+        rotation_filters: &[BountyRotationAlertFilter],
+    ) -> Vec<WorldBountyBoard> {
         let world = WorldState::parse(WORLD).unwrap();
         world_bounty_boards(
             &world,
@@ -493,12 +522,13 @@ mod tests {
             &ItemTable::default(),
             None,
             filters,
-            at(now_ms),
+            rotation_filters,
+            at(2000),
         )
     }
 
     fn boards(filters: &[BountyAlertFilter]) -> Vec<WorldBountyBoard> {
-        boards_at(filters, 2000)
+        boards_with(filters, &[])
     }
 
     fn filter(bounty: Option<&str>, reward: Option<&str>) -> BountyAlertFilter {
@@ -511,7 +541,7 @@ mod tests {
     #[test]
     fn named_boards_in_hub_order() {
         let boards = boards(&[]);
-        let [spy, unlisted, other_rotation] = &boards[0].bounties[..] else {
+        let [spy, unlisted, credits] = &boards[0].bounties[..] else {
             panic!("three Solaris bounties expected");
         };
         let vault = &boards[1].bounties[0];
@@ -523,15 +553,27 @@ mod tests {
         assert_eq!(unlisted.name, "Unlisted");
         assert_eq!(unlisted.level_range, "100");
         assert_ne!(unlisted.key, spy.key);
-        assert_eq!(boards[0].reward_rotation, Some('B'));
-        assert_eq!(spy.reward_rotation, None);
-        assert_eq!(other_rotation.reward_rotation, Some('A'));
         assert_eq!(
-            other_rotation.rewards[0].image_name.as_deref(),
+            credits.rewards[0].image_name.as_deref(),
             Some("game/credits.png")
         );
         assert_eq!(vault.name, "Isolation Vault");
         assert_eq!(vault.payout, "10 Mother Tokens");
+    }
+
+    #[test]
+    fn rotation_per_group_and_own_letter_only_when_it_differs() {
+        let boards = boards(&[]);
+        let [spy, _, other_rotation] = &boards[0].bounties[..] else {
+            panic!("three Solaris bounties expected");
+        };
+        let vault = &boards[1].bounties[0];
+
+        assert_eq!(boards[0].rotations[0].label, "Rotation B");
+        assert_eq!(spy.reward_rotation, None);
+        assert_eq!(other_rotation.reward_rotation, Some('A'));
+        assert_eq!(boards[1].rotations[0].label, "Isolation Vault rotation C");
+        assert_eq!(vault.reward_rotation, None);
     }
 
     #[test]
@@ -609,6 +651,65 @@ mod tests {
     }
 
     #[test]
+    fn rotation_alert_for_the_letter_of_one_group() {
+        let boards_for = |syndicate: &str, isolation_vaults, rotation| {
+            let filter = BountyRotationAlertFilter {
+                syndicate: syndicate.to_owned(),
+                isolation_vaults,
+                rotation,
+            };
+            boards_with(&[], &[filter])
+        };
+        let alerting = |syndicate, isolation_vaults, rotation| -> Vec<bool> {
+            boards_for(syndicate, isolation_vaults, rotation)
+                .iter()
+                .map(|board| board.rotations.iter().any(|rotation| rotation.alerting))
+                .collect()
+        };
+        let solaris_b = boards_for("SolarisSyndicate", false, 'B');
+        let mut announcer = BountyAnnouncer::default();
+
+        assert_eq!(alerting("SolarisSyndicate", false, 'B'), [true, false]);
+        assert_eq!(alerting("SolarisSyndicate", false, 'A'), [false, false]);
+        assert_eq!(alerting("EntratiSyndicate", true, 'C'), [false, true]);
+        assert_eq!(alerting("EntratiSyndicate", false, 'C'), [false, false]);
+
+        match &announcer.announce(&solaris_b, false, at(2000))[..] {
+            [CoreEvent::WorldBountyAlert { alert }] => {
+                assert_eq!(alert.rotations, ["Rotation B"]);
+                assert!(alert.bounties.is_empty(), "{:?}", alert.bounties);
+            }
+            other => panic!("unexpected events {other:?}"),
+        }
+
+        assert!(announcer.announce(&solaris_b, false, at(3000)).is_empty());
+    }
+
+    #[test]
+    fn group_rotation_tie_goes_to_the_lowest_tier() {
+        let bounty = |kind, rotation| Bounty {
+            kind,
+            reward_deck: String::new(),
+            reward_rotation: Some(rotation),
+            levels: (5, 15),
+            standing: 0,
+        };
+        let job = |rotation| bounty(BountyKind::Job(SPY.to_owned()), rotation);
+        let board = [
+            job('B'),
+            job('A'),
+            job('A'),
+            job('B'),
+            bounty(BountyKind::IsolationVault, 'A'),
+        ];
+
+        assert_eq!(
+            group_rotation(&BountyTables::default(), &board, false),
+            Some('B')
+        );
+    }
+
+    #[test]
     fn ownership_of_what_a_reward_builds() {
         let catalog = fixtures::catalog();
         let items = ItemTable::build(&catalog);
@@ -636,27 +737,5 @@ mod tests {
         );
         assert_eq!(ownership(Some(&account), WISP), None);
         assert_eq!(ownership(None, part), None);
-    }
-
-    #[test]
-    fn alert_options_of_the_three_hubs() {
-        let options = bounty_alert_options(&catalog(), &ItemTable::default());
-        let names = |options: &[BountyAlertOption]| -> Vec<String> {
-            options.iter().map(|option| option.name.clone()).collect()
-        };
-
-        assert_eq!(
-            names(&options.bounties),
-            ["SolarisSyndicate: Financial Liberation"]
-        );
-        assert_eq!(
-            names(&options.rewards),
-            [
-                "1500 Credits",
-                "Cetus Wisp Item",
-                "Cryotic",
-                "Endo (50 per bundle)"
-            ]
-        );
     }
 }

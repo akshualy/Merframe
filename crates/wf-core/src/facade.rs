@@ -334,6 +334,7 @@ impl Core {
                 &self.items,
                 self.account.as_ref(),
                 &self.engine.settings().bounty_filters,
+                &self.engine.settings().bounty_rotation_filters,
                 now,
             )
         })

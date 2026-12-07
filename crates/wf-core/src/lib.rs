@@ -48,11 +48,11 @@ pub use error::{CoreError, Result};
 pub use events::{
     ARBITRATION_FORECAST_TRUSTED, AlertSettings, ArbitrationAlert, ArbitrationAlertFilter,
     ArbitrationAlertSettings, ArbitrationSchedule, ArbitrationSlot, BountyAlertFilter,
-    BountyAlertOption, BountyAlertOptions, CoreEvent, CyclePhase, FissureFilter, FissureInfo,
-    FissureSubtype, InventorySummary, ScannedRelicReward, ScannedRewards, ScannedTrade,
-    ScannedTradeItem, TimerAlerts, WorldBounty, WorldBountyAlert, WorldBountyBoard,
-    WorldBountyReward, WorldRewardAlert, WorldRewardAlertChoices, WorldRewardAlertGroup,
-    WorldRewardAlertWeapons, tier_name,
+    BountyAlertOption, BountyAlertOptions, BountyRotationAlertFilter, BountyRotationAlertGroup,
+    CoreEvent, CyclePhase, FissureFilter, FissureInfo, FissureSubtype, InventorySummary,
+    ScannedRelicReward, ScannedRewards, ScannedTrade, ScannedTradeItem, TimerAlerts, WorldBounty,
+    WorldBountyAlert, WorldBountyBoard, WorldBountyReward, WorldBountyRotation, WorldRewardAlert,
+    WorldRewardAlertChoices, WorldRewardAlertGroup, WorldRewardAlertWeapons, tier_name,
 };
 pub use facade::{Core, RelicPlannerTab, StatsTab};
 pub use favourites::Favourites;

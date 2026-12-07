@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Amount } from "@/components/currency";
 import { ItemImage, prefetchImages } from "@/components/item-image";
 import { Badge } from "@/components/ui/badge";
+import { CountBubble } from "@/components/ui/count-bubble";
 import { num } from "@/lib/format";
 import { occurrenceKeys } from "@/lib/keys";
 import { cn } from "@/lib/utils";
@@ -36,9 +37,9 @@ function RewardComponentTile({ component }: { component: RankedComponent }) {
         />
       )}
       {component.owned !== null && (
-        <span className="bg-secondary text-secondary-foreground absolute -right-1 -bottom-1 min-w-4 rounded-full px-1 text-center text-xs leading-4 font-medium tabular-nums">
+        <CountBubble className="absolute -right-1 -bottom-1">
           {num(component.owned)}
-        </span>
+        </CountBubble>
       )}
     </span>
   );

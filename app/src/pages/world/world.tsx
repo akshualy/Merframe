@@ -1,8 +1,7 @@
 import { Globe, ScrollText } from "lucide-react";
-import { GameIcon, LucideSlotGameIcon } from "@/components/game-icon";
+import { LucideSlotGameIcon } from "@/components/game-icon";
 import { type OptionTab, OptionTabs } from "@/components/option-tabs";
 import { EmptyNote, Page, Section } from "@/components/page";
-import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";
 import { useNow } from "@/hooks/use-now";
 import { useRollover } from "@/hooks/use-rollover";
@@ -10,12 +9,12 @@ import { useTabParam } from "@/hooks/use-tab-param";
 import { api, reportError } from "@/lib/bridge";
 import { toggled } from "@/lib/filters";
 import { secondsUntil } from "@/lib/format";
-import { cycleCardSpan, timeLeft } from "@/lib/world";
+import { cycleCardSpan } from "@/lib/world";
 import { useAppStore, useSettings } from "@/stores/app-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import type { Fissure, FissureKind } from "@/types";
 import { WorldArbitrationCard } from "./arbitrations";
-import { ALERT_MARK, BountiesSection } from "./bounties";
+import { alertingCount, BountiesSection } from "./bounties";
 import { FissuresByTier } from "./fissures";
 import { MarketSalesPanel } from "./market-sales";
 import {
@@ -89,9 +88,10 @@ export function WorldPage() {
   const bountyBoards = (data?.bounty_boards ?? []).filter(
     (board) => secondsUntil(board.expiry, now) > 0,
   );
-  const alertingBounties = bountyBoards
-    .flatMap((board) => board.bounties)
-    .filter((bounty) => bounty.alerting).length;
+  const bountyAlerts = bountyBoards.reduce(
+    (count, board) => count + alertingCount(board),
+    0,
+  );
 
   const tabs: OptionTab<WorldPageTab>[] = [
     { value: "overview", label: "Overview", icon: <Globe /> },
@@ -99,7 +99,7 @@ export function WorldPage() {
       value: "bounties",
       label: "Bounties",
       icon: <ScrollText />,
-      mark: alertingBounties > 0 && ALERT_MARK,
+      mark: { label: "Match your alerts", count: bountyAlerts },
     },
     {
       value: "missions",
@@ -109,8 +109,7 @@ export function WorldPage() {
     {
       value: "vendors",
       label: "Vendors",
-      icon: <LucideSlotGameIcon name="baro" />,
-      mark: baroLeavesIn > 0 && "Baro Ki'Teer is here",
+      icon: <LucideSlotGameIcon name={baroLeavesIn > 0 ? "baro" : "darvo"} />,
     },
   ];
 
@@ -140,23 +139,6 @@ export function WorldPage() {
           ) : (
             <EmptyNote>The world state has not been fetched yet.</EmptyNote>
           )}
-
-          <div className="flex flex-wrap gap-2 empty:hidden">
-            {baroLeavesIn > 0 && (
-              <Button variant="outline" onClick={() => setTab("vendors")}>
-                <GameIcon name="baro" />
-                Baro Ki'Teer is here, {timeLeft(baroLeavesIn)} left
-              </Button>
-            )}
-            {alertingBounties > 0 && (
-              <Button variant="outline" onClick={() => setTab("bounties")}>
-                <ScrollText />
-                {alertingBounties === 1
-                  ? "1 bounty matches your alerts"
-                  : `${alertingBounties} bounties match your alerts`}
-              </Button>
-            )}
-          </div>
 
           <Section
             title="Void Fissures"

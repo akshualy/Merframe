@@ -2,10 +2,21 @@ import { X } from "lucide-react";
 import { ItemImage } from "@/components/item-image";
 import { ItemSearch } from "@/components/item-search";
 import { Section } from "@/components/page";
+import { Hint } from "@/components/ui/hint";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { api } from "@/lib/bridge";
-import type { BountyAlertOption, Settings } from "@/types";
-import { FilterColumn, FilterRows, type PatchAlerts, SwitchRow } from "./row";
+import type {
+  BountyAlertOption,
+  BountyRotationAlertFilter,
+  Settings,
+} from "@/types";
+import {
+  CheckboxRow,
+  FilterColumn,
+  FilterRows,
+  type PatchAlerts,
+  SwitchRow,
+} from "./row";
 
 function BountyAlertPick({
   label,
@@ -53,6 +64,17 @@ function BountyAlertPick({
   );
 }
 
+function isSameRotation(
+  a: BountyRotationAlertFilter,
+  b: BountyRotationAlertFilter,
+) {
+  return (
+    a.syndicate === b.syndicate &&
+    a.isolation_vaults === b.isolation_vaults &&
+    a.rotation === b.rotation
+  );
+}
+
 export function BountyAlertSettings({
   draft,
   patchAlerts,
@@ -64,6 +86,15 @@ export function BountyAlertSettings({
     "bounty-alert-options",
     api.bountyAlertOptions,
   );
+  const rotationFilters = draft.alerts.bounty_rotation_filters;
+  const setRotation = (wanted: BountyRotationAlertFilter, checked: boolean) => {
+    const others = rotationFilters.filter(
+      (filter) => !isSameRotation(filter, wanted),
+    );
+    patchAlerts({
+      bounty_rotation_filters: checked ? [...others, wanted] : others,
+    });
+  };
 
   return (
     <Section
@@ -106,6 +137,36 @@ export function BountyAlertSettings({
             </>
           )}
         </FilterRows>
+
+        <div className="flex flex-col gap-2">
+          <Hint>
+            Also notify when a syndicate's bounties are on one of these reward
+            rotations.
+          </Hint>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            {options?.rotation_groups.map(({ name, ...group }) => (
+              <FilterColumn key={name} label={name}>
+                <div className="flex gap-4">
+                  {options.rotations.map((rotation) => {
+                    const wanted = { ...group, rotation };
+                    return (
+                      <CheckboxRow
+                        key={rotation}
+                        checked={rotationFilters.some((filter) =>
+                          isSameRotation(filter, wanted),
+                        )}
+                        disabled={!draft.alerts.bounty_notifications_enabled}
+                        onChange={(checked) => setRotation(wanted, checked)}
+                      >
+                        {rotation}
+                      </CheckboxRow>
+                    );
+                  })}
+                </div>
+              </FilterColumn>
+            ))}
+          </div>
+        </div>
       </div>
     </Section>
   );

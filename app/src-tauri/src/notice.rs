@@ -141,6 +141,7 @@ impl Notice {
 
     pub fn bounty(alert: &WorldBountyAlert) -> Self {
         let (title, listed) = match alert.bounties.as_slice() {
+            [] => (format!("{} bounties", alert.syndicate), None),
             [bounty] => (format!("{} bounty: {bounty}", alert.syndicate), None),
             bounties => (
                 format!("{} {} bounties", bounties.len(), alert.syndicate),
@@ -148,12 +149,14 @@ impl Notice {
             ),
         };
         let rewards = (!alert.rewards.is_empty()).then(|| alert.rewards.join(", "));
+        let rotations = (!alert.rotations.is_empty()).then(|| alert.rotations.join(", "));
         let left = format!("{} left", countdown(alert.remaining_secs));
         Self {
             title,
             body: listed
                 .into_iter()
                 .chain(rewards)
+                .chain(rotations)
                 .chain([left])
                 .collect::<Vec<String>>()
                 .join(". "),
@@ -418,6 +421,7 @@ mod tests {
             syndicate: String::from("Ostrons"),
             bounties: bounties.iter().map(|&name| name.to_owned()).collect(),
             rewards: rewards.iter().map(|&name| name.to_owned()).collect(),
+            rotations: Vec::new(),
             expiry: DateTime::from_timestamp(9000, 0).unwrap(),
             remaining_secs: 8940,
         };
@@ -426,7 +430,13 @@ mod tests {
             &["Spy Catcher (40-60)", "Cull The Enemy (5-15)"],
             &[],
         ));
+        let rotation = Notice::bounty(&WorldBountyAlert {
+            rotations: vec![String::from("Rotation B")],
+            ..alert(&[], &[])
+        });
 
+        assert_eq!(rotation.title, "Ostrons bounties");
+        assert_eq!(rotation.body, "Rotation B. 2h 29m left");
         assert_eq!(one.title, "Ostrons bounty: Spy Catcher (40-60)");
         assert_eq!(one.body, "2 x Cetus Wisp. 2h 29m left");
         assert_eq!(two.title, "2 Ostrons bounties");

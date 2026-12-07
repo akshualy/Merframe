@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CountBubble } from "@/components/ui/count-bubble";
 import {
   Tabs,
   TabsList,
@@ -6,11 +7,29 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 
+interface OptionTabMark {
+  label: string;
+  count: number;
+}
+
 export interface OptionTab<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
-  mark?: string | false;
+  mark?: OptionTabMark;
+}
+
+function TabMark({ mark: { label, count } }: { mark: OptionTabMark }) {
+  return (
+    <CountBubble
+      role="img"
+      aria-label={`${label}: ${count}`}
+      tone="primary"
+      className="absolute -top-2 -right-2"
+    >
+      {count > 9 ? "9+" : count}
+    </CountBubble>
+  );
 }
 
 export function OptionTabsList<T extends string>({
@@ -24,15 +43,15 @@ export function OptionTabsList<T extends string>({
     <TabsList variant={variant}>
       {options.map((option) => (
         <TabsTrigger key={option.value} value={option.value}>
-          {option.icon}
-          {option.label}
-          {option.mark && (
-            <span
-              role="img"
-              aria-label={option.mark}
-              className="bg-warning size-2 rounded-full"
-            />
+          {option.icon && (
+            <span className="relative flex">
+              {option.icon}
+              {option.mark && option.mark.count > 0 && (
+                <TabMark mark={option.mark} />
+              )}
+            </span>
           )}
+          {option.label}
         </TabsTrigger>
       ))}
     </TabsList>
