@@ -4,25 +4,24 @@ import { OptionTabs } from "@/components/option-tabs";
 import { OwnershipMark } from "@/components/ownership-mark";
 import { EmptyNote, Section } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { percent, secondsUntil } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import type { WorldBounty, WorldBountyBoard } from "@/types";
-
-export const ALERT_MARK = "Matches an alert";
 
 function BountyCard({ bounty }: { bounty: WorldBounty }) {
   return (
     <div
       className={cn(
         "bg-background flex flex-col gap-3 rounded-xl border p-3",
-        bounty.alerting && "border-warning",
+        bounty.alerting && "border-primary",
       )}
     >
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
           <span className="font-semibold">{bounty.name}</span>
-          {bounty.alerting && <Badge variant="warning">Alert</Badge>}
+          {bounty.alerting && <Badge>Alert</Badge>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="text-muted-foreground">
@@ -47,7 +46,7 @@ function BountyCard({ bounty }: { bounty: WorldBounty }) {
                 reward.ownership !== null &&
                   reward.ownership !== "missing" &&
                   "text-muted-foreground",
-                reward.wanted && "text-warning font-semibold",
+                reward.wanted && "text-primary font-semibold",
               )}
             >
               {reward.label}
@@ -59,6 +58,87 @@ function BountyCard({ bounty }: { bounty: WorldBounty }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+export function alertingCount(board: WorldBountyBoard): number {
+  return (
+    board.rotations.filter((rotation) => rotation.alerting).length +
+    board.bounties.filter((bounty) => bounty.alerting).length
+  );
+}
+
+function hubTab(board: WorldBountyBoard) {
+  const available = alertingCount(board);
+  return {
+    value: board.syndicate_tag,
+    label:
+      available > 0
+        ? `${board.syndicate} (${available} available)`
+        : board.syndicate,
+  };
+}
+
+interface AlertedBounty {
+  key: string;
+  syndicateTag: string;
+  syndicate: string;
+  label: string;
+  imageName: string | null;
+}
+
+function alertedBounties(boards: WorldBountyBoard[]): AlertedBounty[] {
+  const alerted = boards.flatMap(
+    ({ syndicate_tag, syndicate, rotations, bounties }) => {
+      const entry = (label: string, imageName: string | null) => ({
+        key: `${syndicate_tag}:${label}`,
+        syndicateTag: syndicate_tag,
+        syndicate,
+        label,
+        imageName,
+      });
+      return [
+        ...rotations
+          .filter((rotation) => rotation.alerting)
+          .map((rotation) => entry(rotation.label, null)),
+        ...bounties
+          .filter((bounty) => bounty.alerting)
+          .flatMap((bounty) => {
+            const wanted = bounty.rewards.filter((reward) => reward.wanted);
+            return wanted.length > 0
+              ? wanted.map((reward) => entry(reward.label, reward.image_name))
+              : [entry(bounty.name, null)];
+          }),
+      ];
+    },
+  );
+  return [...new Map(alerted.map((entry) => [entry.key, entry])).values()];
+}
+
+function AlertedBounties({
+  boards,
+  onPick,
+}: {
+  boards: WorldBountyBoard[];
+  onPick: (syndicateTag: string) => void;
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap gap-2 empty:hidden">
+      {alertedBounties(boards).map((alerted) => (
+        <Button
+          key={alerted.key}
+          variant="outline"
+          size="sm"
+          onClick={() => onPick(alerted.syndicateTag)}
+        >
+          {alerted.imageName && (
+            <ItemImage imageName={alerted.imageName} size={20} />
+          )}
+          {alerted.label}{" "}
+          <span className="text-muted-foreground">{alerted.syndicate}</span>
+        </Button>
+      ))}
     </div>
   );
 }
@@ -82,11 +162,7 @@ export function BountiesSection({
         board && (
           <OptionTabs
             value={board.syndicate_tag}
-            options={boards.map(({ syndicate_tag, syndicate, bounties }) => ({
-              value: syndicate_tag,
-              label: syndicate,
-              mark: bounties.some((bounty) => bounty.alerting) && ALERT_MARK,
-            }))}
+            options={boards.map(hubTab)}
             onChange={setBountyHub}
           />
         )
@@ -94,16 +170,17 @@ export function BountiesSection({
       action={
         board && (
           <div className="flex items-center gap-3 text-sm">
-            {board.reward_rotation && (
-              <Badge variant="secondary">
-                Rotation {board.reward_rotation}
+            {board.rotations.map((rotation) => (
+              <Badge key={rotation.label} variant="secondary">
+                {rotation.label}
               </Badge>
-            )}
+            ))}
             <Countdown seconds={secondsUntil(board.expiry, now)} />
           </div>
         )
       }
     >
+      <AlertedBounties boards={boards} onPick={setBountyHub} />
       {board ? (
         <div className="grid items-start gap-3 @2xl:grid-cols-2 @6xl:grid-cols-3">
           {board.bounties.map((bounty) => (

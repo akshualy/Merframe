@@ -6,6 +6,7 @@ import { ItemImage } from "@/components/item-image";
 import { MasteryRequirement } from "@/components/mastery-requirement";
 import { Meta } from "@/components/meta";
 import { OwnershipMark } from "@/components/ownership-mark";
+import { CountBubble } from "@/components/ui/count-bubble";
 import {
   Tooltip,
   TooltipContent,
@@ -44,9 +45,9 @@ function ComponentTile({
             />
           )}
           {component.owned > 0 && (
-            <span className="bg-secondary text-secondary-foreground absolute -right-1 -bottom-1 min-w-5 rounded-full px-1 text-center text-xs leading-4 font-medium tabular-nums">
+            <CountBubble className="absolute -right-1 -bottom-1 min-w-5">
               {component.owned > 999 ? "999+" : component.owned}
-            </span>
+            </CountBubble>
           )}
         </span>
       </TooltipTrigger>

@@ -1,6 +1,7 @@
 mod alerts;
 mod arbitrations;
 mod bounties;
+mod bounty_alert_options;
 mod engine;
 mod rewards;
 
@@ -15,11 +16,13 @@ pub use arbitrations::{
     ARBITRATION_FORECAST_TRUSTED, ArbitrationAlert, ArbitrationAlertFilter,
     ArbitrationAlertSettings, ArbitrationSchedule, ArbitrationSlot,
 };
+pub(crate) use bounties::world_bounty_boards;
 pub use bounties::{
-    BountyAlertFilter, BountyAlertOption, BountyAlertOptions, WorldBounty, WorldBountyAlert,
-    WorldBountyBoard, WorldBountyReward,
+    BountyAlertFilter, BountyRotationAlertFilter, WorldBounty, WorldBountyAlert, WorldBountyBoard,
+    WorldBountyReward, WorldBountyRotation,
 };
-pub(crate) use bounties::{bounty_alert_options, world_bounty_boards};
+pub(crate) use bounty_alert_options::bounty_alert_options;
+pub use bounty_alert_options::{BountyAlertOption, BountyAlertOptions, BountyRotationAlertGroup};
 pub(crate) use engine::{Engine, inventory_events};
 pub(crate) use rewards::world_reward_alerts;
 pub use rewards::{
