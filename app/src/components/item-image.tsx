@@ -121,7 +121,7 @@ function ItemImageInner({
   }, [imageName]);
 
   const box = cn(
-    "bg-muted flex shrink-0 items-center justify-center overflow-hidden rounded-md",
+    "bg-muted-foreground/15 flex shrink-0 items-center justify-center overflow-hidden rounded-md",
     className,
   );
   const style = { width: size, height: size };

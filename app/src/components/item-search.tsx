@@ -80,7 +80,7 @@ export function ItemSearch<T extends Searchable>({
       {listed && (
         <CommandList
           onMouseDown={(e) => e.preventDefault()}
-          className="bg-popover absolute top-full z-20 mt-1 w-full rounded-md border shadow-md"
+          className="bg-card absolute top-full z-20 mt-1 w-full rounded-md border shadow-md"
         >
           {matches.map((item) => (
             <CommandItem

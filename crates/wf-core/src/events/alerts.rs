@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use wf_worldstate::{EARTH_AND_CETUS, Fissure, RelicTier, mission_type_name, node_and_planet};
+use wf_worldstate::{Fissure, RelicTier, WorldCycle, mission_type_name, node_and_planet};
 
 use super::arbitrations::ArbitrationAlertSettings;
 use super::bounties::{BountyAlertFilter, BountyRotationAlertFilter};
@@ -102,21 +102,21 @@ pub enum CyclePhase {
 }
 
 impl CyclePhase {
-    pub fn of(timer: &str, phase: &str) -> Option<Self> {
-        Some(match (timer, phase) {
-            (EARTH_AND_CETUS, "day") => Self::CetusDay,
-            (EARTH_AND_CETUS, "night") => Self::CetusNight,
-            ("Orb Vallis", "warm") => Self::VallisWarm,
-            ("Orb Vallis", "cold") => Self::VallisCold,
-            ("Cambion Drift", "fass") => Self::CambionFass,
-            ("Cambion Drift", "vome") => Self::CambionVome,
-            ("Duviri", "sorrow") => Self::DuviriSorrow,
-            ("Duviri", "fear") => Self::DuviriFear,
-            ("Duviri", "joy") => Self::DuviriJoy,
-            ("Duviri", "anger") => Self::DuviriAnger,
-            ("Duviri", "envy") => Self::DuviriEnvy,
-            ("Zariman", "corpus") => Self::ZarimanCorpus,
-            ("Zariman", "grineer") => Self::ZarimanGrineer,
+    pub fn of(cycle: WorldCycle, phase: &str) -> Option<Self> {
+        Some(match (cycle, phase) {
+            (WorldCycle::EarthAndCetus, "day") => Self::CetusDay,
+            (WorldCycle::EarthAndCetus, "night") => Self::CetusNight,
+            (WorldCycle::OrbVallis, "warm") => Self::VallisWarm,
+            (WorldCycle::OrbVallis, "cold") => Self::VallisCold,
+            (WorldCycle::CambionDrift, "fass") => Self::CambionFass,
+            (WorldCycle::CambionDrift, "vome") => Self::CambionVome,
+            (WorldCycle::Duviri, "sorrow") => Self::DuviriSorrow,
+            (WorldCycle::Duviri, "fear") => Self::DuviriFear,
+            (WorldCycle::Duviri, "joy") => Self::DuviriJoy,
+            (WorldCycle::Duviri, "anger") => Self::DuviriAnger,
+            (WorldCycle::Duviri, "envy") => Self::DuviriEnvy,
+            (WorldCycle::Zariman, "corpus") => Self::ZarimanCorpus,
+            (WorldCycle::Zariman, "grineer") => Self::ZarimanGrineer,
             _ => return None,
         })
     }
@@ -128,8 +128,8 @@ impl CyclePhase {
 pub struct TimerAlerts(BTreeSet<CyclePhase>);
 
 impl TimerAlerts {
-    pub fn enabled(&self, timer: &str, phase: &str) -> bool {
-        CyclePhase::of(timer, phase).is_some_and(|phase| self.0.contains(&phase))
+    pub fn enabled(&self, cycle: WorldCycle, phase: &str) -> bool {
+        CyclePhase::of(cycle, phase).is_some_and(|phase| self.0.contains(&phase))
     }
 }
 

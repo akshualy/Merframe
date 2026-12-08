@@ -87,7 +87,7 @@ function ArcaneCollectionCardInner({
         size={80}
         alt={item.name}
         className={cn(
-          "bg-muted/60 self-start",
+          "bg-muted-foreground/15 self-start",
           row.status === "not_owned" && "opacity-35 grayscale",
         )}
       />

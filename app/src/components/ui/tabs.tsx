@@ -33,7 +33,7 @@ function TabsList({
       data-variant={variant}
       className={cn(
         "inline-flex w-fit max-w-full flex-wrap items-center gap-1",
-        variant === "pill" && "bg-card text-card-foreground rounded-lg p-1",
+        variant === "pill" && "bg-card text-foreground rounded-lg p-1",
         className,
       )}
       {...props}

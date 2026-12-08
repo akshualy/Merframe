@@ -167,7 +167,8 @@ impl FeedEvent {
             | AppEvent::MarketSessionRejected
             | AppEvent::MarketPresence(_)
             | AppEvent::OverlayState(_)
-            | AppEvent::WindowCloseRequested => None,
+            | AppEvent::WindowCloseRequested
+            | AppEvent::GtkThemeChanged => None,
         }
     }
 
@@ -201,12 +202,12 @@ impl FeedEvent {
                 run: (**run).clone(),
             }),
             CoreEvent::TimerAlert {
-                name,
+                cycle,
                 next_state,
                 ends_at,
                 remaining_secs,
             } => Some(Self::TimerAlert {
-                name: name.clone(),
+                name: cycle.name().to_owned(),
                 next_state: next_state.clone(),
                 ends_at: *ends_at,
                 remaining_secs: *remaining_secs,
@@ -400,6 +401,7 @@ mod tests {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
     use tokio::net::TcpStream;
     use wf_core::{InventorySummary, Trade, TradeItem};
+    use wf_worldstate::WorldCycle;
 
     use super::*;
     use crate::envelope::CoreEventEnvelope;
@@ -570,6 +572,20 @@ mod tests {
         for hidden in ["pid", "log_file", "last_sync_oid", "market_account"] {
             assert!(json["data"].get(hidden).is_none());
         }
+    }
+
+    #[test]
+    fn timer_alert_name() {
+        let event = AppEvent::CoreEvent(CoreEventEnvelope::wrap(CoreEvent::TimerAlert {
+            cycle: WorldCycle::EarthAndCetus,
+            next_state: "night".to_owned(),
+            ends_at: Utc::now(),
+            remaining_secs: 300,
+        }));
+
+        let json = forwarded_json(&event).unwrap();
+
+        assert_eq!(json["data"]["name"], "Earth and Cetus");
     }
 
     #[test]

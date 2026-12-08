@@ -151,7 +151,7 @@ impl Engine {
             });
         }
         for timer in world.timers(now) {
-            if !self.settings.timers.enabled(timer.name, timer.next_state) {
+            if !self.settings.timers.enabled(timer.cycle, timer.next_state) {
                 continue;
             }
             let remaining_secs = timer.ends.signed_duration_since(now).num_seconds();
@@ -163,7 +163,7 @@ impl Engine {
                 continue;
             }
             events.push(CoreEvent::TimerAlert {
-                name: timer.name.to_owned(),
+                cycle: timer.cycle,
                 next_state: timer.next_state.to_owned(),
                 ends_at: timer.ends,
                 remaining_secs,
@@ -263,6 +263,8 @@ pub(crate) fn inventory_events(inventory: &Inventory, changes: usize) -> Vec<Cor
 
 #[cfg(test)]
 mod tests {
+    use wf_worldstate::WorldCycle;
+
     use super::*;
     use crate::catalog::fixtures::{self, at};
     use crate::events::support::sample;
@@ -621,12 +623,12 @@ mod tests {
         assert_eq!(events.len(), 1);
         match &events[0] {
             CoreEvent::TimerAlert {
-                name,
+                cycle,
                 next_state,
                 remaining_secs,
                 ..
             } => {
-                assert_eq!(name, "Earth and Cetus");
+                assert_eq!(*cycle, WorldCycle::EarthAndCetus);
                 assert!(next_state == "day" || next_state == "night");
                 assert!(*remaining_secs >= 0);
             }
@@ -657,14 +659,14 @@ mod tests {
                 )
                 .is_empty()
         );
-        assert!(!TimerAlerts::default().enabled("Duviri", "joy"));
+        assert!(!TimerAlerts::default().enabled(WorldCycle::Duviri, "joy"));
         assert!(
             !TimerAlerts::from_iter([
                 CyclePhase::CetusNight,
                 CyclePhase::VallisCold,
                 CyclePhase::CambionFass,
             ])
-            .enabled("Zariman", "corpus")
+            .enabled(WorldCycle::Zariman, "corpus")
         );
     }
 
@@ -675,10 +677,10 @@ mod tests {
         let coming = world
             .timers(now)
             .into_iter()
-            .find(|timer| timer.name == "Orb Vallis")
+            .find(|timer| timer.cycle == WorldCycle::OrbVallis)
             .unwrap();
         let leaving = AlertSettings {
-            timers: CyclePhase::of("Orb Vallis", coming.state)
+            timers: CyclePhase::of(WorldCycle::OrbVallis, coming.state)
                 .into_iter()
                 .collect(),
             timer_lead_secs: 86_400,
@@ -691,7 +693,7 @@ mod tests {
         );
 
         let arriving = AlertSettings {
-            timers: CyclePhase::of("Orb Vallis", coming.next_state)
+            timers: CyclePhase::of(WorldCycle::OrbVallis, coming.next_state)
                 .into_iter()
                 .collect(),
             timer_lead_secs: 86_400,
@@ -706,9 +708,9 @@ mod tests {
         assert_eq!(events.len(), 1);
         match &events[0] {
             CoreEvent::TimerAlert {
-                name, next_state, ..
+                cycle, next_state, ..
             } => {
-                assert_eq!(name, "Orb Vallis");
+                assert_eq!(*cycle, WorldCycle::OrbVallis);
                 assert_eq!(next_state, coming.next_state);
             }
             other => panic!("unexpected event {other:?}"),

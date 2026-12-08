@@ -6,7 +6,6 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { useAppStore } from "@/stores/app-store";
@@ -22,12 +21,10 @@ const POSITIONS: Record<ToastPosition, ToasterProps["position"]> = {
 };
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
   const settings = useAppStore((state) => state.settings);
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
       position={POSITIONS[settings?.toast_position ?? "bottom_right"]}
       className="toaster group"
       icons={{
@@ -40,7 +37,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       style={
         {
           "--normal-bg": "var(--card)",
-          "--normal-text": "var(--card-foreground)",
+          "--normal-text": "var(--foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
         } as React.CSSProperties

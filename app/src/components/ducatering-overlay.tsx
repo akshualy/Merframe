@@ -101,7 +101,7 @@ export function DucateringOverlay({
         </div>
       )}
       {current && (
-        <div className="bg-muted/40 flex items-center gap-4 rounded-xl border p-4">
+        <div className="bg-muted-foreground/15 flex items-center gap-4 rounded-xl border p-4">
           <ItemImage
             imageName={current.item.image_name}
             size={compact ? 48 : 64}

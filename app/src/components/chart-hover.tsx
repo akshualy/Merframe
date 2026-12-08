@@ -121,7 +121,7 @@ export function ChartReadings({
   return (
     <div
       className={cn(
-        "bg-popover text-popover-foreground rounded-md border px-2 py-1.5 shadow-md",
+        "bg-card text-foreground rounded-md border px-2 py-1.5 shadow-md",
         className,
       )}
     >

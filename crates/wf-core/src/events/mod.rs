@@ -7,6 +7,7 @@ mod rewards;
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use wf_worldstate::WorldCycle;
 
 pub use alerts::{
     AlertSettings, CyclePhase, FissureFilter, FissureSubtype, TimerAlerts, tier_name,
@@ -126,7 +127,7 @@ pub enum CoreEvent {
         run: Box<ArbitrationRun>,
     },
     TimerAlert {
-        name: String,
+        cycle: WorldCycle,
         next_state: String,
         ends_at: DateTime<Utc>,
         remaining_secs: i64,

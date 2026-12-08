@@ -160,7 +160,9 @@ function ItemCardInner({
           rarity={tab === "arcanes" ? (upgrade?.rarity ?? null) : null}
           size={set ? 96 : 80}
           alt={item.name}
-          className={cn((tab === "mods" || tab === "arcanes") && "bg-muted/60")}
+          className={cn(
+            (tab === "mods" || tab === "arcanes") && "bg-muted-foreground/15",
+          )}
         />
         {(!set || row.count > 0) && (
           <ImageTag className="top-1 right-1">x{num(row.count)}</ImageTag>

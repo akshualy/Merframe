@@ -29,6 +29,7 @@ import { FissureAlerts } from "./fissures";
 import { NotificationChannels } from "./notifications";
 import { WorldRewardAlertSettings } from "./rewards";
 import { SaleSafetySetting } from "./sale-safety";
+import { StatusBarSetting } from "./status-bar";
 import { CycleTimers } from "./timers";
 import { TraySetting } from "./tray";
 
@@ -115,7 +116,7 @@ export function SettingsPage() {
         <OptionTabsList variant="page" options={TABS} />
         <div className="sticky top-2 z-10 h-13 flex-1 basis-md">
           {dirty && (
-            <div className="bg-card text-card-foreground border-border ml-auto flex w-fit items-center gap-3 rounded-lg border py-2 pr-2 pl-4 text-sm shadow-md">
+            <div className="bg-card text-foreground border-border ml-auto flex w-fit items-center gap-3 rounded-lg border py-2 pr-2 pl-4 text-sm shadow-md">
               <TriangleAlert className="text-warning size-4" />
               <span className="font-medium">You have unsaved settings.</span>
               <Button
@@ -136,6 +137,7 @@ export function SettingsPage() {
         </div>
         <TabsContent value="general" className={TAB_CONTENT}>
           <DisplaySetting draft={draft} patch={patch} />
+          <StatusBarSetting draft={draft} patch={patch} />
           <UpdateCheckSetting draft={draft} patch={patch} />
           <TraySetting draft={draft} patch={patch} />
           <EventFeed draft={draft} patch={patch} />

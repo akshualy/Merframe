@@ -15,6 +15,7 @@ use wf_core::{
     MasteryOrdering, ResetChecklistRowId, SaleSafetyKeep, SaleSafetyRule,
 };
 use wf_market::{OrderType, Reach, Session, TraderStatus, UserStatus};
+use wf_worldstate::WorldCycle;
 
 use crate::market::MarketPresenceChoice;
 use crate::sidebar::SidebarSettings;
@@ -184,6 +185,8 @@ pub struct Settings {
     pub reset_checklist: ResetChecklistSettings,
     #[serde(flatten)]
     pub sidebar: SidebarSettings,
+    #[serde(flatten)]
+    pub status_bar: StatusBarSettings,
     #[serde(default)]
     pub first_start_disclosure: FirstStartDisclosure,
 }
@@ -196,6 +199,23 @@ pub enum FirstStartDisclosure {
     Accepted,
     #[default]
     InstalledBefore,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct StatusBarSettings {
+    pub status_bar_fissures: bool,
+    pub status_bar_cycle: Option<WorldCycle>,
+}
+
+impl Default for StatusBarSettings {
+    fn default() -> Self {
+        Self {
+            status_bar_fissures: true,
+            status_bar_cycle: Some(WorldCycle::EarthAndCetus),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -560,6 +580,7 @@ impl Default for Settings {
             event_feed: EventFeedSettings::default(),
             reset_checklist: ResetChecklistSettings::default(),
             sidebar: SidebarSettings::default(),
+            status_bar: StatusBarSettings::default(),
             first_start_disclosure: FirstStartDisclosure::Pending,
         }
     }
@@ -1076,6 +1097,11 @@ mod tests {
         assert_eq!(settings.overlays.overlay_opacity, 100);
         assert_eq!(settings.text_size, TextSize::Small);
         assert_eq!(settings.motion, Motion::System);
+        assert!(settings.status_bar.status_bar_fissures);
+        assert_eq!(
+            settings.status_bar.status_bar_cycle,
+            Some(WorldCycle::EarthAndCetus)
+        );
         assert_eq!(settings.window_close_behavior, WindowCloseBehavior::Ask);
         assert_eq!(settings.overlays.overlay_recommendation_count, 6);
         assert_eq!(settings.overlays.overlay_mode, OverlayMode::Auto);

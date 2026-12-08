@@ -35,7 +35,7 @@ pub use bounty::{Bounty, BountyBoard, BountyKind};
 pub use calendar::CalendarSeason;
 pub use circuit::Circuit;
 pub use clan_vault::ClanVaultBonusWeek;
-pub use cycles::{EARTH_AND_CETUS, Timer};
+pub use cycles::{Timer, WorldCycle};
 pub use daily_deal::DailyDeal;
 pub use error::{Result, WorldStateError};
 #[cfg(feature = "fetch")]

@@ -15,6 +15,7 @@ import type {
   DeltaRow,
   FoundryTab,
   GameStatus,
+  GtkThemeColours,
   ImagePath,
   InvasionWeaponPart,
   InventoryTab,
@@ -185,6 +186,8 @@ export const api = {
     call<RelicSource[]>("relics_for", { partUniqueName }),
   gameStatus: () => call<GameStatus>("game_status"),
   updatesSupported: () => call<boolean>("updates_supported"),
+  gtkThemeSupported: () => call<boolean>("gtk_theme_supported"),
+  gtkThemeColours: () => call<GtkThemeColours>("gtk_theme_colours"),
   overlayState: () => call<OverlayState>("overlay_state"),
   overlayPageReady: () => call<void>("overlay_page_ready"),
   overlayNotify: (title: string, body: string) =>
