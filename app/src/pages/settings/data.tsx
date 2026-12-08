@@ -242,7 +242,7 @@ export function PricesAndData({
   );
 }
 
-export function UpdateCheckSetting({
+export function UpdateSection({
   draft,
   patch,
 }: {
@@ -257,6 +257,13 @@ export function UpdateCheckSetting({
         hint="You can manually check for updates on the &quot;About&quot; page regardless of this setting."
       >
         Check for updates on start
+      </SwitchRow>
+      <SwitchRow
+        checked={draft.show_release_notes}
+        onChange={(checked) => patch({ show_release_notes: checked })}
+        hint="Lists what changed the first time Merframe starts after an update."
+      >
+        Show what's new after an update
       </SwitchRow>
     </Section>
   );

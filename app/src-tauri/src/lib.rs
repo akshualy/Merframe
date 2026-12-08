@@ -12,6 +12,7 @@ pub mod market_bulk;
 mod market_session;
 pub mod notice;
 pub mod overlay;
+pub mod release_notes;
 mod reset;
 pub mod runtime;
 pub mod settings;
@@ -141,6 +142,8 @@ fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool {
         commands::tabs::relics_for,
         commands::app::game_status,
         commands::app::updates_supported,
+        commands::app::release_notes,
+        commands::app::unseen_release_notes,
         commands::app::gtk_theme_supported,
         #[cfg(target_os = "linux")]
         commands::app::gtk_theme_colours,

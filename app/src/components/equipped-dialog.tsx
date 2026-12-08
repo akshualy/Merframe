@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { ScrollList } from "@/components/ui/scroll-list";
 import { counted, num } from "@/lib/format";
 import type { ModHolder } from "@/types";
 
@@ -42,7 +43,7 @@ export function EquippedDialog({
             {counted(holders.length, "item")}
           </DialogDescription>
         </DialogHeader>
-        <ul className="-mr-2 flex max-h-96 flex-col gap-1 overflow-y-auto pr-2">
+        <ScrollList>
           {holders.map((holder) => (
             <li
               key={holder.item_id}
@@ -117,7 +118,7 @@ export function EquippedDialog({
               </span>
             </li>
           ))}
-        </ul>
+        </ScrollList>
       </DialogContent>
     </Dialog>
   );

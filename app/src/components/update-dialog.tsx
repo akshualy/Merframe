@@ -1,6 +1,7 @@
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useCallback, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { ReleaseNotesList } from "@/components/release-notes-list";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,8 +12,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
-import { reportError } from "@/lib/bridge";
+import { useAsyncData } from "@/hooks/use-async-data";
+import { api, reportError } from "@/lib/bridge";
 import { useAppStore } from "@/stores/app-store";
+
+function UpdateReleaseNotes({ version }: { version: string }) {
+  const load = useCallback(() => api.releaseNotes(version), [version]);
+  const { data } = useAsyncData(`release_notes:${version}`, load);
+  return (
+    data && (
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">Changes:</p>
+        <ReleaseNotesList changes={data.changes} />
+      </div>
+    )
+  );
+}
 
 export function UpdateDialog() {
   const { update, setUpdate, saveSettings } = useAppStore(
@@ -73,6 +88,7 @@ export function UpdateDialog() {
             and restarts Merframe.
           </DialogDescription>
         </DialogHeader>
+        {update && <UpdateReleaseNotes version={update.version} />}
         {installing && <Progress value={progress} />}
         <DialogFooter>
           <Button variant="outline" disabled={installing} onClick={handleMute}>

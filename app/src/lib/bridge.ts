@@ -35,6 +35,7 @@ import type {
   MarketWindow,
   MasteryOrdering,
   MasteryTab,
+  MerframeReleaseNotes,
   NewOrder,
   OpeningRow,
   Order,
@@ -186,6 +187,10 @@ export const api = {
     call<RelicSource[]>("relics_for", { partUniqueName }),
   gameStatus: () => call<GameStatus>("game_status"),
   updatesSupported: () => call<boolean>("updates_supported"),
+  releaseNotes: (version: string) =>
+    call<MerframeReleaseNotes | null>("release_notes", { version }),
+  unseenReleaseNotes: () =>
+    call<MerframeReleaseNotes | null>("unseen_release_notes"),
   gtkThemeSupported: () => call<boolean>("gtk_theme_supported"),
   gtkThemeColours: () => call<GtkThemeColours>("gtk_theme_colours"),
   overlayState: () => call<OverlayState>("overlay_state"),

@@ -22,7 +22,7 @@ import type { Settings } from "@/types";
 import { ArbitrationAlertSettingsSection } from "./arbitrations";
 import { BountyAlertSettings } from "./bounties";
 import { DangerZone } from "./danger-zone";
-import { PricesAndData, UpdateCheckSetting } from "./data";
+import { PricesAndData, UpdateSection } from "./data";
 import { DisplaySetting } from "./display";
 import { EventFeed } from "./feed";
 import { FissureAlerts } from "./fissures";
@@ -138,7 +138,7 @@ export function SettingsPage() {
         <TabsContent value="general" className={TAB_CONTENT}>
           <DisplaySetting draft={draft} patch={patch} />
           <StatusBarSetting draft={draft} patch={patch} />
-          <UpdateCheckSetting draft={draft} patch={patch} />
+          <UpdateSection draft={draft} patch={patch} />
           <TraySetting draft={draft} patch={patch} />
           <EventFeed draft={draft} patch={patch} />
           <DangerZone />

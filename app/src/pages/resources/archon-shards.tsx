@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { ScrollList } from "@/components/ui/scroll-list";
 import { counted, num } from "@/lib/format";
 import type { ShardRow } from "@/types";
 
@@ -23,7 +24,7 @@ function ShardHolders({ shard }: { shard: ShardRow }) {
           <DialogTitle>{shard.name}</DialogTitle>
           <DialogDescription>{label}</DialogDescription>
         </DialogHeader>
-        <ul className="-mr-2 flex max-h-96 flex-col gap-1 overflow-y-auto pr-2">
+        <ScrollList>
           {shard.holders.map((holder) => (
             <li
               key={holder.item_id}
@@ -41,7 +42,7 @@ function ShardHolders({ shard }: { shard: ShardRow }) {
               </span>
             </li>
           ))}
-        </ul>
+        </ScrollList>
       </DialogContent>
     </Dialog>
   );
