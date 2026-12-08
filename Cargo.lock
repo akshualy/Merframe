@@ -2622,7 +2622,7 @@ dependencies = [
 
 [[package]]
 name = "merframe"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -5940,7 +5940,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "wf-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "flate2",
@@ -5961,7 +5961,7 @@ dependencies = [
 
 [[package]]
 name = "wf-data"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "futures-util",
  "reqwest",
@@ -5975,7 +5975,7 @@ dependencies = [
 
 [[package]]
 name = "wf-inventory"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "serde",
@@ -5987,7 +5987,7 @@ dependencies = [
 
 [[package]]
 name = "wf-log"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-stream",
  "futures-core",
@@ -6006,7 +6006,7 @@ dependencies = [
 
 [[package]]
 name = "wf-market"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "futures-util",
@@ -6021,7 +6021,7 @@ dependencies = [
 
 [[package]]
 name = "wf-mem"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
@@ -6029,7 +6029,7 @@ dependencies = [
 
 [[package]]
 name = "wf-mongo"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "serde",
@@ -6039,7 +6039,7 @@ dependencies = [
 
 [[package]]
 name = "wf-scan"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "memchr",
  "serde",
@@ -6051,7 +6051,7 @@ dependencies = [
 
 [[package]]
 name = "wf-worldstate"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "reqwest",
