@@ -11,6 +11,7 @@ use super::{Shared, ask_path, game_log_path, pick_log, ready};
 use crate::error::{CommandError, CommandResult};
 use crate::event_feed::{self, EventFeed};
 use crate::overlay;
+use crate::release_notes::{self, MerframeReleaseNotes};
 use crate::reset;
 use crate::runtime::{self, AppEvent};
 use crate::settings::{self, Settings};
@@ -40,6 +41,40 @@ pub async fn gtk_theme_colours<R: Runtime>(
 #[tauri::command]
 pub fn updates_supported() -> bool {
     tauri::utils::platform::bundle_type().is_some()
+}
+
+#[tauri::command]
+pub async fn release_notes(
+    state: Shared<'_>,
+    version: String,
+) -> CommandResult<Option<MerframeReleaseNotes>> {
+    let state = ready(&state).await?;
+    Ok(release_notes::fetch(&state.http, &version).await?)
+}
+
+#[tauri::command]
+pub async fn unseen_release_notes<R: Runtime>(
+    app: AppHandle<R>,
+    state: Shared<'_>,
+) -> CommandResult<Option<MerframeReleaseNotes>> {
+    let state = ready(&state).await?;
+    let version = env!("CARGO_PKG_VERSION");
+
+    if settings::seen_release(&app)?.as_deref() == Some(version) {
+        return Ok(None);
+    }
+
+    if !read(&state.settings).updates.show_release_notes {
+        settings::remember_seen_release(&app, version)?;
+        return Ok(None);
+    }
+
+    let notes = release_notes::fetch(&state.http, version).await?;
+    if notes.is_some() {
+        settings::remember_seen_release(&app, version)?;
+    }
+
+    Ok(notes.filter(|notes| !notes.changes.is_empty()))
 }
 
 #[tauri::command]

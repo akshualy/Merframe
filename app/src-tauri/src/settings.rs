@@ -27,6 +27,7 @@ const KEYRING_SERVICE: &str = "merframe";
 const SETTINGS_KEY: &str = "settings";
 const ACCOUNT_KEY: &str = "market_account";
 const PRESENCE_KEY: &str = "market_presence";
+const SEEN_RELEASE_KEY: &str = "release_notes_seen";
 
 pub const DISCORD_TEMPLATE: &str = "{tenno} started a conversation with you in Warframe.";
 
@@ -173,7 +174,8 @@ pub struct Settings {
     pub copy_relic_rewards: bool,
     #[serde(flatten)]
     pub toasts: ToastSettings,
-    pub check_for_updates: bool,
+    #[serde(flatten)]
+    pub updates: AppUpdateSettings,
     pub force_log_file: bool,
     pub log_file_path: Option<PathBuf>,
     pub text_size: TextSize,
@@ -273,6 +275,14 @@ pub enum InGameToast {
     Arbitration,
     Timer,
     MarketClose,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct AppUpdateSettings {
+    pub check_for_updates: bool,
+    pub show_release_notes: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -571,7 +581,7 @@ impl Default for Settings {
             overlays: OverlaySettings::default(),
             copy_relic_rewards: false,
             toasts: ToastSettings::default(),
-            check_for_updates: true,
+            updates: AppUpdateSettings::default(),
             force_log_file: false,
             log_file_path: None,
             text_size: TextSize::default(),
@@ -582,6 +592,15 @@ impl Default for Settings {
             sidebar: SidebarSettings::default(),
             status_bar: StatusBarSettings::default(),
             first_start_disclosure: FirstStartDisclosure::Pending,
+        }
+    }
+}
+
+impl Default for AppUpdateSettings {
+    fn default() -> Self {
+        Self {
+            check_for_updates: true,
+            show_release_notes: true,
         }
     }
 }
@@ -852,7 +871,20 @@ pub fn load<R: Runtime>(app: &AppHandle<R>, first_start: bool) -> anyhow::Result
 
     let settings = Settings::default();
     save(app, &settings)?;
+    remember_seen_release(app, env!("CARGO_PKG_VERSION"))?;
     Ok(settings)
+}
+
+pub fn seen_release<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<Option<String>> {
+    stored(
+        app,
+        SEEN_RELEASE_KEY,
+        "Stored release notes version is not readable",
+    )
+}
+
+pub fn remember_seen_release<R: Runtime>(app: &AppHandle<R>, version: &str) -> anyhow::Result<()> {
+    put(app, SEEN_RELEASE_KEY, Some(version.into()))
 }
 
 pub fn save<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> anyhow::Result<()> {
@@ -1110,7 +1142,8 @@ mod tests {
         assert!(settings.overlays.riven.overlay_riven_trash_price);
         assert!(!settings.overlays.riven.overlay_riven_split);
         assert!(!settings.copy_relic_rewards);
-        assert!(settings.check_for_updates);
+        assert!(settings.updates.check_for_updates);
+        assert!(settings.updates.show_release_notes);
         assert!(!settings.discord.mirrored.any());
         assert!(!settings.alerts.arbitrations.enabled);
         assert!(settings.alerts.arbitrations.notify_on_start);

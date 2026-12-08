@@ -13,6 +13,7 @@ import { StartupScreen } from "@/components/startup-screen";
 import { StatusBar } from "@/components/status-bar";
 import { Toaster } from "@/components/ui/sonner";
 import { UpdateDialog } from "@/components/update-dialog";
+import { WhatsNewDialog } from "@/components/whats-new-dialog";
 import { WindowCloseDialog } from "@/components/window-close-dialog";
 import { useAppliedTheme } from "@/hooks/use-applied-theme";
 import { useDisplayPreferences } from "@/hooks/use-display-preferences";
@@ -223,7 +224,12 @@ function Shell({
         open={syncIntroOpen}
         onOpenChange={onSyncIntroOpenChange}
       />
-      {!syncIntroOpen && <UpdateDialog />}
+      {!syncIntroOpen && (
+        <>
+          <UpdateDialog />
+          <WhatsNewDialog />
+        </>
+      )}
     </div>
   );
 }
