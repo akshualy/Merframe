@@ -137,14 +137,13 @@ impl Reward {
         *self = Self::Open { at };
     }
 
-    pub(super) fn input_reset(&mut self, at: f64) -> bool {
-        match *self {
-            Self::Open { at: shown } if at > shown => {
-                *self = Self::Dismissed { at: shown };
-                true
-            }
-            _ => false,
-        }
+    pub(super) fn screen_closed(&mut self) -> bool {
+        let Self::Open { at } = *self else {
+            return false;
+        };
+
+        *self = Self::Dismissed { at };
+        true
     }
 
     pub(super) fn is_open(self) -> bool {
@@ -302,18 +301,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reward_closes_on_the_reset_after_the_tiles() {
+    fn reward_closes_with_the_screen() {
         let mut reward = Reward::default();
-        assert!(!reward.input_reset(3683.0));
+        assert!(!reward.screen_closed());
         assert!(!reward.is_open());
 
         reward.tiles_shown(3683.5);
         assert!(reward.is_open());
-        assert!(!reward.input_reset(3683.0));
-        assert!(reward.is_open());
-        assert!(reward.input_reset(3698.5));
+        assert!(reward.screen_closed());
         assert!(!reward.is_open());
-        assert!(!reward.input_reset(3699.0));
+        assert!(!reward.screen_closed());
     }
 
     #[test]
@@ -323,31 +320,12 @@ mod tests {
 
         screens.reward.tiles_shown(8471.388);
         assert!(screens.reward_shows());
-        assert!(screens.reward.input_reset(8486.407));
+        assert!(screens.reward.screen_closed());
         assert!(!screens.reward_shows());
 
         screens.game.set_mission(Some(RelicTier::Requiem));
         screens.reward.tiles_shown(8600.0);
         assert!(!screens.reward_shows());
-    }
-
-    #[test]
-    fn later_tiles_move_the_open_time() {
-        let mut reward = Reward::default();
-        reward.tiles_shown(8471.388);
-        reward.tiles_shown(12.5);
-        assert!(reward.input_reset(13.0));
-    }
-
-    #[test]
-    fn solo_run_prints_no_tiles() {
-        let mut screens = Screens::default();
-        assert!(!screens.reward.input_reset(7501.721));
-        assert!(!screens.reward_shows());
-
-        let generation = screens.relic_select_loaded(7519.0).unwrap();
-        assert!(screens.recommendation_pending(generation));
-        assert!(screens.recommendation.input_reset(7519.5));
     }
 
     #[test]
@@ -359,7 +337,7 @@ mod tests {
         assert!(reward.just_shown(1000.0));
         assert!(reward.just_shown(1022.9));
         assert!(!reward.just_shown(1023.0));
-        assert!(reward.input_reset(1010.0));
+        assert!(reward.screen_closed());
         assert!(reward.just_shown(1022.9));
     }
 

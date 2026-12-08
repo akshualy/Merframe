@@ -265,19 +265,15 @@ pub fn on_log_event<R: Runtime>(
                 scan_recommendation(app, state, generation);
             }
         }
-        LogEvent::InputMappingReset => {
-            let (reward_closed, recommendation_closed) = {
-                let mut screens = lock(&state.overlays.screens);
-                (
-                    screens.reward.input_reset(at),
-                    screens.recommendation.input_reset(at),
-                )
-            };
-            if reward_closed {
+        LogEvent::RelicRewardScreenClosed => {
+            let closed = lock(&state.overlays.screens).reward.screen_closed();
+            if closed {
                 hide(app, state, Kind::RelicReward);
             }
-
-            if recommendation_closed {
+        }
+        LogEvent::InputMappingReset => {
+            let closed = lock(&state.overlays.screens).recommendation.input_reset(at);
+            if closed {
                 hide(app, state, Kind::RelicRecommendation);
             }
         }
