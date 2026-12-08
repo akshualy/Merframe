@@ -6,6 +6,7 @@ import type { InventorySummary } from "./InventorySummary";
 import type { RewardScreen } from "./RewardScreen";
 import type { Trade } from "./Trade";
 import type { WorldBountyAlert } from "./WorldBountyAlert";
+import type { WorldCycle } from "./WorldCycle";
 import type { WorldRewardAlert } from "./WorldRewardAlert";
 
-export type CoreEvent = { "InventoryUpdated": InventorySummary } | { "RelicRewardScreen": { relic: string | null, screen: RewardScreen, } } | { "TradeCompleted": { at: string, partner: string | null, trade: Trade, } } | { "NewConversation": { channel: string, player: string, } } | { "FissureAlert": { fissure: FissureInfo, } } | { "WorldRewardAlert": { reward: WorldRewardAlert, } } | { "WorldBountyAlert": { alert: WorldBountyAlert, } } | { "ArbitrationAlert": { alert: ArbitrationAlert, } } | { "ArbitrationRunUpdated": { run: ArbitrationRun, } } | { "ArbitrationRunRecorded": { run: ArbitrationRun, } } | { "TimerAlert": { name: string, next_state: string, ends_at: string, remaining_secs: number, } } | "MissionWon";
+export type CoreEvent = { "InventoryUpdated": InventorySummary } | { "RelicRewardScreen": { relic: string | null, screen: RewardScreen, } } | { "TradeCompleted": { at: string, partner: string | null, trade: Trade, } } | { "NewConversation": { channel: string, player: string, } } | { "FissureAlert": { fissure: FissureInfo, } } | { "WorldRewardAlert": { reward: WorldRewardAlert, } } | { "WorldBountyAlert": { alert: WorldBountyAlert, } } | { "ArbitrationAlert": { alert: ArbitrationAlert, } } | { "ArbitrationRunUpdated": { run: ArbitrationRun, } } | { "ArbitrationRunRecorded": { run: ArbitrationRun, } } | { "TimerAlert": { cycle: WorldCycle, next_state: string, ends_at: string, remaining_secs: number, } } | "MissionWon";

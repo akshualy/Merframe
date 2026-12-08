@@ -9,6 +9,8 @@ import type {
   ResourceScope,
   ResourceSource,
   StatsHistoryItem,
+  Theme,
+  ThemeColours,
   Timeframe,
   TimeframeCard,
 } from "@/types";
@@ -29,6 +31,11 @@ interface PreferencesState {
   hiddenColumns: Record<string, string[]>;
   pageSize: number;
   gridPageSize: number;
+  theme: Theme;
+  themeColours: ThemeColours | null;
+  gtkThemeColours: ThemeColours | null;
+  gtkThemeOverrides: Partial<ThemeColours>;
+  overlaysUseTheme: boolean;
   setSquadSize: (squadSize: number) => void;
   setRefinement: (refinement: string) => void;
   setEra: (era: string) => void;
@@ -46,6 +53,11 @@ interface PreferencesState {
   setHiddenColumns: (tableId: string, columns: string[]) => void;
   setPageSize: (pageSize: number) => void;
   setGridPageSize: (gridPageSize: number) => void;
+  setTheme: (theme: Theme) => void;
+  setThemeColours: (themeColours: ThemeColours) => void;
+  setGtkThemeColours: (gtkThemeColours: ThemeColours) => void;
+  setGtkThemeOverrides: (gtkThemeOverrides: Partial<ThemeColours>) => void;
+  setOverlaysUseTheme: (overlaysUseTheme: boolean) => void;
 }
 
 const TABLE_KEY = /^merframe\.table\.(.+)\.hiddenColumns$/;
@@ -105,6 +117,11 @@ export const usePreferencesStore = create<PreferencesState>()(
       hiddenColumns: legacyHiddenColumns(),
       pageSize: 50,
       gridPageSize: 48,
+      theme: legacy<Theme>("theme", "system"),
+      themeColours: null,
+      gtkThemeColours: null,
+      gtkThemeOverrides: {},
+      overlaysUseTheme: false,
       setSquadSize: (squadSize) => set({ squadSize }),
       setRefinement: (refinement) => set({ refinement }),
       setEra: (era) => set({ era }),
@@ -127,6 +144,11 @@ export const usePreferencesStore = create<PreferencesState>()(
         })),
       setPageSize: (pageSize) => set({ pageSize }),
       setGridPageSize: (gridPageSize) => set({ gridPageSize }),
+      setTheme: (theme) => set({ theme }),
+      setThemeColours: (themeColours) => set({ themeColours }),
+      setGtkThemeColours: (gtkThemeColours) => set({ gtkThemeColours }),
+      setGtkThemeOverrides: (gtkThemeOverrides) => set({ gtkThemeOverrides }),
+      setOverlaysUseTheme: (overlaysUseTheme) => set({ overlaysUseTheme }),
     }),
     {
       name: "merframe.preferences",
@@ -146,6 +168,11 @@ export const usePreferencesStore = create<PreferencesState>()(
         hiddenColumns: state.hiddenColumns,
         pageSize: state.pageSize,
         gridPageSize: state.gridPageSize,
+        theme: state.theme,
+        themeColours: state.themeColours,
+        gtkThemeColours: state.gtkThemeColours,
+        gtkThemeOverrides: state.gtkThemeOverrides,
+        overlaysUseTheme: state.overlaysUseTheme,
       }),
       merge: (persisted, current) => {
         const stored = persisted as Partial<PreferencesState>;

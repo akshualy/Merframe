@@ -1,12 +1,36 @@
 use chrono::{DateTime, TimeDelta, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::syndicate::SyndicateMission;
 use crate::syndicate::expiry_for_tag;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum WorldCycle {
+    EarthAndCetus,
+    CambionDrift,
+    OrbVallis,
+    Duviri,
+    Zariman,
+}
+
+impl WorldCycle {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::EarthAndCetus => "Earth and Cetus",
+            Self::CambionDrift => "Cambion Drift",
+            Self::OrbVallis => "Orb Vallis",
+            Self::Duviri => "Duviri",
+            Self::Zariman => "Zariman",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 pub struct Timer {
+    pub cycle: WorldCycle,
     pub name: &'static str,
     pub state: &'static str,
     pub next_state: &'static str,
@@ -37,10 +61,11 @@ impl CycleWindow {
         }
     }
 
-    fn timer(&self, name: &'static str) -> Option<Timer> {
+    fn timer(&self, cycle: WorldCycle) -> Option<Timer> {
         let ends = DateTime::from_timestamp_millis(self.expiry_ms)?;
         Some(Timer {
-            name,
+            cycle,
+            name: cycle.name(),
             state: self.state,
             next_state: self.next_state,
             starts: ends - TimeDelta::milliseconds(self.length_ms),
@@ -58,8 +83,6 @@ fn round_div(numerator: i64, denominator: i64) -> i64 {
         quotient
     }
 }
-
-pub const EARTH_AND_CETUS: &str = "Earth and Cetus";
 
 const BOUNTY_ROTATION_MS: i64 = 9_000_000;
 
@@ -172,15 +195,15 @@ pub fn timers(syndicate_missions: &[SyndicateMission], now: DateTime<Utc>) -> Ve
 
     if let Some(bounty_expiry_ms) = expiry_for_tag(syndicate_missions, "CetusSyndicate") {
         let cetus = cetus_window(bounty_expiry_ms, now_ms);
-        timers.extend(cetus.timer(EARTH_AND_CETUS));
-        timers.extend(cambion_window(&cetus).timer("Cambion Drift"));
+        timers.extend(cetus.timer(WorldCycle::EarthAndCetus));
+        timers.extend(cambion_window(&cetus).timer(WorldCycle::CambionDrift));
     }
 
-    timers.extend(vallis_window(now_ms).timer("Orb Vallis"));
-    timers.extend(duviri_window(now_ms).timer("Duviri"));
+    timers.extend(vallis_window(now_ms).timer(WorldCycle::OrbVallis));
+    timers.extend(duviri_window(now_ms).timer(WorldCycle::Duviri));
 
     if let Some(bounty_expiry_ms) = expiry_for_tag(syndicate_missions, "ZarimanSyndicate") {
-        timers.extend(zariman_window(bounty_expiry_ms, now_ms).timer("Zariman"));
+        timers.extend(zariman_window(bounty_expiry_ms, now_ms).timer(WorldCycle::Zariman));
     }
 
     timers

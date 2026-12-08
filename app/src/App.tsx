@@ -14,6 +14,7 @@ import { StatusBar } from "@/components/status-bar";
 import { Toaster } from "@/components/ui/sonner";
 import { UpdateDialog } from "@/components/update-dialog";
 import { WindowCloseDialog } from "@/components/window-close-dialog";
+import { useAppliedTheme } from "@/hooks/use-applied-theme";
 import { useDisplayPreferences } from "@/hooks/use-display-preferences";
 import { useLatestAttempt } from "@/hooks/use-latest-attempt";
 import { api, logError } from "@/lib/bridge";
@@ -130,6 +131,7 @@ function MainWindow() {
   const setItems = useMarketItemsStore((state) => state.setItems);
   const [syncIntroOpen, setSyncIntroOpen] = useState(false);
   const openSyncIntro = useCallback(() => setSyncIntroOpen(true), []);
+  const scheme = useAppliedTheme();
 
   useEffect(() => {
     if (!ready) {
@@ -154,7 +156,7 @@ function MainWindow() {
       ) : (
         <DisclosureScreen onAccepted={openSyncIntro} />
       )}
-      <Toaster />
+      <Toaster theme={scheme} />
     </>
   );
 }

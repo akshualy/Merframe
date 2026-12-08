@@ -5,6 +5,7 @@ pub mod envelope;
 pub mod error;
 pub mod event_feed;
 mod focus;
+pub mod gtk_theme;
 pub mod images;
 pub mod market;
 pub mod market_bulk;
@@ -140,6 +141,9 @@ fn commands<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool {
         commands::tabs::relics_for,
         commands::app::game_status,
         commands::app::updates_supported,
+        commands::app::gtk_theme_supported,
+        #[cfg(target_os = "linux")]
+        commands::app::gtk_theme_colours,
         commands::app::overlay_state,
         commands::app::overlay_page_ready,
         commands::app::overlay_notify,
@@ -256,6 +260,8 @@ pub fn run() {
                 xwayland = startup.adopted,
                 "Overlay backend chosen"
             );
+            #[cfg(target_os = "linux")]
+            gtk_theme::watch(app.handle());
             tauri::async_runtime::spawn(publish_state(app.handle().clone()));
             Ok(())
         });

@@ -55,6 +55,7 @@ pub enum AppEvent {
     MarketPresence(MarketPresence),
     OverlayState(Box<OverlayState>),
     WindowCloseRequested,
+    GtkThemeChanged,
 }
 
 const RIVEN_DATA_KEY: &str = "riven_data";
@@ -208,12 +209,12 @@ async fn deliver<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, event: &
             emit(app, AppEvent::ArbitrationRunsUpdated);
         }
         CoreEvent::TimerAlert {
-            name,
+            cycle,
             next_state,
             remaining_secs,
             ..
         } => {
-            let notice = Notice::timer(name, next_state, *remaining_secs);
+            let notice = Notice::timer(*cycle, next_state, *remaining_secs);
             world_alert(app, state, &settings, &notice, DiscordMirroredAlert::Timer).await;
         }
         CoreEvent::MissionWon => {

@@ -5,7 +5,7 @@ use wf_core::{
     ArbitrationAlert, ArbitrationRun, CoreEvent, FissureInfo, InventorySummary, WorldBountyAlert,
     WorldRewardAlert, counted, thousands,
 };
-use wf_worldstate::{EARTH_AND_CETUS, WorldRewardSource};
+use wf_worldstate::{WorldCycle, WorldRewardSource};
 
 use crate::settings::InGameToast;
 
@@ -44,11 +44,11 @@ impl Notice {
             CoreEvent::ArbitrationAlert { alert } => Some(Self::arbitration(alert)),
             CoreEvent::ArbitrationRunRecorded { run } => Some(Self::arbitration_run(run)),
             CoreEvent::TimerAlert {
-                name,
+                cycle,
                 next_state,
                 remaining_secs,
                 ..
-            } => Some(Self::timer(name, next_state, *remaining_secs)),
+            } => Some(Self::timer(*cycle, next_state, *remaining_secs)),
         }
     }
 
@@ -207,9 +207,9 @@ impl Notice {
         }
     }
 
-    pub fn timer(name: &str, next_state: &str, remaining_secs: i64) -> Self {
+    pub fn timer(cycle: WorldCycle, next_state: &str, remaining_secs: i64) -> Self {
         Self {
-            title: format!("{name} {} {next_state}", turning(name)),
+            title: format!("{} {} {next_state}", cycle.name(), turning(cycle)),
             body: format!("in {}", countdown(remaining_secs)),
             tone: Tone::Warning,
             in_game: Some(InGameToast::Timer),
@@ -221,8 +221,8 @@ impl Notice {
     }
 }
 
-fn turning(timer: &str) -> &'static str {
-    if timer == EARTH_AND_CETUS {
+fn turning(cycle: WorldCycle) -> &'static str {
+    if cycle == WorldCycle::EarthAndCetus {
         "are turning"
     } else {
         "turns"
@@ -309,11 +309,11 @@ mod tests {
 
     #[test]
     fn timer_and_webhook_message() {
-        let notice = Notice::timer("Earth and Cetus", "night", 300);
+        let notice = Notice::timer(WorldCycle::EarthAndCetus, "night", 300);
         assert_eq!(notice.title, "Earth and Cetus are turning night");
         assert_eq!(notice.body, "in 5m 00s");
         assert_eq!(
-            Notice::timer("Orb Vallis", "cold", 300).title,
+            Notice::timer(WorldCycle::OrbVallis, "cold", 300).title,
             "Orb Vallis turns cold"
         );
         assert_eq!(

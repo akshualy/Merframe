@@ -1,13 +1,15 @@
 import { Section } from "@/components/page";
 import { toggled } from "@/lib/filters";
-import type { CyclePhase, Settings } from "@/types";
+import type { CyclePhase, Settings, WorldCycle } from "@/types";
 import { CheckboxRow, type PatchAlerts, SliderRow } from "./row";
 
-const TIMERS: {
+export const WORLD_CYCLES: {
+  cycle: WorldCycle;
   world: string;
   phases: { value: CyclePhase; label: string }[];
 }[] = [
   {
+    cycle: "earth_and_cetus",
     world: "Earth and Cetus",
     phases: [
       { value: "cetus_day", label: "Day" },
@@ -15,6 +17,7 @@ const TIMERS: {
     ],
   },
   {
+    cycle: "orb_vallis",
     world: "Orb Vallis",
     phases: [
       { value: "vallis_warm", label: "Warm" },
@@ -22,6 +25,7 @@ const TIMERS: {
     ],
   },
   {
+    cycle: "cambion_drift",
     world: "Cambion Drift",
     phases: [
       { value: "cambion_fass", label: "Fass" },
@@ -29,6 +33,7 @@ const TIMERS: {
     ],
   },
   {
+    cycle: "duviri",
     world: "Duviri",
     phases: [
       { value: "duviri_sorrow", label: "Sorrow" },
@@ -39,6 +44,7 @@ const TIMERS: {
     ],
   },
   {
+    cycle: "zariman",
     world: "Zariman",
     phases: [
       { value: "zariman_corpus", label: "Corpus" },
@@ -61,7 +67,7 @@ export function CycleTimers({
     >
       <div className="flex flex-col gap-6">
         <div className="grid gap-x-8 gap-y-4 @sm:grid-cols-2">
-          {TIMERS.map(({ world, phases }) => (
+          {WORLD_CYCLES.map(({ world, phases }) => (
             <div key={world} className="flex flex-col gap-2">
               <span className="text-sm font-semibold">{world}</span>
               <div className="flex flex-wrap gap-x-6 gap-y-2">

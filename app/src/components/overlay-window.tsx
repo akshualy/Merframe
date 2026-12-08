@@ -17,8 +17,6 @@ import { api, logError } from "@/lib/bridge";
 import { cn } from "@/lib/utils";
 import { useOverlayStore } from "@/stores/overlay-store";
 
-export const OVERLAY_HASH = "#/overlay/";
-
 const OVERLAY_CLASS = "overlay-window";
 
 const FIT = {
@@ -42,7 +40,7 @@ function OverlayFrame({
     <div
       style={{ opacity: opacity / 100 }}
       className={cn(
-        "bg-card text-card-foreground flex max-h-full flex-col gap-2 rounded-xl border p-2",
+        "bg-card text-foreground flex max-h-full flex-col gap-2 rounded-xl border p-2",
         scroll ? "overflow-y-auto" : "overflow-hidden",
         fit && FIT[fit],
       )}

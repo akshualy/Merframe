@@ -25,6 +25,19 @@ pub async fn game_status(state: Shared<'_>) -> CommandResult<GameStatus> {
 }
 
 #[tauri::command]
+pub fn gtk_theme_supported() -> bool {
+    cfg!(target_os = "linux")
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+pub async fn gtk_theme_colours<R: Runtime>(
+    window: tauri::WebviewWindow<R>,
+) -> CommandResult<crate::gtk_theme::GtkThemeColours> {
+    Ok(crate::gtk_theme::read(window).await?)
+}
+
+#[tauri::command]
 pub fn updates_supported() -> bool {
     tauri::utils::platform::bundle_type().is_some()
 }
