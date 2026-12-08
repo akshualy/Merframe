@@ -179,7 +179,7 @@ impl Inventory {
 
     pub fn upgrade_slots(&self) -> HashMap<&str, Vec<UpgradeSlot<'_>>> {
         let mut slots: HashMap<&str, Vec<UpgradeSlot<'_>>> = HashMap::new();
-        for item in self.equipment() {
+        for item in self.equipment().chain(&self.antiques) {
             for (config, loadout) in item.configs.iter().enumerate() {
                 for upgrade in &loadout.upgrades {
                     if upgrade.is_empty() {
@@ -552,6 +552,24 @@ pub(crate) mod tests {
         assert!(trinity.iter().any(|slot| {
             slot.item.item_type == "/Lotus/Powersuits/Trinity/TrinityPrime" && slot.config < 6
         }));
+    }
+
+    #[test]
+    fn upgrades_in_tektolyst_artifacts() {
+        let mut inv = fixture();
+        inv.antiques.push(
+            serde_json::from_value(serde_json::json!({
+                "ItemType": "/Lotus/Weapons/Operator/Antiques/MaduraiBow/MaduraiBowAntique",
+                "ItemId": {"$oid": "0123456789abcdef01234567"},
+                "Configs": [{"Upgrades": ["", "fedcba9876543210fedcba98"]}, {}, {}]
+            }))
+            .unwrap(),
+        );
+        let slots = inv.upgrade_slots();
+        assert_eq!(
+            slots["fedcba9876543210fedcba98"][0].item.item_type,
+            "/Lotus/Weapons/Operator/Antiques/MaduraiBow/MaduraiBowAntique"
+        );
     }
 
     #[test]

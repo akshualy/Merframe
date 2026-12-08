@@ -35,7 +35,8 @@ pub(crate) struct UnlistedUpgrade {
     unique_name: &'static str,
     pub(crate) name: &'static str,
     rarity: Rarity,
-    market_slug: &'static str,
+    max_rank: Option<u32>,
+    market_slug: Option<&'static str>,
     image_name: Option<&'static str>,
 }
 
@@ -44,44 +45,73 @@ static UPGRADES_OUTSIDE_THE_EXPORT: [UnlistedUpgrade; 6] = [
         unique_name: "/Lotus/Upgrades/CosmeticEnhancers/Antiques/AmmoEfficencyDuringUltimate",
         name: "Zid-An Haras",
         rarity: Rarity::Rare,
-        market_slug: "zid-an-haras",
-        image_name: None,
+        max_rank: Some(5),
+        market_slug: None,
+        image_name: Some("game/zid-an-haras.png"),
     },
     UnlistedUpgrade {
         unique_name: "/Lotus/Upgrades/CosmeticEnhancers/Antiques/HeatStatusProcOnUltimateKill",
         name: "Zid-An Uskos",
         rarity: Rarity::Rare,
-        market_slug: "zid-an-uskos",
-        image_name: None,
+        max_rank: Some(5),
+        market_slug: None,
+        image_name: Some("game/zid-an-uskos.png"),
     },
     UnlistedUpgrade {
         unique_name: "/Lotus/Upgrades/CosmeticEnhancers/Antiques/StatusChanceOnUltimateHit",
         name: "Zid-An Asheir",
         rarity: Rarity::Rare,
-        market_slug: "zid-an-asheir",
-        image_name: None,
+        max_rank: Some(5),
+        market_slug: None,
+        image_name: Some("game/zid-an-asheir.png"),
     },
     UnlistedUpgrade {
         unique_name: "/Lotus/Upgrades/CosmeticEnhancers/Antiques/UltimateInvisibilty",
         name: "Zid-An Sek-Eel",
         rarity: Rarity::Rare,
-        market_slug: "zid-an-sek-eel",
-        image_name: None,
+        max_rank: Some(5),
+        market_slug: None,
+        image_name: Some("game/zid-an-sek-eel.png"),
     },
     UnlistedUpgrade {
         unique_name: "/Lotus/Upgrades/CosmeticEnhancers/Antiques/VoidSlingsOverguardStrip",
         name: "Zid-An Osbok",
         rarity: Rarity::Rare,
-        market_slug: "zid-an-osbok",
-        image_name: None,
+        max_rank: Some(5),
+        market_slug: None,
+        image_name: Some("game/zid-an-osbok.png"),
     },
     UnlistedUpgrade {
         unique_name: LEGENDARY_CORE,
         name: "Legendary Core",
         rarity: Rarity::Legendary,
-        market_slug: "legendary_fusion_core",
+        max_rank: None,
+        market_slug: Some("legendary_fusion_core"),
         image_name: Some("game/legendary-core.png"),
     },
+];
+
+static TEKTOLYST_ARTIFACTS: [(&str, &str); 5] = [
+    (
+        "/Lotus/Weapons/Operator/Antiques/MaduraiBow/MaduraiBowAntique",
+        "Thara",
+    ),
+    (
+        "/Lotus/Weapons/Operator/Antiques/NaramonBlade/NaramonBladeAntique",
+        "Vexoric",
+    ),
+    (
+        "/Lotus/Weapons/Operator/Antiques/UnairuHammer/UniaruHammerAntique",
+        "Cogron",
+    ),
+    (
+        "/Lotus/Weapons/Operator/Antiques/VazarinStaff/VazarinStaffAntique",
+        "Nidri",
+    ),
+    (
+        "/Lotus/Weapons/Operator/Antiques/ZenurikGrimoire/ZanurikGrimoireAntique",
+        "Lorak",
+    ),
 ];
 
 pub(crate) fn unlisted_upgrade(unique_name: &str) -> Option<&'static UnlistedUpgrade> {
@@ -188,6 +218,13 @@ impl ItemRecord {
         Self {
             market_slug: Some(slug),
             ..self
+        }
+    }
+
+    fn with_curated_slug(self, slug: Option<&str>) -> Self {
+        match slug {
+            Some(slug) => self.slugged(slug.to_owned()),
+            None => self,
         }
     }
 
@@ -317,6 +354,7 @@ impl ItemTable {
                 table.insert(record);
             }
         }
+
         for upgrade in &UPGRADES_OUTSIDE_THE_EXPORT {
             if !table.by_unique_name.contains_key(upgrade.unique_name) {
                 let record = ItemRecord::new(
@@ -325,13 +363,25 @@ impl ItemTable {
                     upgrade.image_name.map(str::to_owned),
                     ItemKind::Upgrade {
                         rarity: Some(upgrade.rarity),
-                        max_rank: None,
+                        max_rank: upgrade.max_rank,
                     },
                 )
-                .slugged(upgrade.market_slug.to_owned());
+                .with_curated_slug(upgrade.market_slug);
                 table.insert(record);
             }
         }
+
+        for (unique_name, name) in TEKTOLYST_ARTIFACTS {
+            if !table.by_unique_name.contains_key(unique_name) {
+                table.insert(ItemRecord::new(
+                    unique_name,
+                    name.to_owned(),
+                    None,
+                    ItemKind::Item { tradable: false },
+                ));
+            }
+        }
+
         table.catalogued = table.records.len();
         table.index_slugs();
         table
@@ -576,7 +626,7 @@ impl ItemTable {
 
 fn upgrade_record(unique_name: &str, item: &Item, suffix: &str) -> ItemRecord {
     let unlisted = unlisted_upgrade(unique_name);
-    let record = ItemRecord::new(
+    ItemRecord::new(
         unique_name,
         format!("{}{suffix}", item.name),
         item.image_name
@@ -586,11 +636,8 @@ fn upgrade_record(unique_name: &str, item: &Item, suffix: &str) -> ItemRecord {
             rarity: item.rarity.or(unlisted.map(|upgrade| upgrade.rarity)),
             max_rank: Some(item.max_upgrade_rank()),
         },
-    );
-    match unlisted {
-        Some(upgrade) => record.slugged(upgrade.market_slug.to_owned()),
-        None => record,
-    }
+    )
+    .with_curated_slug(unlisted.and_then(|upgrade| upgrade.market_slug))
 }
 
 #[cfg(test)]
@@ -753,7 +800,6 @@ mod tests {
         assert_eq!(core.name, "Legendary Core");
         assert_eq!(core.market_slug.as_deref(), Some("legendary_fusion_core"));
         assert_eq!(core.image_name.as_deref(), Some("game/legendary-core.png"));
-        assert_eq!(slug_of(&table, HARAS).as_deref(), Some("zid-an-haras"));
     }
 
     #[test]
@@ -852,7 +898,7 @@ mod tests {
                 .map(|record| record.name.as_str()),
             Some("Clashing Forest")
         );
-        assert_eq!(slug_of(&table, HARAS).as_deref(), Some("zid-an-haras"));
+        assert_eq!(slug_of(&table, HARAS).as_deref(), Some("zid_an_haras"));
         assert_eq!(
             table
                 .by_market_id("braton_prime_set")

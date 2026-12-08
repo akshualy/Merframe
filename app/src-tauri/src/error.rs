@@ -46,7 +46,7 @@ impl From<wf_core::CoreError> for CommandError {
 
 impl From<wf_market::MarketError> for CommandError {
     fn from(error: wf_market::MarketError) -> Self {
-        Self::from(cause_chain(&error))
+        Self::from(error.to_string())
     }
 }
 
