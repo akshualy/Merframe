@@ -8,7 +8,7 @@ use tokio::sync::watch;
 use wf_core::counted;
 use wf_market::{MarketError, Order};
 
-use crate::error::{CommandError, CommandResult, cause_chain};
+use crate::error::{CommandError, CommandResult};
 use crate::market;
 use crate::runtime::{self, AppEvent};
 use crate::state::{AppState, read};
@@ -46,7 +46,7 @@ impl From<MarketBulkFailure> for CommandError {
         Self::from(format!(
             "Stopped after {}: {}",
             counted(failure.written, "order"),
-            cause_chain(&failure.error)
+            failure.error
         ))
     }
 }

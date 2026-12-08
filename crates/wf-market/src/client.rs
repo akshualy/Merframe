@@ -85,8 +85,7 @@ impl Client {
         parser: impl FnOnce(&str) -> Result<T>,
     ) -> Result<T> {
         let response = send(&self.http, &self.rate_limiter, request).await?;
-        let status = response.status();
-        let body = accepted(status, response.text().await?)?;
+        let body = body_of(response).await?;
         parser(&body)
     }
 
@@ -123,9 +122,8 @@ impl Client {
     pub async fn login(&self, email: &str, password: &str) -> Result<String> {
         let request = self.login_request(email, password)?;
         let response = send(&self.http, &self.rate_limiter, request).await?;
-        let status = response.status();
         let token = jwt_token(response.headers());
-        accepted(status, response.text().await?)?;
+        body_of(response).await?;
 
         token.ok_or(MarketError::MissingJwt)
     }
@@ -139,10 +137,9 @@ impl Client {
     pub async fn me(&self) -> Result<Session> {
         let request = self.me_request()?;
         let response = send(&self.http, &self.rate_limiter, request).await?;
-        let status = response.status();
         let rotated =
             jwt_token(response.headers()).filter(|token| self.token.as_ref() != Some(token));
-        let body = accepted(status, response.text().await?)?;
+        let body = body_of(response).await?;
 
         Ok(Session {
             user: parse::envelope(&body)?,
@@ -398,7 +395,13 @@ async fn rate_limited(limiter: &RateLimiter, headers: &HeaderMap) -> MarketError
     MarketError::RateLimited(pause)
 }
 
-pub(crate) fn accepted(status: StatusCode, body: String) -> Result<String> {
+async fn body_of(response: Response) -> Result<String> {
+    let server = response.url().authority().to_owned();
+    let status = response.status();
+    accepted(&server, status, response.text().await?)
+}
+
+pub(crate) fn accepted(server: &str, status: StatusCode, body: String) -> Result<String> {
     if status == StatusCode::UNAUTHORIZED {
         return Err(MarketError::Unauthorized);
     }
@@ -406,7 +409,11 @@ pub(crate) fn accepted(status: StatusCode, body: String) -> Result<String> {
     if status.is_success() {
         Ok(body)
     } else {
-        Err(MarketError::Http(status, body))
+        Err(MarketError::Http {
+            server: server.to_owned(),
+            status,
+            body,
+        })
     }
 }
 

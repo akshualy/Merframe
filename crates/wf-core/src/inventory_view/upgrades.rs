@@ -318,10 +318,7 @@ mod tests {
         assert_eq!(index[arcane.item].name, "Zid-An Haras");
         assert_eq!(arcane.rarity, Some(Rarity::Rare));
         assert_eq!(arcane.count, 94);
-        assert_eq!(
-            index[arcane.item].market_slug.as_deref(),
-            Some("zid-an-haras")
-        );
+        assert_eq!(arcane.max_rank, Some(5));
 
         let (found, index) = fixture.rows(mods);
         let core = found

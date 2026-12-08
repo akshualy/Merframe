@@ -44,11 +44,17 @@ impl AuctionCache {
                     CHECK_PAUSE
                 }
                 Ok(None) => CHECK_PAUSE,
-                Err(MarketError::Http(StatusCode::NOT_FOUND, _)) => {
+                Err(MarketError::Http {
+                    status: StatusCode::NOT_FOUND,
+                    ..
+                }) => {
                     cached.document = None;
                     CHECK_PAUSE
                 }
-                Err(MarketError::Http(StatusCode::SERVICE_UNAVAILABLE, _)) => {
+                Err(MarketError::Http {
+                    status: StatusCode::SERVICE_UNAVAILABLE,
+                    ..
+                }) => {
                     cached.document = None;
                     CRAWL_PAUSE
                 }

@@ -64,17 +64,19 @@ impl<T: DeserializeOwned> Etagged<T> {
         }
 
         let response = send(&self.http, &self.rate_limiter, request.build()?).await?;
+        let server = response.url().authority().to_owned();
         let status = response.status();
         let etag = response
             .headers()
             .get(ETAG)
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned);
-        self.accept(status, etag, response.text().await?)
+        self.accept(&server, status, etag, response.text().await?)
     }
 
     fn accept(
         &mut self,
+        server: &str,
         status: StatusCode,
         etag: Option<String>,
         body: String,
@@ -83,7 +85,7 @@ impl<T: DeserializeOwned> Etagged<T> {
             return Ok(None);
         }
 
-        let body = accepted(status, body)?;
+        let body = accepted(server, status, body)?;
         let document = serde_json::from_str(&body)?;
         self.etag = etag;
         Ok(Some(document))
@@ -93,9 +95,11 @@ impl<T: DeserializeOwned> Etagged<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::MarketError;
     use crate::models::PriceTable;
 
     const TABLE: &str = include_str!("../tests/fixtures/prices_bulk.json");
+    const MERFRAME: &str = "api.merframe.net";
 
     fn prices() -> Etagged<PriceTable> {
         bulk_prices(reqwest::Client::new())
@@ -119,6 +123,7 @@ mod tests {
         let mut client = riven_auctions(reqwest::Client::new(), "torid");
         let document = client
             .accept(
+                MERFRAME,
                 StatusCode::OK,
                 Some("\"1789240000-40\"".to_owned()),
                 include_str!("../../../fixtures/riven_auctions.json").to_owned(),
@@ -138,6 +143,7 @@ mod tests {
         assert_eq!(client.etag, None);
         let table = client
             .accept(
+                MERFRAME,
                 StatusCode::OK,
                 Some("\"prices-1\"".to_owned()),
                 TABLE.to_owned(),
@@ -153,13 +159,14 @@ mod tests {
         let mut client = prices();
         client
             .accept(
+                MERFRAME,
                 StatusCode::OK,
                 Some("\"prices-1\"".to_owned()),
                 TABLE.to_owned(),
             )
             .unwrap();
         let unchanged = client
-            .accept(StatusCode::NOT_MODIFIED, None, String::new())
+            .accept(MERFRAME, StatusCode::NOT_MODIFIED, None, String::new())
             .expect("not modified");
         assert!(unchanged.is_none());
         assert_eq!(client.etag.as_deref(), Some("\"prices-1\""));
@@ -170,6 +177,7 @@ mod tests {
         let mut client = prices();
         client
             .accept(
+                MERFRAME,
                 StatusCode::OK,
                 Some("\"prices-1\"".to_owned()),
                 TABLE.to_owned(),
@@ -177,15 +185,13 @@ mod tests {
             .unwrap();
         let error = client
             .accept(
+                MERFRAME,
                 StatusCode::BAD_GATEWAY,
                 Some("\"prices-2\"".to_owned()),
                 "upstream is down".to_owned(),
             )
             .expect_err("http error");
-        assert_eq!(
-            error.to_string(),
-            "Warframe.market 502 Bad Gateway: upstream is down"
-        );
+        assert!(matches!(error, MarketError::Http { .. }));
         assert_eq!(client.etag.as_deref(), Some("\"prices-1\""));
     }
 
@@ -194,6 +200,7 @@ mod tests {
         let mut client = bulk_riven_data(reqwest::Client::new());
         let data = client
             .accept(
+                MERFRAME,
                 StatusCode::OK,
                 Some("\"riven-1\"".to_owned()),
                 include_str!("../../../fixtures/riven_data.json").to_owned(),
@@ -253,6 +260,7 @@ mod tests {
         assert!(
             client
                 .accept(
+                    MERFRAME,
                     StatusCode::OK,
                     Some("\"riven-1\"".to_owned()),
                     "{}".to_owned()

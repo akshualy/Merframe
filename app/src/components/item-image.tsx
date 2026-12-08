@@ -169,7 +169,7 @@ function ArcaneImageInner({
   className,
   ...glyph
 }: ItemImageProps & { rarity?: ArcaneRarity | null }) {
-  if (!rarity) {
+  if (!rarity || (glyph.imageName && isGameImage(glyph.imageName))) {
     return <ItemImage size={size} className={className} {...glyph} />;
   }
   return (
