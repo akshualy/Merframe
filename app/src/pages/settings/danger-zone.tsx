@@ -112,7 +112,6 @@ function ResetMerframe() {
             id="reset-confirmation"
             value={typed}
             disabled={busy}
-            autoComplete="off"
             spellCheck={false}
             onChange={(event) => setTyped(event.target.value)}
           />

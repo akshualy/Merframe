@@ -48,7 +48,6 @@ function ColourPicker({
         <Input
           aria-label="Hex colour"
           spellCheck={false}
-          autoComplete="off"
           value={typed ?? value}
           onChange={(event) => typeHex(event.target.value)}
           onBlur={() => setTyped(null)}
