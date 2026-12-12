@@ -107,7 +107,7 @@ pub(super) struct ResetChecklistVendorDefinition {
     pub(super) offer: Option<VendorNamedOffer>,
 }
 
-pub(super) const VENDORS: [ResetChecklistVendorDefinition; 11] = [
+pub(super) const VENDORS: [ResetChecklistVendorDefinition; 12] = [
     ResetChecklistVendorDefinition {
         manifest: TESHIN_MANIFEST,
         requirements: &[ResetChecklistRequirement::SteelPathMissionCompleted],
@@ -242,6 +242,13 @@ pub(super) const VENDORS: [ResetChecklistVendorDefinition; 11] = [
             requirements: &[],
         }),
     },
+    ResetChecklistVendorDefinition {
+        manifest: "Tau/HighMoon/HMCatulastAyaVendorManifest",
+        requirements: &[ResetChecklistRequirement::Quest(Quest::Tau)],
+        name: "Catulast",
+        place: Some("World-Seeder Oasis"),
+        offer: None,
+    },
 ];
 
 pub(super) fn weekly_purchases<'a>(
@@ -375,12 +382,13 @@ mod tests {
     use crate::catalog::fixtures::{self, at};
     use crate::reset_checklist::context::fixtures::{context, synced_at};
 
-    const VENDOR_QUESTS: [Quest; 5] = [
+    const VENDOR_QUESTS: [Quest; 6] = [
         Quest::ChainsOfHarrow,
         Quest::AngelsOfTheZariman,
         Quest::DuviriParadox,
         Quest::TheHex,
         Quest::JadeShadowsConstellations,
+        Quest::Tau,
     ];
 
     fn inventory_with_vendors_unlocked(edit: impl FnOnce(&mut Value)) -> Inventory {
@@ -501,7 +509,8 @@ mod tests {
                 "Flare",
                 "Aspirant Zorba",
                 "Cephalon Melica",
-                "Hunhow"
+                "Hunhow",
+                "Catulast"
             ]
         );
         assert_eq!(

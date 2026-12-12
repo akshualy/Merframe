@@ -2991,6 +2991,90 @@
   "type": "Relay",
   "value": "Fortuna (Venus)"
  },
+ "TauNode102": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Assassination",
+  "value": "Assassination (Fornax)"
+ },
+ "TauNode104": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Void Cascade",
+  "value": "Void Cascade (Fornax)"
+ },
+ "TauNode112": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Mayhem",
+  "value": "Mayhem (Fornax)"
+ },
+ "TauNode120": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Racket",
+  "value": "Racket (Fornax)"
+ },
+ "TauNode122": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Spy",
+  "value": "Spy (Fornax)"
+ },
+ "TauNode124": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Survival",
+  "value": "Survival (Fornax)"
+ },
+ "TauNode151": {
+  "enemy": "Sump Dazannah",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Extermination",
+  "value": "Olivine (Perita)"
+ },
+ "TauNode152": {
+  "enemy": "Sump Dazannah",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Sandstorm Survival",
+  "value": "Ooid (Perita)"
+ },
+ "TauNode153": {
+  "enemy": "Sump Dazannah",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Assassination",
+  "value": "Garnet (Perita)"
+ },
+ "TauNode154": {
+  "enemy": "Sump Dazannah",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Engineer Defense",
+  "value": "Silica (Perita)"
+ },
+ "TauNode155": {
+  "enemy": "Sump Dazannah",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Harvest",
+  "value": "Coral (Perita)"
+ },
+ "TauNode156": {
+  "enemy": "Sump Dazannah",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Convoy",
+  "value": "Basalt (Perita)"
+ },
  "ToggleBootLevel": {
   "enemy": "Tenno",
   "type": "Hub",
