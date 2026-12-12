@@ -23,16 +23,17 @@ pub fn picked_relic_reward<R: MemoryReader + ?Sized>(
         .into_iter()
         .filter_map(|element| Some((element, element.field(reader, PLAYER)?.table()?)))
         .collect();
-    let (_, local) = players.iter().find(|(_, player)| {
+    let (own_element, local_player) = players.iter().find(|(_, player)| {
         player.field(reader, PLAYER_IS_LOCAL) == Some(LuaValue::Boolean(true))
     })?;
-    let own_id = local.text(reader, PLAYER_ID)?;
-    let owner = local
-        .filled_text(reader, PLAYER_CHOSEN_OWNER)
-        .unwrap_or(own_id);
-    let (element, _) = players
-        .iter()
-        .find(|(_, player)| player.text(reader, PLAYER_ID).as_ref() == Some(&owner))?;
+    let element = local_player
+        .userdata_contents(reader, PLAYER_CHOSEN_OWNER)
+        .and_then(|owner| {
+            players.iter().find(|(_, player)| {
+                player.userdata_contents(reader, PLAYER_ID).as_ref() == Some(&owner)
+            })
+        })
+        .map_or(own_element, |(element, _)| element);
 
     Some(PickedRelicReward {
         item_type: element.text(reader, FULL_NAME)?,
@@ -49,20 +50,28 @@ mod tests {
     const FORMA: &str = "/Lotus/Types/Recipes/Components/FormaBlueprint";
     const VELOX: &str = "/Lotus/Types/Recipes/Weapons/VeloxPrimeBlueprint";
 
-    fn pick(own_choice: &str, forma_count: Option<f32>) -> Option<PickedRelicReward> {
+    fn mongo_id(heap: &mut Heap, id: u8) -> u64 {
+        let mut data = [0u8; 20];
+        data[19] = id;
+        heap.userdata(&data)
+    }
+
+    fn pick(own_choice: u8, forma_count: Option<f32>) -> Option<PickedRelicReward> {
         let reader = Heap::with_scripts(|heap| {
-            let players = [
-                ("own", true, own_choice, VELOX, None),
-                ("mate", false, "", FORMA, forma_count),
-            ];
+            let players = [(1, true, VELOX, None), (2, false, FORMA, forma_count)];
             let elements: Vec<u64> = players
                 .into_iter()
-                .map(|(id, local, chosen, path, count)| {
-                    let player = [
-                        heap.text_field(PLAYER_ID, id),
+                .map(|(id, local, path, count)| {
+                    let player_id = mongo_id(heap, id);
+                    let mut player = vec![
+                        heap.userdata_field(PLAYER_ID, player_id),
                         heap.flag_field(PLAYER_IS_LOCAL, local),
-                        heap.text_field(PLAYER_CHOSEN_OWNER, chosen),
                     ];
+                    if local {
+                        let chosen = mongo_id(heap, own_choice);
+                        player.push(heap.userdata_field(PLAYER_CHOSEN_OWNER, chosen));
+                    }
+
                     let player = heap.table(&player);
                     let mut element = vec![
                         heap.table_field(PLAYER, player),
@@ -87,8 +96,8 @@ mod tests {
                 count,
             })
         };
-        assert_eq!(pick("", None), picked(VELOX, 1));
-        assert_eq!(pick("mate", None), picked(FORMA, 1));
-        assert_eq!(pick("mate", Some(2.0)), picked(FORMA, 2));
+        assert_eq!(pick(0, None), picked(VELOX, 1));
+        assert_eq!(pick(2, None), picked(FORMA, 1));
+        assert_eq!(pick(2, Some(2.0)), picked(FORMA, 2));
     }
 }

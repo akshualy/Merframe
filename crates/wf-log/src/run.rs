@@ -149,6 +149,8 @@ fn gameplay(message: &str) -> Option<Event> {
         "Created /Lotus/Interface/DefenseReward.swf",
         "ColonistRescueMission.lua: Defection: Reward ",
         "ExcavationMission.lua: Survival: Gave reward tier ",
+        "MayhemMission.lua: Mayhem: Gave reward tier ",
+        "TauRacketMission.lua: Gave reward tier ",
     ];
     if rotation_markers
         .iter()
@@ -390,6 +392,8 @@ mod tests {
             "Created /Lotus/Interface/DefenseReward.swf",
             "ColonistRescueMission.lua: Defection: Reward 1 given",
             "ExcavationMission.lua: Survival: Gave reward tier 2",
+            "MayhemMission.lua: Mayhem: Gave reward tier 1",
+            "TauRacketMission.lua: Gave reward tier 1 at 300.494873046875",
         ] {
             assert_eq!(
                 classify(message),

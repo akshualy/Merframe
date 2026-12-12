@@ -22,18 +22,22 @@ fn is_junction(tag: &str) -> bool {
 }
 
 fn beaten_junctions(inventory: &Inventory) -> ClearedNodes<'_> {
-    let entries = inventory
-        .missions
-        .iter()
-        .filter(|mission| is_junction(&mission.tag) && mission.completes > 0);
     let mut normal = HashSet::new();
     let mut steel = HashSet::new();
-    for mission in entries {
-        normal.insert(mission.tag.as_str());
-        if mission.completes == 2 || (mission.completes >= 1 && mission.tier.unwrap_or(0) >= 1) {
+    let junctions = inventory
+        .missions
+        .iter()
+        .filter(|mission| is_junction(&mission.tag));
+    for mission in junctions {
+        if mission.finished() {
+            normal.insert(mission.tag.as_str());
+        }
+
+        if mission.completes == 2 || mission.steel_path_finished() {
             steel.insert(mission.tag.as_str());
         }
     }
+
     (normal, steel)
 }
 
@@ -53,11 +57,16 @@ fn cleared_nodes<'a>(inventory: &'a Inventory, chart: &StarChart) -> ClearedNode
         {
             continue;
         }
-        normal.insert(mission.tag.as_str());
-        if mission.tier.unwrap_or(0) > 0 {
+
+        if mission.finished() {
+            normal.insert(mission.tag.as_str());
+        }
+
+        if mission.steel_path_finished() {
             steel.insert(mission.tag.as_str());
         }
     }
+
     (normal, steel)
 }
 
@@ -363,6 +372,7 @@ pub(super) fn star_chart_overview(
         played: inventory
             .missions
             .iter()
+            .filter(|mission| mission.finished())
             .map(|mission| mission.tag.as_str())
             .collect(),
         completed_quests: inventory.completed_quests(),
@@ -517,6 +527,25 @@ mod tests {
         assert_eq!(steel_junction.current, 13);
         assert_eq!(steel_junction.max, 13);
         assert_eq!(star_chart_xp(&inventory, chart), 55_138);
+    }
+
+    #[test]
+    fn record_without_completes() {
+        let inventory = inventory_with(|value| {
+            for tag in ["SolNode27", "EarthToVenusJunction"] {
+                let record = mission(value, tag).as_object_mut().unwrap();
+                record.remove("Completes");
+            }
+        });
+
+        let chart = fixtures::mastery_catalog();
+        let (normal, steel, junction, steel_junction) =
+            star_chart(&inventory, chart.data().star_chart());
+        assert_eq!((normal.current, steel.current), (168, 169));
+        assert_eq!((junction.current, steel_junction.current), (12, 13));
+
+        let e_prime = open_node(&overview_of(inventory), "Earth", "E Prime").unwrap();
+        assert_eq!(e_prime.state, StarChartNodeState::ClearNext);
     }
 
     #[test]

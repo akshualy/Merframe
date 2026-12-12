@@ -26,6 +26,7 @@ const MISSION_TYPES: FilterOption[] = [
   { value: "MT_SURVIVAL", label: "Survival" },
   { value: "MT_ALCHEMY", label: "Alchemy" },
   { value: "MT_ASCENSION", label: "Ascension" },
+  { value: "MT_CONVOY_DEFENSE", label: "Convoy" },
   { value: "MT_VOID_CASCADE", label: "Void Cascade" },
   { value: "MT_CORRUPTION", label: "Void Flood" },
   { value: "Skirmish", label: "Skirmish" },
@@ -54,6 +55,8 @@ const LOCATIONS: FilterOption[] = [
     "Void",
     "Kuva Fortress",
     "Zariman",
+    "Fornax",
+    "Perita",
   ]),
   { value: "Veil", label: "Veil Proxima" },
 ];

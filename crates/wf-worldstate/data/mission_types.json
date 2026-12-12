@@ -14,6 +14,9 @@
   "MT_CAPTURE": {
     "value": "Capture"
   },
+  "MT_CONVOY_DEFENSE": {
+    "value": "Convoy"
+  },
   "MT_CORRUPTION": {
     "value": "Void Flood"
   },

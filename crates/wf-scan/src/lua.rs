@@ -16,8 +16,11 @@ const TABLE_TAG: u32 = 7;
 const FUNCTION_TAG: u32 = 8;
 const USERDATA_TAG: u32 = 9;
 const THREAD_TAG: u8 = 10;
-const UPVALUE_TAG: u32 = 13;
+const UPVALUE_TAG: u32 = 16;
 const KEY_TAG_MASK: u32 = 0xF;
+const USERDATA_LEN: usize = 4;
+const USERDATA_HEADER: usize = 0x10;
+const MAX_USERDATA: usize = 1 << 12;
 
 const TABLE_HEADER: usize = 0x30;
 const TABLE_NODE_BITS: usize = 6;
@@ -140,6 +143,21 @@ fn read_text<R: MemoryReader + ?Sized>(reader: &R, object: u64) -> Option<String
     String::from_utf8(text.into_owned()).ok()
 }
 
+pub(crate) fn read_userdata<R: MemoryReader + ?Sized>(reader: &R, object: u64) -> Option<Vec<u8>> {
+    let mut header = [0u8; USERDATA_HEADER];
+    reader.read_exact(object, &mut header).ok()?;
+    if u32::from(header[0]) != USERDATA_TAG {
+        return None;
+    }
+
+    let len = usize::try_from(read_u32_le(&header, USERDATA_LEN)?).ok()?;
+    if len > MAX_USERDATA {
+        return None;
+    }
+
+    reader.read_vec(object + USERDATA_HEADER as u64, len).ok()
+}
+
 fn value<R: MemoryReader + ?Sized>(reader: &R, slot: &[u8]) -> Option<LuaValue> {
     let payload = read_u64_le(slot, 0)?;
     Some(match slot_tag(slot)? {
@@ -225,6 +243,14 @@ impl LuaTable {
 
     pub fn filled_text<R: MemoryReader + ?Sized>(self, reader: &R, name: &str) -> Option<String> {
         self.text(reader, name).filter(|text| !text.is_empty())
+    }
+
+    pub(crate) fn userdata_contents<R: MemoryReader + ?Sized>(
+        self,
+        reader: &R,
+        name: &str,
+    ) -> Option<Vec<u8>> {
+        read_userdata(reader, self.field(reader, name)?.userdata()?)
     }
 
     fn nodes_holding<R: MemoryReader + ?Sized>(self, reader: &R, tag: u32) -> Vec<[u8; NODE]> {
@@ -581,6 +607,10 @@ pub(crate) mod tests {
             address(at)
         }
 
+        pub(crate) fn userdata(&mut self, data: &[u8]) -> u64 {
+            self.blob(&userdata_object(data))
+        }
+
         pub(crate) fn userdata_field(&mut self, name: &str, object: u64) -> Field {
             (self.text(name), u32::from(STRING_TAG), object, USERDATA_TAG)
         }
@@ -616,6 +646,15 @@ pub(crate) mod tests {
             image[0x40..0x48].copy_from_slice(&address(THREAD).to_le_bytes());
             FakeReader::with_image((IMAGE, image), vec![(HEAP, heap.bytes)])
         }
+    }
+
+    pub(crate) fn userdata_object(data: &[u8]) -> Vec<u8> {
+        let mut object = vec![0u8; USERDATA_HEADER];
+        object[0] = u8::try_from(USERDATA_TAG).unwrap();
+        let len = u32::try_from(data.len()).unwrap();
+        object[USERDATA_LEN..USERDATA_LEN + 4].copy_from_slice(&len.to_le_bytes());
+        object.extend_from_slice(data);
+        object
     }
 
     pub(crate) fn located(reader: &FakeReader) -> LuaState {

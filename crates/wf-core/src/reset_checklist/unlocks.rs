@@ -17,6 +17,7 @@ pub(crate) enum Quest {
     ChainsOfHarrow,
     AngelsOfTheZariman,
     JadeShadowsConstellations,
+    Tau,
 }
 
 impl Quest {
@@ -36,6 +37,7 @@ impl Quest {
             Self::JadeShadowsConstellations => {
                 "/Lotus/Types/Keys/JadeShadowsPart2Constellations/JadeShadowsPart2QuestKeyChain"
             }
+            Self::Tau => "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
         }
     }
 }
