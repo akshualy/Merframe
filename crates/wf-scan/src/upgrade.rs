@@ -1,9 +1,9 @@
 use wf_mem::{MemoryReader, read_u32_le, read_u64_le};
 
-const USERDATA_TAG: u8 = 9;
-const RECORD_LEN: u32 = 0x58;
-const RECORD_HEAD: usize = 0x40;
-const FINGERPRINT: usize = 0x30;
+use crate::lua::read_userdata;
+
+const RECORD_LEN: usize = 0x58;
+const FINGERPRINT: usize = 0x20;
 const TEXT_FIELD: usize = 16;
 const INLINE_TEXT: usize = 15;
 const LONG_TEXT: u8 = 0xff;
@@ -11,13 +11,12 @@ const LONG_LEN_MASK: u32 = 0x00ff_ffff;
 const MAX_FINGERPRINT: usize = 4096;
 
 pub fn upgrade_fingerprint<R: MemoryReader + ?Sized>(reader: &R, record: u64) -> Option<String> {
-    let mut head = [0u8; RECORD_HEAD];
-    reader.read_exact(record, &mut head).ok()?;
-    if head[0] != USERDATA_TAG || read_u32_le(&head, 4)? != RECORD_LEN {
+    let contents = read_userdata(reader, record)?;
+    if contents.len() != RECORD_LEN {
         return None;
     }
 
-    let field = &head[FINGERPRINT..FINGERPRINT + TEXT_FIELD];
+    let field = &contents[FINGERPRINT..FINGERPRINT + TEXT_FIELD];
     let text = match field[INLINE_TEXT] {
         LONG_TEXT => {
             let len = usize::try_from(read_u32_le(field, 8)? & LONG_LEN_MASK).ok()?;
@@ -35,11 +34,10 @@ pub fn upgrade_fingerprint<R: MemoryReader + ?Sized>(reader: &R, record: u64) ->
 #[cfg(test)]
 pub(crate) mod fixtures {
     use super::*;
+    use crate::lua::tests::userdata_object;
 
     pub(crate) fn record(fingerprint: &str, text_at: Option<u64>) -> Vec<u8> {
-        let mut record = vec![0u8; usize::try_from(RECORD_LEN).unwrap() + 0x10];
-        record[0] = USERDATA_TAG;
-        record[4..8].copy_from_slice(&RECORD_LEN.to_le_bytes());
+        let mut record = vec![0u8; RECORD_LEN];
         let field = &mut record[FINGERPRINT..FINGERPRINT + TEXT_FIELD];
         if let Some(address) = text_at {
             field[..8].copy_from_slice(&address.to_le_bytes());
@@ -50,7 +48,7 @@ pub(crate) mod fixtures {
             field[..fingerprint.len()].copy_from_slice(fingerprint.as_bytes());
             field[INLINE_TEXT] = u8::try_from(INLINE_TEXT - fingerprint.len()).unwrap();
         }
-        record
+        userdata_object(&record)
     }
 }
 
@@ -59,6 +57,7 @@ mod tests {
     use super::fixtures::record;
     use super::*;
     use crate::fake::FakeReader;
+    use crate::lua::tests::userdata_object;
 
     const RECORD: u64 = 0x6000;
     const TEXT: u64 = 0x7000;
@@ -86,9 +85,7 @@ mod tests {
     fn empty_and_foreign_records() {
         let reader = FakeReader::new(vec![(RECORD, record("", None))]);
         assert_eq!(upgrade_fingerprint(&reader, RECORD), None);
-        let mut other = record("{\"lvl\":5}", None);
-        other[4] = 0x40;
-        let reader = FakeReader::new(vec![(RECORD, other)]);
+        let reader = FakeReader::new(vec![(RECORD, userdata_object(&[0u8; 0x40]))]);
         assert_eq!(upgrade_fingerprint(&reader, RECORD), None);
     }
 }

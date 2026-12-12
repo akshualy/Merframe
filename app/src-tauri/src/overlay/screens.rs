@@ -6,7 +6,6 @@ const ENDLESS_FISSURE_NEXT_RELIC: f64 = 23.0;
 const RESETS_WHILE_LOADING: f64 = 0.5;
 const RESETS_WHILE_LOADING_AFTER_REWARDS: f64 = 3.5;
 const RIVEN_LINE_AFTER_POPUP: f64 = 2.0;
-const RIVEN_LINE_REPEAT: f64 = 0.4;
 const CYCLE_ANSWER_TIMEOUT: f64 = 300.0;
 
 #[derive(Debug, Default)]
@@ -15,6 +14,7 @@ pub(super) struct Screens {
     pub(super) reward: Reward,
     pub(super) recommendation: Recommendation,
     pub(super) chat_link: ChatLink,
+    purchase_dialog_layers: Option<PurchaseDialogLayers>,
     pub(super) cycling: Cycling,
     generation: u64,
 }
@@ -48,49 +48,30 @@ impl Screens {
     }
 
     pub(super) fn chat_link_layers(&mut self, count: u32, at: f64) -> bool {
-        let dropped = count < self.game.hud_layers;
-        self.game.hud_layers = count;
-        if dropped {
+        if matches!(self.chat_link, ChatLink::Open { layers, .. } if count < layers) {
             self.chat_link = ChatLink::Closed;
             return true;
         }
 
-        self.chat_link = match self.chat_link {
-            ChatLink::Open { line, .. } => ChatLink::Open { since: at, line },
-            ChatLink::Closed => ChatLink::Open {
-                since: at,
-                line: None,
-            },
-        };
+        self.purchase_dialog_layers = Some(PurchaseDialogLayers { count, at });
         false
     }
 
     pub(super) fn riven_line(&mut self, at: f64) -> Option<u64> {
-        let ChatLink::Open { since, line } = self.chat_link else {
-            return None;
-        };
-        let in_window = (0.0..RIVEN_LINE_AFTER_POPUP).contains(&(at - since));
-        let repeated = line.is_some_and(|last| at - last.at < RIVEN_LINE_REPEAT);
-        if !in_window || repeated {
-            return None;
-        }
+        let popup = self
+            .purchase_dialog_layers
+            .take_if(|popup| (0.0..RIVEN_LINE_AFTER_POPUP).contains(&(at - popup.at)))?;
 
         let generation = self.next_generation();
         self.chat_link = ChatLink::Open {
-            since,
-            line: Some(RivenLine { at, generation }),
+            layers: popup.count,
+            generation,
         };
         Some(generation)
     }
 
     pub(super) fn chat_link_pending(&self, generation: u64) -> bool {
-        matches!(
-            self.chat_link,
-            ChatLink::Open {
-                line: Some(RivenLine { generation: open, .. }),
-                ..
-            } if open == generation
-        )
+        matches!(self.chat_link, ChatLink::Open { generation: open, .. } if open == generation)
     }
 }
 
@@ -98,7 +79,6 @@ impl Screens {
 pub(super) struct Game {
     pub(super) mission_tier: Option<RelicTier>,
     console: Option<f64>,
-    hud_layers: u32,
 }
 
 impl Game {
@@ -118,6 +98,12 @@ impl Game {
         self.console
             .is_some_and(|opened| at - opened <= RELIC_SELECT_FROM_CONSOLE)
     }
+}
+
+#[derive(Debug)]
+struct PurchaseDialogLayers {
+    count: u32,
+    at: f64,
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -196,15 +182,9 @@ pub(super) enum ChatLink {
     #[default]
     Closed,
     Open {
-        since: f64,
-        line: Option<RivenLine>,
+        layers: u32,
+        generation: u64,
     },
-}
-
-#[derive(Debug, Clone, Copy)]
-pub(super) struct RivenLine {
-    at: f64,
-    generation: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -382,53 +362,42 @@ mod tests {
     }
 
     #[test]
-    fn riven_shows_once_per_dialog() {
+    fn chat_link_counts_its_own_layers() {
         let mut screens = Screens::default();
-        assert_eq!(screens.riven_line(4310.355), None);
+        assert!(!screens.chat_link_layers(3, 33442.488));
+        assert!(!screens.chat_link_layers(2, 33444.094));
+        assert!(!screens.chat_link_layers(1, 33884.988));
+        let opened = screens.riven_line(33885.109).unwrap();
 
-        assert!(!screens.chat_link_layers(1, 4309.896));
-        let first = screens.riven_line(4310.355).unwrap();
+        assert!(screens.chat_link_pending(opened));
+        assert!(screens.chat_link_layers(0, 33894.859));
+        assert!(!screens.chat_link_pending(opened));
 
-        assert!(screens.chat_link_pending(first));
-        assert_eq!(screens.riven_line(4310.5), None);
-        assert!(screens.chat_link_pending(first));
-        let second = screens.riven_line(4310.8).unwrap();
-
-        assert!(!screens.chat_link_pending(first));
-        assert!(screens.chat_link_pending(second));
-        assert_eq!(screens.riven_line(4311.9), None);
+        assert!(!screens.chat_link_layers(2, 26962.0));
+        assert!(screens.riven_line(26962.395).is_some());
+        assert!(!screens.chat_link_layers(2, 26970.0));
+        assert_eq!(screens.riven_line(26972.0), None);
+        assert!(screens.chat_link_layers(1, 26980.58));
     }
 
     #[test]
     fn late_dialog_line() {
         let mut screens = Screens::default();
+        assert_eq!(screens.riven_line(38684.598), None);
+
         assert!(!screens.chat_link_layers(1, 38684.285));
         let first = screens.riven_line(38684.598).unwrap();
+        assert_eq!(screens.riven_line(38685.1), None);
+        assert!(screens.chat_link_pending(first));
 
         assert!(screens.chat_link_layers(0, 38687.449));
         assert!(!screens.chat_link_pending(first));
-        assert_eq!(screens.riven_line(38684.598), None);
 
         assert!(!screens.chat_link_layers(1, 38688.289));
-        assert_eq!(screens.riven_line(38684.598), None);
         assert!(screens.riven_line(38688.48).is_some());
 
         assert!(screens.chat_link_layers(0, 38690.582));
         assert_eq!(screens.riven_line(38690.9), None);
-    }
-
-    #[test]
-    fn dialog_over_menu() {
-        let mut screens = Screens::default();
-        assert!(!screens.chat_link_layers(2, 26962.0));
-        assert!(screens.riven_line(26962.395).is_some());
-        assert!(screens.chat_link_layers(1, 26980.58));
-        assert_eq!(screens.riven_line(26980.7), None);
-
-        assert!(!screens.chat_link_layers(1, 38259.086));
-        assert!(screens.riven_line(38259.395).is_some());
-        assert!(screens.chat_link_layers(0, 38267.215));
-        assert_eq!(screens.riven_line(38267.3), None);
     }
 
     #[test]

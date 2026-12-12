@@ -184,8 +184,19 @@ pub struct XpInfo {
 #[serde(rename_all = "PascalCase")]
 pub struct Mission {
     pub tag: String,
+    #[serde(default)]
     pub completes: u32,
     pub tier: Option<u32>,
+}
+
+impl Mission {
+    pub fn finished(&self) -> bool {
+        self.completes > 0
+    }
+
+    pub fn steel_path_finished(&self) -> bool {
+        self.tier.unwrap_or(0) > 0
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
