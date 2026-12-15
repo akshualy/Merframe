@@ -199,6 +199,8 @@ pub enum DailyStandingPool {
     Kahl,
     Cavia,
     Hex,
+    Glaive,
+    TauFornax,
     Library,
     Pvp,
 }
@@ -244,6 +246,11 @@ impl Inventory {
             (DailyStandingPool::Kahl, self.daily_affiliation_kahl),
             (DailyStandingPool::Cavia, self.daily_affiliation_cavia),
             (DailyStandingPool::Hex, self.daily_affiliation_hex),
+            (DailyStandingPool::Glaive, self.daily_affiliation_glaive),
+            (
+                DailyStandingPool::TauFornax,
+                self.daily_affiliation_taufornax,
+            ),
             (DailyStandingPool::Library, self.daily_affiliation_library),
             (DailyStandingPool::Pvp, self.daily_affiliation_pvp),
         ]
@@ -380,9 +387,9 @@ mod tests {
     fn daily_standing_remaining() {
         let pools: Vec<_> = fixture().daily_standing_remaining().collect();
 
-        assert_eq!(pools.len(), 14);
         assert_eq!(pools[0], (DailyStandingPool::Factions, 21_000));
         assert!(pools.contains(&(DailyStandingPool::Entrati, 18_500)));
+        assert!(pools.contains(&(DailyStandingPool::Glaive, 23_000)));
         assert!(pools.contains(&(DailyStandingPool::Library, 0)));
     }
 

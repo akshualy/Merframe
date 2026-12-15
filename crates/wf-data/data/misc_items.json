@@ -2,6 +2,10 @@
   "source": "https://wiki.warframe.com/w/Kaithe, https://wiki.warframe.com/w/Enter_Nihil's_Oubliette, https://wiki.warframe.com/w/Fishing",
   "fetched": "2026-09-10",
   "names": {
+    "/Lotus/Types/Items/Titles/BryskoTitle": "The Last 'Frame of Fornax Honoria",
+    "/Lotus/Types/Items/Titles/GlaiveBugsTitle": "Perita's Entomologist Honoria",
+    "/Lotus/Types/Items/Titles/HaulersTitle": "Clocked In Honoria",
+    "/Lotus/Types/Items/Titles/LoungeTitle": "Larynde's Front Row Honoria",
     "/Lotus/Types/Keys/Nightwave/GlassmakerBossFightKey": "Enter Nihil's Oubliette",
     "/Lotus/Upgrades/Skins/Horse/HorseHelmetDrapery": "Aumen Chamfron"
   },

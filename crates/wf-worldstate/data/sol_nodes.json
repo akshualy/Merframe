@@ -731,6 +731,11 @@
   "type": "Free Roam",
   "value": "Deepmines (Venus)"
  },
+ "PeritaHub": {
+  "enemy": "Tenno",
+  "type": "Hub",
+  "value": "World-Seeder Oasis (Perita)"
+ },
  "PlutoHUB": {
   "enemy": "Corpus",
   "type": "Relay",
@@ -2998,12 +3003,56 @@
   "type": "Assassination",
   "value": "Assassination (Fornax)"
  },
+ "TauNode103": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Assassination",
+  "value": "Assassination (Fornax)"
+ },
  "TauNode104": {
   "enemy": "Fornax Drowners",
   "maxEnemyLevel": 75,
   "minEnemyLevel": 70,
   "type": "Void Cascade",
   "value": "Void Cascade (Fornax)"
+ },
+ "TauNode105": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Void Cascade",
+  "value": "Void Cascade (Fornax)"
+ },
+ "TauNode106": {
+  "enemy": "Fornax Drowners",
+  "type": "Ringway",
+  "value": "Ringway (Fornax)"
+ },
+ "TauNode107": {
+  "enemy": "Fornax Drowners",
+  "type": "Ringway",
+  "value": "Ringway (Fornax)"
+ },
+ "TauNode108": {
+  "enemy": "Fornax Drowners",
+  "type": "Ringway",
+  "value": "Ringway (Fornax)"
+ },
+ "TauNode109": {
+  "enemy": "Fornax Drowners",
+  "type": "Ringway",
+  "value": "Ringway (Fornax)"
+ },
+ "TauNode110": {
+  "enemy": "Fornax Drowners",
+  "type": "Ringway",
+  "value": "Ringway (Fornax)"
+ },
+ "TauNode111": {
+  "enemy": "Fornax Drowners",
+  "type": "Ringway",
+  "value": "Ringway (Fornax)"
  },
  "TauNode112": {
   "enemy": "Fornax Drowners",
@@ -3012,7 +3061,51 @@
   "type": "Mayhem",
   "value": "Mayhem (Fornax)"
  },
+ "TauNode113": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Mayhem",
+  "value": "Mayhem (Fornax)"
+ },
+ "TauNode114": {
+  "enemy": "Fornax Drowners",
+  "type": "Nightwalk",
+  "value": "Nightwalk (Fornax)"
+ },
+ "TauNode115": {
+  "enemy": "Fornax Drowners",
+  "type": "Nightwalk",
+  "value": "Nightwalk (Fornax)"
+ },
+ "TauNode116": {
+  "enemy": "Fornax Drowners",
+  "type": "Nightwalk",
+  "value": "Nightwalk (Fornax)"
+ },
+ "TauNode117": {
+  "enemy": "Fornax Drowners",
+  "type": "Nightwalk",
+  "value": "Nightwalk (Fornax)"
+ },
+ "TauNode118": {
+  "enemy": "Fornax Drowners",
+  "type": "Nightwalk",
+  "value": "Nightwalk (Fornax)"
+ },
+ "TauNode119": {
+  "enemy": "Fornax Drowners",
+  "type": "Nightwalk",
+  "value": "Nightwalk (Fornax)"
+ },
  "TauNode120": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Racket",
+  "value": "Racket (Fornax)"
+ },
+ "TauNode121": {
   "enemy": "Fornax Drowners",
   "maxEnemyLevel": 75,
   "minEnemyLevel": 70,
@@ -3026,7 +3119,21 @@
   "type": "Spy",
   "value": "Spy (Fornax)"
  },
+ "TauNode123": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Spy",
+  "value": "Spy (Fornax)"
+ },
  "TauNode124": {
+  "enemy": "Fornax Drowners",
+  "maxEnemyLevel": 75,
+  "minEnemyLevel": 70,
+  "type": "Survival",
+  "value": "Survival (Fornax)"
+ },
+ "TauNode125": {
   "enemy": "Fornax Drowners",
   "maxEnemyLevel": 75,
   "minEnemyLevel": 70,

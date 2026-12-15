@@ -21,12 +21,12 @@ struct RawSyndicate {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct SyndicateSacrifice {
     pub credits: u32,
-    pub items: Vec<SyndicateSacrificeItem>,
+    pub items: Vec<SyndicateItemAmount>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct SyndicateSacrificeItem {
+pub struct SyndicateItemAmount {
     pub item_type: String,
     pub item_count: u32,
 }
@@ -37,6 +37,8 @@ pub struct SyndicateOffer {
     pub store_item: String,
     pub standing_cost: u32,
     pub required_level: i32,
+    #[serde(default)]
+    pub item_prices: Vec<SyndicateItemAmount>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

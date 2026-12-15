@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use wf_data::{Item, Syndicate, SyndicateOffer, SyndicateTitle};
+use wf_data::{Item, Syndicate, SyndicateItemAmount, SyndicateOffer, SyndicateTitle};
 use wf_inventory::DailyStandingPool;
 use wf_worldstate::ResetWindow;
 
@@ -16,6 +16,7 @@ pub struct SyndicateOfferRow {
     pub search_text: String,
     pub image_name: Option<String>,
     pub standing_cost: u32,
+    pub item_prices: Vec<SyndicateNeededItem>,
     pub required_rank: i32,
     pub available: bool,
     pub owned: bool,
@@ -27,7 +28,7 @@ pub struct SyndicateOfferRow {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
-pub struct SyndicateRankUpItem {
+pub struct SyndicateNeededItem {
     pub name: String,
     pub image_name: Option<String>,
     pub needed: u32,
@@ -41,7 +42,7 @@ pub struct SyndicateRankUp {
     pub standing_short: i64,
     pub reached_before: bool,
     pub credits: u32,
-    pub items: Vec<SyndicateRankUpItem>,
+    pub items: Vec<SyndicateNeededItem>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -113,6 +114,8 @@ fn standing_bin(syndicate: &Syndicate) -> (SyndicateKind, Option<DailyStandingPo
         "STANDING_LIMIT_BIN_ZARIMAN" => (Regular, Some(Pool::Zariman)),
         "STANDING_LIMIT_BIN_CAVIA" => (Regular, Some(Pool::Cavia)),
         "STANDING_LIMIT_BIN_HEX" => (Regular, Some(Pool::Hex)),
+        "STANDING_LIMIT_BIN_GLAIVE" => (Regular, Some(Pool::Glaive)),
+        "STANDING_LIMIT_BIN_TAUFORNAX" => (Regular, Some(Pool::TauFornax)),
         "STANDING_LIMIT_BIN_LIBRARY" => (Regular, Some(Pool::Library)),
         _ => (Regular, None),
     }
@@ -166,6 +169,20 @@ fn sole_blueprint_product_slug(view: &View, record: &ItemRecord) -> Option<Strin
     sole_blueprint.then(|| market_slug(&product.name))
 }
 
+fn needed_items(view: &View, items: &[SyndicateItemAmount]) -> Vec<SyndicateNeededItem> {
+    let needed = |item: &SyndicateItemAmount| {
+        let record = view.items.resolve(&item.item_type);
+
+        SyndicateNeededItem {
+            name: record.name.clone(),
+            image_name: record.image_name.clone(),
+            needed: item.item_count,
+            owned: view.account.inventory.counted(&item.item_type),
+        }
+    };
+    items.iter().map(needed).collect()
+}
+
 fn offer_row(view: &View, offer: &SyndicateOffer, level: i32) -> SyndicateOfferRow {
     let record = view.items.resolve(&offer.store_item);
     let priced = |slug: String| view.prices.plat(&slug).map(|platinum| (slug, platinum));
@@ -198,6 +215,7 @@ fn offer_row(view: &View, offer: &SyndicateOffer, level: i32) -> SyndicateOfferR
             .join(" "),
         image_name: record.image_name.clone(),
         standing_cost: offer.standing_cost,
+        item_prices: needed_items(view, &offer.item_prices),
         required_rank: offer.required_level,
         available: offer.required_level <= level,
     }
@@ -253,20 +271,7 @@ fn rank_up(
         standing_short: (climb.from_standing - standing).max(0),
         reached_before,
         credits: sacrifice.map_or_default(|sacrifice| sacrifice.credits),
-        items: sacrifice
-            .into_iter()
-            .flat_map(|sacrifice| &sacrifice.items)
-            .map(|item| {
-                let record = view.items.resolve(&item.item_type);
-
-                SyndicateRankUpItem {
-                    name: record.name.clone(),
-                    image_name: record.image_name.clone(),
-                    needed: item.item_count,
-                    owned: view.account.inventory.counted(&item.item_type),
-                }
-            })
-            .collect(),
+        items: sacrifice.map_or_default(|sacrifice| needed_items(view, &sacrifice.items)),
     }
 }
 
@@ -335,7 +340,7 @@ fn syndicate_overview(
     let held = titles.iter().find(|title| title.level == level);
     let reached =
         affiliation.map_or_default(|affiliation| affiliation.free_favors_earned.as_slice());
-    let standing = (!syndicate.offers.is_empty())
+    let standing = (pool.is_some() || !syndicate.offers.is_empty())
         .then(|| affiliation.map_or_default(|affiliation| affiliation.standing));
 
     SyndicateOverview {
@@ -462,7 +467,7 @@ mod tests {
                     standing_short: 15_000,
                     reached_before: false,
                     credits: 50_000,
-                    items: vec![SyndicateRankUpItem {
+                    items: vec![SyndicateNeededItem {
                         name: "Forma".to_owned(),
                         image_name: Some("GenericComponent.png".to_owned()),
                         needed: 1,
@@ -592,6 +597,7 @@ mod tests {
                 search_text: "Justice Blades".to_owned(),
                 image_name: Some("DualCleavers.jpg".to_owned()),
                 standing_cost: 25_000,
+                item_prices: Vec::new(),
                 required_rank: 4,
                 available: true,
                 owned: true,
@@ -603,6 +609,7 @@ mod tests {
         );
         assert!(!pack.owned);
         assert_eq!(pack.platinum, None);
+        assert_eq!(pack.item_prices[0].needed, 300);
     }
 
     #[test]
@@ -731,7 +738,13 @@ mod tests {
 
         assert_eq!(
             names,
-            ["Garrison", "Ventkids", "Steel Meridian", "Cephalon Simaris"]
+            [
+                "Garrison",
+                "Ventkids",
+                "Steel Meridian",
+                "Cephalon Simaris",
+                "Fornax Alliance"
+            ]
         );
     }
 
@@ -780,6 +793,8 @@ mod tests {
                 cap: 23_000,
             })
         );
-        assert_eq!(syndicate(today, "KahlSyndicate").daily, None);
+        assert_eq!(syndicate(today.clone(), "KahlSyndicate").daily, None);
+        let daily_without_offers = syndicate(today, "TauFornaxSyndicate").daily;
+        assert_eq!(daily_without_offers.map(|daily| daily.left), Some(9_500));
     }
 }

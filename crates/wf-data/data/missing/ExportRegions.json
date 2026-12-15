@@ -1,0 +1,110 @@
+{
+ "TauNode102": {
+  "systemIndex": 25,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_ASSASSINATION",
+  "masteryExp": 250,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode104": {
+  "systemIndex": 25,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_VOID_CASCADE",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode112": {
+  "systemIndex": 25,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_MAYHEM",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode120": {
+  "systemIndex": 25,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_RACKET",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode122": {
+  "systemIndex": 25,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_INTEL",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode124": {
+  "systemIndex": 25,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_SURVIVAL",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode151": {
+  "systemIndex": 26,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_EXTERMINATION",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode152": {
+  "systemIndex": 26,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_SURVIVAL",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode153": {
+  "systemIndex": 26,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_ASSASSINATION",
+  "masteryExp": 250,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode154": {
+  "systemIndex": 26,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_MOBILE_DEFENSE",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode155": {
+  "systemIndex": 26,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_DEFENSE",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ },
+ "TauNode156": {
+  "systemIndex": 26,
+  "nodeType": 0,
+  "masteryReq": 0,
+  "missionType": "MT_CONVOY_DEFENSE",
+  "masteryExp": 150,
+  "questReq": "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+  "nextNodes": []
+ }
+}

@@ -9,6 +9,10 @@ use crate::bounty::BountyTables;
 use crate::dictionary::Dictionary;
 use crate::error::{DataError, Result};
 use crate::game_data::GameData;
+use crate::missing::{
+    MISSING_DICTIONARY_ENTRIES, MISSING_REGIONS, MISSING_SYNDICATES, missing_component_drops,
+    with_missing_entries,
+};
 use crate::nightwave::NightwaveActs;
 use crate::star_chart::StarChart;
 use crate::syndicate::parse_syndicates;
@@ -139,7 +143,7 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
     )
     .await;
     let dictionary = parsed_or_default([(DICTIONARY_FILE, dictionary)], &mut meta, |[body]| {
-        Dictionary::from_json(body)
+        Dictionary::from_json(&with_missing_entries(body, MISSING_DICTIONARY_ENTRIES)?)
     });
 
     let nightwave_acts = parsed_or_default(
@@ -148,7 +152,10 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
         |[body]| NightwaveActs::from_json(body, &dictionary),
     );
     let syndicates = parsed_or_default([(SYNDICATES_FILE, syndicates)], &mut meta, |[body]| {
-        parse_syndicates(body, &dictionary)
+        parse_syndicates(
+            &with_missing_entries(body, MISSING_SYNDICATES)?,
+            &dictionary,
+        )
     });
     let vosfor_packs = parsed_or_default(
         [(BOOSTER_PACKS_FILE, booster_packs), (VENDORS_FILE, vendors)],
@@ -157,7 +164,7 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
     );
 
     let star_chart = parsed_or_default([(StarChart::EXPORT_FILE, regions)], &mut meta, |[body]| {
-        StarChart::from_json(body)
+        StarChart::from_json(&with_missing_entries(body, MISSING_REGIONS)?)
     });
 
     let bounty_tables = parsed_or_default(
@@ -173,6 +180,7 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
 
     Ok(
         GameData::from_json_parts(&files.items, &files.relics, &files.components)?
+            .with_missing_component_drops(&missing_component_drops()?)
             .with_nightwave_acts(nightwave_acts)
             .with_syndicates(syndicates)
             .with_vosfor_packs(vosfor_packs)

@@ -460,6 +460,8 @@ pub struct Inventory {
     pub(crate) daily_affiliation_kahl: Option<u32>,
     pub(crate) daily_affiliation_cavia: Option<u32>,
     pub(crate) daily_affiliation_hex: Option<u32>,
+    pub(crate) daily_affiliation_glaive: Option<u32>,
+    pub(crate) daily_affiliation_taufornax: Option<u32>,
     pub(crate) daily_affiliation_library: Option<u32>,
     pub(crate) daily_affiliation_pvp: Option<u32>,
     pub daily_focus: Option<u32>,

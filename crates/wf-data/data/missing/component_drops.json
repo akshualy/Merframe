@@ -1,0 +1,80 @@
+{
+ "/Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoSystemsComponent": [
+  {
+   "location": "Fornax/Manifold 90-BF (Level 55 - 60 Bounty)",
+   "type": "Brysko Systems Blueprint",
+   "chance": 13.16,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Manifold 90-BF (Level 65 - 70 Bounty)",
+   "type": "Brysko Systems Blueprint",
+   "chance": 13.16,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Manifold 90-BF (Level 75 - 80 Bounty)",
+   "type": "Brysko Systems Blueprint",
+   "chance": 13.89,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Manifold 90-BF (Level 85 - 90 Bounty)",
+   "type": "Brysko Systems Blueprint",
+   "chance": 13.89,
+   "rarity": "Uncommon"
+  }
+ ],
+ "/Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoChassisComponent": [
+  {
+   "location": "Fornax/Elder Rustgarden (Level 55 - 60 Bounty)",
+   "type": "Brysko Chassis Blueprint",
+   "chance": 13.16,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Elder Rustgarden (Level 65 - 70 Bounty)",
+   "type": "Brysko Chassis Blueprint",
+   "chance": 13.16,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Elder Rustgarden (Level 75 - 80 Bounty)",
+   "type": "Brysko Chassis Blueprint",
+   "chance": 13.89,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Elder Rustgarden (Level 85 - 90 Bounty)",
+   "type": "Brysko Chassis Blueprint",
+   "chance": 13.89,
+   "rarity": "Uncommon"
+  }
+ ],
+ "/Lotus/Types/Recipes/WarframeRecipes/Brysko/BryskoHelmetComponent": [
+  {
+   "location": "Fornax/Lastbloom Lounge (Level 55 - 60 Bounty)",
+   "type": "Brysko Neuroptics Blueprint",
+   "chance": 13.16,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Lastbloom Lounge (Level 65 - 70 Bounty)",
+   "type": "Brysko Neuroptics Blueprint",
+   "chance": 13.16,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Lastbloom Lounge (Level 75 - 80 Bounty)",
+   "type": "Brysko Neuroptics Blueprint",
+   "chance": 13.89,
+   "rarity": "Uncommon"
+  },
+  {
+   "location": "Fornax/Lastbloom Lounge (Level 85 - 90 Bounty)",
+   "type": "Brysko Neuroptics Blueprint",
+   "chance": 13.89,
+   "rarity": "Uncommon"
+  }
+ ]
+}
