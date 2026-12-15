@@ -3,8 +3,8 @@ use wf_core::{ArbitrationRun, DucateringProgress, RewardScreen, RivenRow};
 
 use super::{Kind, OverlayMonitor, window_shows};
 use crate::settings::{
-    Motion, OVERLAY_OPACITY_DEFAULT, RecommendationRefinement, RivenOverlaySettings, Settings,
-    TextSize,
+    Motion, OVERLAY_OPACITY_DEFAULT, RECOMMENDATION_COUNT_DEFAULT, RecommendationRefinement,
+    RivenOverlaySettings, Settings, TextSize,
 };
 use crate::state::AppState;
 
@@ -19,8 +19,7 @@ pub struct RewardTrigger {
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 pub struct RecommendationTrigger {
     pub tier: Option<&'static str>,
-    pub refinement: RecommendationRefinement,
-    pub count: u8,
+    pub void_traces: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -47,6 +46,8 @@ pub struct OverlayDisplay {
     pub text_size: TextSize,
     pub motion: Motion,
     pub ducatering_clipboard: bool,
+    pub overlay_recommendation_refinement: RecommendationRefinement,
+    pub overlay_recommendation_count: u8,
     #[serde(flatten)]
     pub riven: RivenOverlaySettings,
 }
@@ -58,6 +59,8 @@ impl From<&Settings> for OverlayDisplay {
             text_size: settings.text_size,
             motion: settings.motion,
             ducatering_clipboard: settings.overlays.ducatering.ducatering_clipboard,
+            overlay_recommendation_refinement: settings.overlays.overlay_recommendation_refinement,
+            overlay_recommendation_count: settings.overlays.overlay_recommendation_count,
             riven: settings.overlays.riven,
         }
     }
@@ -89,6 +92,8 @@ impl Default for OverlayState {
                 text_size: TextSize::default(),
                 motion: Motion::default(),
                 ducatering_clipboard: true,
+                overlay_recommendation_refinement: RecommendationRefinement::default(),
+                overlay_recommendation_count: RECOMMENDATION_COUNT_DEFAULT,
                 riven: RivenOverlaySettings::default(),
             },
             reward: None,

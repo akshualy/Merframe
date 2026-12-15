@@ -109,7 +109,12 @@ export function OverlayWindow() {
           element={
             overlays.recommendation && (
               <OverlayFrame opacity={overlays.opacity} scroll={false}>
-                <RecommendationSlot trigger={overlays.recommendation} compact />
+                <RecommendationSlot
+                  trigger={overlays.recommendation}
+                  refinement={overlays.overlay_recommendation_refinement}
+                  limit={overlays.overlay_recommendation_count}
+                  compact
+                />
               </OverlayFrame>
             )
           }

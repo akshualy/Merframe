@@ -14,6 +14,7 @@ import { DEFAULT_SQUAD_SIZE } from "@/stores/preferences-store";
 import type {
   ArbitrationRun,
   DucateringProgress,
+  RecommendationRefinement,
   RecommendationTrigger,
   RewardTrigger,
   RivenOverlaySettings,
@@ -35,9 +36,13 @@ export function RewardSlot({
 
 export function RecommendationSlot({
   trigger,
+  refinement,
+  limit,
   compact = false,
 }: {
   trigger: RecommendationTrigger | null;
+  refinement: RecommendationRefinement;
+  limit: number;
   compact?: boolean;
 }) {
   const shown = trigger !== null;
@@ -69,8 +74,9 @@ export function RecommendationSlot({
     <RelicRecommendationOverlay
       tier={trigger.tier}
       plans={plans}
-      refinement={trigger.refinement}
-      limit={trigger.count}
+      refinement={refinement}
+      limit={limit}
+      voidTraces={trigger.void_traces}
       filters={filters}
       squadSize={squadSize}
       compact={compact}

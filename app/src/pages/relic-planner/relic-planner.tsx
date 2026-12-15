@@ -208,9 +208,6 @@ export function RelicPlannerPage() {
       quote="relicPlanner"
       actions={
         <>
-          <Button variant="outline" size="sm" onClick={handlePushToOverlay}>
-            Push Filters to the Overlay
-          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -251,13 +248,22 @@ export function RelicPlannerPage() {
           }
           rowKey={(row) => row.plan.relic}
           toolbar={
-            wanted.length > 0 && (
-              <Button variant="outline" size="sm" onClick={() => setWanted([])}>
-                <Filter className="size-3.5" />
-                {counted(wanted.length, "wanted part")}
-                <X className="size-3.5" />
+            <>
+              {wanted.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setWanted([])}
+                >
+                  <Filter className="size-3.5" />
+                  {counted(wanted.length, "wanted part")}
+                  <X className="size-3.5" />
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={handlePushToOverlay}>
+                Push Filters to the Overlay
               </Button>
-            )
+            </>
           }
           filters={
             <FilterGrid activeFilters={choices.active} onClear={choices.clear}>

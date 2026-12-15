@@ -46,7 +46,7 @@ pub(crate) fn attached_game(state: &AppState) -> anyhow::Result<Attached> {
     located_game(state)?.context("The game's Lua state was not found")
 }
 
-pub(super) async fn attach_or_warn(
+pub(crate) async fn attach_or_warn(
     state: &Arc<AppState>,
     consequence: &'static str,
 ) -> Option<Attached> {
@@ -60,7 +60,7 @@ pub(super) async fn attach_or_warn(
     }
 }
 
-pub(super) async fn read_screen<T, F>(
+pub(crate) async fn read_screen<T, F>(
     task: &'static str,
     reader: &Arc<dyn MemoryReader>,
     lua: LuaState,

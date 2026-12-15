@@ -7,6 +7,8 @@ const IDLE: OverlayState = {
   text_size: "small",
   motion: "system",
   ducatering_clipboard: true,
+  overlay_recommendation_refinement: "radiant",
+  overlay_recommendation_count: 6,
   overlay_riven_recommendation: "all",
   overlay_riven_market_listings: true,
   overlay_riven_trash_price: true,
