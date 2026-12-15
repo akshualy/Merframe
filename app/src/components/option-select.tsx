@@ -1,3 +1,4 @@
+import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import {
   Select,
@@ -31,6 +32,8 @@ type OptionSelectProps<T extends string> = Choice<T> & {
   disabled?: boolean;
 };
 
+const SEARCHABLE_FROM = 5;
+
 export function OptionSelect<T extends string>(props: OptionSelectProps<T>) {
   const { id, label, options, size, dense, className, disabled } = props;
   const items =
@@ -45,6 +48,22 @@ export function OptionSelect<T extends string>(props: OptionSelectProps<T>) {
       props.onChange(next === ANY ? null : (next as T));
     }
   };
+
+  if (items.length >= SEARCHABLE_FROM) {
+    return (
+      <Combobox
+        id={id}
+        label={label}
+        value={props.value ?? ANY}
+        options={items}
+        onChange={choose}
+        size={size}
+        dense={dense}
+        className={className}
+        disabled={disabled}
+      />
+    );
+  }
 
   return (
     <Select

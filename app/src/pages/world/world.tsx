@@ -1,21 +1,17 @@
 import { Globe, ScrollText } from "lucide-react";
 import { LucideSlotGameIcon } from "@/components/game-icon";
 import { type OptionTab, OptionTabs } from "@/components/option-tabs";
-import { EmptyNote, Page, Section } from "@/components/page";
-import { CheckboxField } from "@/components/ui/checkbox";
+import { EmptyNote, Page } from "@/components/page";
 import { useNow } from "@/hooks/use-now";
 import { useRollover } from "@/hooks/use-rollover";
 import { useTabParam } from "@/hooks/use-tab-param";
 import { api, reportError } from "@/lib/bridge";
-import { toggled } from "@/lib/filters";
 import { secondsUntil } from "@/lib/format";
 import { cycleCardSpan } from "@/lib/world";
 import { useAppStore, useSettings } from "@/stores/app-store";
-import { usePreferencesStore } from "@/stores/preferences-store";
-import type { Fissure, FissureKind } from "@/types";
 import { WorldArbitrationCard } from "./arbitrations";
 import { alertingCount, BountiesSection } from "./bounties";
-import { FissuresByTier } from "./fissures";
+import { FissuresSection } from "./fissures";
 import { MarketSalesPanel } from "./market-sales";
 import {
   ArchonPanel,
@@ -34,27 +30,11 @@ type WorldPageTab = "overview" | "bounties" | "missions" | "vendors";
 
 const PANEL_COLUMNS = "grid items-start gap-4 @lg:grid-cols-2";
 
-const FISSURE_KINDS: { value: FissureKind; label: string }[] = [
-  { value: "normal", label: "Normal" },
-  { value: "steelPath", label: "Steel Path" },
-  { value: "voidStorm", label: "Void Storm" },
-];
-
-function fissureKind(fissure: Fissure): FissureKind {
-  if (fissure.is_storm) {
-    return "voidStorm";
-  }
-
-  return fissure.steel_path ? "steelPath" : "normal";
-}
-
 export function WorldPage() {
   const data = useAppStore((state) => state.world);
   const setWorld = useAppStore((state) => state.setWorld);
   const now = useNow();
   const [tab, setTab] = useTabParam<WorldPageTab>("overview");
-  const fissureKinds = usePreferencesStore((state) => state.fissureKinds);
-  const setFissureKinds = usePreferencesStore((state) => state.setFissureKinds);
 
   const rollovers = data
     ? [
@@ -67,14 +47,6 @@ export function WorldPage() {
   useRollover(rollovers, now, () => {
     api.worldstate().then(setWorld, reportError);
   });
-
-  const fissures = (data?.fissures ?? [])
-    .filter((fissure) => secondsUntil(fissure.expiry, now) > 0)
-    .filter((fissure) => fissureKinds.includes(fissureKind(fissure)))
-    .sort(
-      (left, right) =>
-        new Date(left.expiry).getTime() - new Date(right.expiry).getTime(),
-    );
 
   const arbitrationShown = useSettings().alerts.arbitrations.show_on_world_page;
   const cycleCards = (data?.timers.length ?? 0) + (arbitrationShown ? 1 : 0);
@@ -140,28 +112,7 @@ export function WorldPage() {
             <EmptyNote>The world state has not been fetched yet.</EmptyNote>
           )}
 
-          <Section
-            title="Void Fissures"
-            description={`${fissures.length} active`}
-            action={
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {FISSURE_KINDS.map(({ value, label }) => (
-                  <CheckboxField
-                    key={value}
-                    id={`fissure-kind-${value}`}
-                    checked={fissureKinds.includes(value)}
-                    onChange={(checked) =>
-                      setFissureKinds(toggled(fissureKinds, value, checked))
-                    }
-                  >
-                    {label}
-                  </CheckboxField>
-                ))}
-              </div>
-            }
-          >
-            <FissuresByTier fissures={fissures} now={now} />
-          </Section>
+          <FissuresSection fissures={data?.fissures ?? []} now={now} />
 
           <WorldRewardAlertsPanel
             rewards={data?.world_reward_alerts ?? []}

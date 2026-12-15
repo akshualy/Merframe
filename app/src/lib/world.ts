@@ -1,7 +1,16 @@
+import type { FilterOption } from "@/lib/filters";
 import { countdown } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { FissureSubtype } from "@/types";
 
 export const DAY_MS = 86_400_000;
+
+export const FISSURE_SUBTYPES: FilterOption<FissureSubtype>[] = [
+  { value: "normalOrSteelPath", label: "Normal + Steel Path" },
+  { value: "normal", label: "Normal" },
+  { value: "steelPath", label: "Steel Path" },
+  { value: "voidStorm", label: "Void Storm" },
+];
 
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);

@@ -5,7 +5,7 @@ import type { Category } from "@/lib/foundry-filters";
 import { readStored, readStoredJson } from "@/lib/storage";
 import type {
   ArcanesTabView,
-  FissureKind,
+  FissureSubtype,
   ResourceScope,
   ResourceSource,
   StatsHistoryItem,
@@ -19,7 +19,7 @@ interface PreferencesState {
   squadSize: number;
   refinement: string;
   era: string;
-  fissureKinds: FissureKind[];
+  fissureSubtype: FissureSubtype;
   bountyHub: string | null;
   timeframes: Record<TimeframeCard, Timeframe>;
   historyItems: StatsHistoryItem[];
@@ -39,7 +39,7 @@ interface PreferencesState {
   setSquadSize: (squadSize: number) => void;
   setRefinement: (refinement: string) => void;
   setEra: (era: string) => void;
-  setFissureKinds: (fissureKinds: FissureKind[]) => void;
+  setFissureSubtype: (fissureSubtype: FissureSubtype) => void;
   setBountyHub: (bountyHub: string) => void;
   setTimeframe: (card: TimeframeCard, timeframe: Timeframe) => void;
   setHistoryItems: (historyItems: StatsHistoryItem[]) => void;
@@ -102,7 +102,7 @@ export const usePreferencesStore = create<PreferencesState>()(
       squadSize: legacySquadSize ? Number(legacySquadSize) : DEFAULT_SQUAD_SIZE,
       refinement: legacy("merframe.relicPlanner.refinement", ANY),
       era: legacy("merframe.relicPlanner.era", "all"),
-      fissureKinds: ["normal", "steelPath"],
+      fissureSubtype: "normalOrSteelPath",
       bountyHub: null,
       timeframes: DEFAULT_TIMEFRAMES,
       historyItems: DEFAULT_HISTORY_ITEMS,
@@ -125,7 +125,7 @@ export const usePreferencesStore = create<PreferencesState>()(
       setSquadSize: (squadSize) => set({ squadSize }),
       setRefinement: (refinement) => set({ refinement }),
       setEra: (era) => set({ era }),
-      setFissureKinds: (fissureKinds) => set({ fissureKinds }),
+      setFissureSubtype: (fissureSubtype) => set({ fissureSubtype }),
       setBountyHub: (bountyHub) => set({ bountyHub }),
       setTimeframe: (card, timeframe) =>
         set((state) => ({
@@ -156,7 +156,7 @@ export const usePreferencesStore = create<PreferencesState>()(
         squadSize: state.squadSize,
         refinement: state.refinement,
         era: state.era,
-        fissureKinds: state.fissureKinds,
+        fissureSubtype: state.fissureSubtype,
         bountyHub: state.bountyHub,
         timeframes: state.timeframes,
         historyItems: state.historyItems,
