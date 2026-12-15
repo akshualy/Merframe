@@ -2,7 +2,8 @@ import { OptionSelect } from "@/components/option-select";
 import { Section } from "@/components/page";
 import { type FilterOption, plainOptions } from "@/lib/filters";
 import { RELIC_TIERS } from "@/lib/relics";
-import type { FissureFilter, FissureSubtype, Settings } from "@/types";
+import { FISSURE_SUBTYPES } from "@/lib/world";
+import type { FissureFilter, Settings } from "@/types";
 import { FilterColumn, FilterRows, type PatchAlerts, SwitchRow } from "./row";
 
 const ANY = "all";
@@ -59,13 +60,6 @@ const LOCATIONS: FilterOption[] = [
     "Perita",
   ]),
   { value: "Veil", label: "Veil Proxima" },
-];
-
-const SUBTYPES: FilterOption<FissureSubtype>[] = [
-  { value: "normalOrSteelPath", label: "Normal + Steel Path" },
-  { value: "normal", label: "Normal" },
-  { value: "steelPath", label: "Steel Path" },
-  { value: "voidStorm", label: "Void Storm" },
 ];
 
 function ColumnSelect<T extends string>({
@@ -150,7 +144,7 @@ export function FissureAlerts({
                 label="Subtype"
                 value={row.subtype}
                 anyLabel="Any subtype"
-                options={SUBTYPES}
+                options={FISSURE_SUBTYPES}
                 onChange={(subtype) => patch({ subtype })}
               />
             </>
