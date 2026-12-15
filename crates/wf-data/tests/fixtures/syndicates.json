@@ -118,7 +118,13 @@
    {
     "storeItem": "/Lotus/StoreItems/Types/BoosterPacks/RandomSyndicateProjectionPack",
     "standingCost": 20000,
-    "requiredLevel": 2
+    "requiredLevel": 2,
+    "itemPrices": [
+     {
+      "ItemType": "/Lotus/Types/Items/MiscItems/Cryotic",
+      "ItemCount": 300
+     }
+    ]
    },
    {
     "storeItem": "/Lotus/StoreItems/Upgrades/Mods/Syndicate/DualCleaversMod",
@@ -229,6 +235,11 @@
     "maxStanding": 610000
    }
   ],
+  "favours": []
+ },
+ "TauFornaxSyndicate": {
+  "name": "/Lotus/Language/TauFornaxSyndicate/TauFornaxSyndicateName",
+  "dailyLimitBin": "STANDING_LIMIT_BIN_TAUFORNAX",
   "favours": []
  }
 }

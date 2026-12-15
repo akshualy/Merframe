@@ -16,6 +16,8 @@ mod vosfor_pack;
 
 #[cfg(feature = "fetch")]
 mod cache;
+#[cfg(feature = "fetch")]
+mod missing;
 
 pub use bounty::{BountyReward, BountyTables};
 pub use dictionary::Dictionary;
@@ -35,7 +37,7 @@ pub use riven::{
 };
 pub use star_chart::{StarChart, StarChartEntryFee, StarChartNode, StarChartQuest};
 pub use syndicate::{
-    Syndicate, SyndicateOffer, SyndicateSacrifice, SyndicateSacrificeItem, SyndicateTitle,
+    Syndicate, SyndicateItemAmount, SyndicateOffer, SyndicateSacrifice, SyndicateTitle,
     parse_syndicates,
 };
 pub use vosfor_pack::{VosforPack, VosforPackArcane, parse_vosfor_packs};

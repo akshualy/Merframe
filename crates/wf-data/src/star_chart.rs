@@ -10,9 +10,8 @@ const LAST_COUNTED_SYSTEM: u32 = 18;
 const RAILJACK_MISSION: &str = "MT_RAILJACK";
 const JUNCTION_MASTERY_XP: u32 = 1000;
 
-const NEVER_COUNTED: [&str; 10] = [
+const NEVER_COUNTED: [&str; 9] = [
     "NokkoColony",
-    "SolNode451",
     "SolNode701",
     "SolNode705",
     "SolNode715",
@@ -23,7 +22,7 @@ const NEVER_COUNTED: [&str; 10] = [
     "SolNode721",
 ];
 
-const QUEST_NAMES: [(&str, &str); 6] = [
+const QUEST_NAMES: [(&str, &str); 7] = [
     (
         "/Lotus/Types/Keys/Chimera/ChimeraKeyChain",
         "Chimera Prologue",
@@ -45,13 +44,22 @@ const QUEST_NAMES: [(&str, &str); 6] = [
         "Natah",
     ),
     (
+        "/Lotus/Types/Keys/TauFornaxQuest/TauFornaxQuestKeyChain",
+        "Tau",
+    ),
+    (
         "/Lotus/Types/Keys/WarWithinQuest/WarWithinQuestKeyChain",
         "The War Within",
     ),
 ];
 
-const UNLISTED_QUESTS: [(&str, &str); 1] =
-    [("SolNode740", "/Lotus/Types/Keys/Chimera/ChimeraKeyChain")];
+const UNLISTED_QUESTS: [(&str, &str); 2] = [
+    (
+        "SolNode451",
+        "/Lotus/Types/Keys/GlassQuest/GlassQuestKeyChain",
+    ),
+    ("SolNode740", "/Lotus/Types/Keys/Chimera/ChimeraKeyChain"),
+];
 
 const UNLISTED_UNLOCKERS: [(&str, &str); 9] = [
     ("CeresToJupiterJunction", "SolNode710"),
@@ -269,16 +277,10 @@ mod tests {
     fn listed_nodes() {
         let chart = StarChart::from_json(REGIONS).unwrap();
         let counted = |node_id: &str| chart.node(node_id).is_some_and(|node| node.counted);
-        assert_eq!(chart.nodes().filter(|(_, node)| node.counted).count(), 237);
+        assert_eq!(chart.nodes().filter(|(_, node)| node.counted).count(), 238);
         assert!(counted("ClanNode0"));
         assert!(counted("SolNode300"));
-        for left_out in [
-            "SolNode705",
-            "SolNode230",
-            "SolNode715",
-            "NokkoColony",
-            "SolNode451",
-        ] {
+        for left_out in ["SolNode705", "SolNode230", "SolNode715", "NokkoColony"] {
             assert!(chart.node(left_out).is_none(), "{left_out}");
         }
 
@@ -320,6 +322,7 @@ mod tests {
         };
         assert_eq!(quest("SolNode300"), Some("The Second Dream"));
         assert_eq!(quest("SolNode740"), Some("Chimera Prologue"));
+        assert_eq!(quest("SolNode451"), Some("Saya's Vigil"));
         assert_eq!(quest("SolNode27"), None);
         let hades = chart.node("SolNode51").unwrap().entry_fee.as_ref().unwrap();
         assert_eq!(hades.count, 5);

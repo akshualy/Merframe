@@ -24,6 +24,7 @@ import {
 } from "@/lib/filters";
 import { num, plat } from "@/lib/format";
 import type { SyndicateOfferRow, SyndicateOverview } from "@/types";
+import { SyndicateNeededItemLabel } from "./syndicate-needed-item";
 
 const CRAFTED_MARK = "Priced as crafted";
 
@@ -92,7 +93,9 @@ function passesOfferFilters(
     (filters.rank === null || !failsYesNo(filters.rank, offer.available)) &&
     (filters.owned === null || !failsYesNo(filters.owned, offer.owned)) &&
     (band === undefined ||
-      (offer.standing_cost >= band.from && offer.standing_cost <= band.to)) &&
+      (offer.item_prices.length === 0 &&
+        offer.standing_cost >= band.from &&
+        offer.standing_cost <= band.to)) &&
     (filters.trades === null ||
       (offer.weekly_trades ?? 0) >= Number(filters.trades))
   );
@@ -129,10 +132,24 @@ const OFFER_COLUMNS: DataTableColumn<SyndicateOfferEntry>[] = [
       ),
   },
   {
-    accessorKey: "standing_cost",
+    id: "standing_cost",
     header: "Standing",
     meta: { numeric: true },
-    cell: ({ row }) => num(row.original.standing_cost),
+    accessorFn: (offer) =>
+      offer.item_prices.length === 0 ? offer.standing_cost : undefined,
+    sortUndefined: "last",
+    cell: ({ row }) =>
+      row.original.item_prices.length === 0 ? (
+        num(row.original.standing_cost)
+      ) : (
+        <span className="inline-flex gap-2">
+          {row.original.item_prices.map((price) => (
+            <SyndicateNeededItemLabel key={price.name} item={price}>
+              {num(price.needed)} {price.name}
+            </SyndicateNeededItemLabel>
+          ))}
+        </span>
+      ),
   },
   sortedLastWhenUnknown(
     "platinum",

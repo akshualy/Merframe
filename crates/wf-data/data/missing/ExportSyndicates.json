@@ -1,0 +1,745 @@
+{
+ "TauFornaxSyndicate": {
+  "name": "/Lotus/Language/TauFornaxSyndicate/TauFornaxSyndicateName",
+  "dailyLimitBin": "STANDING_LIMIT_BIN_TAUFORNAX",
+  "titles": [
+   {
+    "level": 5,
+    "name": "/Lotus/Language/TauFornaxSyndicate/TauFornaxSyndicateTitle5",
+    "minStanding": 240000,
+    "maxStanding": 372000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagAce",
+       "ItemCount": 5
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChimericDistillate",
+       "ItemCount": 100
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceHiveDrownedCore",
+       "ItemCount": 1000
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+       "ItemCount": 50000
+      }
+     ],
+     "credits": 200000
+    }
+   },
+   {
+    "level": 4,
+    "name": "/Lotus/Language/TauFornaxSyndicate/TauFornaxSyndicateTitle4",
+    "minStanding": 141000,
+    "maxStanding": 240000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagKing",
+       "ItemCount": 4
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceUniversalAmniotika",
+       "ItemCount": 80
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+       "ItemCount": 40000
+      }
+     ],
+     "credits": 100000
+    }
+   },
+   {
+    "level": 3,
+    "name": "/Lotus/Language/TauFornaxSyndicate/TauFornaxSyndicateTitle3",
+    "minStanding": 71000,
+    "maxStanding": 141000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagQueen",
+       "ItemCount": 3
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceHydraulysticFluid",
+       "ItemCount": 60
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+       "ItemCount": 30000
+      }
+     ],
+     "credits": 50000
+    }
+   },
+   {
+    "level": 2,
+    "name": "/Lotus/Language/TauFornaxSyndicate/TauFornaxSyndicateTitle2",
+    "minStanding": 27000,
+    "maxStanding": 71000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJack",
+       "ItemCount": 2
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceLastbloomSignet",
+       "ItemCount": 40
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+       "ItemCount": 20000
+      }
+     ],
+     "credits": 25000
+    }
+   },
+   {
+    "level": 1,
+    "name": "/Lotus/Language/TauFornaxSyndicate/TauFornaxSyndicateTitle1",
+    "minStanding": 5000,
+    "maxStanding": 27000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxDogTagJoker",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceSentientVitalizer",
+       "ItemCount": 300
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+       "ItemCount": 10000
+      }
+     ],
+     "credits": 10000
+    }
+   }
+  ],
+  "favours": [
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/Brysko/BryskoBlueprint",
+    "standingCost": 50000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/Brysko/BryskoChassisBlueprint",
+    "standingCost": 20000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/Brysko/BryskoHelmetBlueprint",
+    "standingCost": 20000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/Brysko/BryskoSystemsBlueprint",
+    "standingCost": 20000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/Titles/LoungeTitle",
+    "standingCost": 50000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/Titles/BryskoTitle",
+    "standingCost": 50000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/Titles/HaulersTitle",
+    "standingCost": 50000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/WeaponParts/SentEntTonfaBladeBlueprint",
+    "standingCost": 5000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/SentEntTonfaBlueprint",
+    "standingCost": 15000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/WeaponParts/SentEntTonfaHandleBlueprint",
+    "standingCost": 5000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/SentEntBryskoFistBlueprint",
+    "standingCost": 15000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/WeaponParts/SentEntBryskoFistLeftGauntletBlueprint",
+    "standingCost": 5000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/WeaponParts/SentEntBryskoFistRightGauntletBlueprint",
+    "standingCost": 15000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/WeaponParts/SentBryskoShotgunBarrelBlueprint",
+    "standingCost": 5000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/SentBryskoShotgunBlueprint",
+    "standingCost": 15000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/WeaponParts/SentBryskoShotgunReceiverBlueprint",
+    "standingCost": 5000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Weapons/WeaponParts/SentBryskoShotgunStockBlueprint",
+    "standingCost": 5000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/CosmeticEnhancers/Offensive/ConsumeOGtoIncreaseDamage",
+    "standingCost": 5000,
+    "requiredLevel": 0
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/CosmeticEnhancers/Offensive/ShotgunCrossBuff",
+    "standingCost": 5000,
+    "requiredLevel": 0
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/CosmeticEnhancers/Offensive/RandomProcsOnCombo",
+    "standingCost": 5000,
+    "requiredLevel": 0
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/CosmeticEnhancers/Utility/ConvertHealthIntoEnergy",
+    "standingCost": 5000,
+    "requiredLevel": 0
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauFornax/PhotoboothTileObjSpyVaultIncubation",
+    "standingCost": 0,
+    "requiredLevel": 0,
+    "itemPrices": [
+     {
+      "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+      "ItemCount": 100000
+     }
+    ]
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauFornax/PhotoboothTileObjSpyVaultNostalgia",
+    "standingCost": 0,
+    "requiredLevel": 0,
+    "itemPrices": [
+     {
+      "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+      "ItemCount": 100000
+     }
+    ]
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauFornax/PhotoboothTileObjSpyVaultFiltration",
+    "standingCost": 0,
+    "requiredLevel": 0,
+    "itemPrices": [
+     {
+      "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+      "ItemCount": 100000
+     }
+    ]
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauFornax/PhotoboothTileHubCasino",
+    "standingCost": 0,
+    "requiredLevel": 0,
+    "itemPrices": [
+     {
+      "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+      "ItemCount": 100000
+     }
+    ]
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauFornax/PhotoboothTileHubDocks",
+    "standingCost": 0,
+    "requiredLevel": 0,
+    "itemPrices": [
+     {
+      "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+      "ItemCount": 100000
+     }
+    ]
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauFornax/PhotoboothTileHubJunkyard",
+    "standingCost": 0,
+    "requiredLevel": 0,
+    "itemPrices": [
+     {
+      "ItemType": "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips",
+      "ItemCount": 100000
+     }
+    ]
+   }
+  ]
+ },
+ "HighMoonSyndicate": {
+  "name": "/Lotus/Language/TauHighMoon/SyndicateName",
+  "dailyLimitBin": "STANDING_LIMIT_BIN_GLAIVE",
+  "titles": [
+   {
+    "level": 5,
+    "name": "/Lotus/Language/TauHighMoon/SyndicateTitle5",
+    "minStanding": 240000,
+    "maxStanding": 372000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionA",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionB",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionC",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionD",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionE",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionF",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauPerita/Resources/TauPeritaResourceUncommon",
+       "ItemCount": 75
+      }
+     ],
+     "credits": 200000
+    }
+   },
+   {
+    "level": 4,
+    "name": "/Lotus/Language/TauHighMoon/SyndicateTitle4",
+    "minStanding": 141000,
+    "maxStanding": 240000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionD",
+       "ItemCount": 2
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionE",
+       "ItemCount": 2
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionF",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauPerita/Resources/TauPeritaResourceUncommon",
+       "ItemCount": 50
+      }
+     ],
+     "credits": 100000
+    }
+   },
+   {
+    "level": 3,
+    "name": "/Lotus/Language/TauHighMoon/SyndicateTitle3",
+    "minStanding": 71000,
+    "maxStanding": 141000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionB",
+       "ItemCount": 2
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionC",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionD",
+       "ItemCount": 1
+      }
+     ],
+     "credits": 50000
+    }
+   },
+   {
+    "level": 2,
+    "name": "/Lotus/Language/TauHighMoon/SyndicateTitle2",
+    "minStanding": 27000,
+    "maxStanding": 71000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionC",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauPerita/Resources/TauPeritaResourceUncommon",
+       "ItemCount": 20
+      }
+     ],
+     "credits": 25000
+    }
+   },
+   {
+    "level": 1,
+    "name": "/Lotus/Language/TauHighMoon/SyndicateTitle1",
+    "minStanding": 5000,
+    "maxStanding": 27000,
+    "sacrifice": {
+     "items": [
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionA",
+       "ItemCount": 1
+      },
+      {
+       "ItemType": "/Lotus/Types/Gameplay/TauHighMoon/Pickups/HMSyndicateMedallionB",
+       "ItemCount": 1
+      }
+     ],
+     "credits": 10000
+    }
+   }
+  ],
+  "favours": [
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/CosmeticEnhancers/Offensive/HealthRegenOnAbilitySlash",
+    "standingCost": 7500,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/CosmeticEnhancers/Offensive/OnColdVulnerabilityAndDamage",
+    "standingCost": 7500,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/CosmeticEnhancers/Offensive/CompanionDamageOnAbilityBlast",
+    "standingCost": 5500,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionAkjagaraPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionBoarPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionFrostPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionNyxPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionScindoPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T1VoidProjectionGlaivePrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T1VoidProjectionMagPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T1VoidProjectionMesaPrimeEBronze",
+    "standingCost": 7500,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T1VoidProjectionNovaPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T1VoidProjectionOdonataPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T1VoidProjectionVectisPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T2VoidProjectionBoltorPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T2VoidProjectionCarrierPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T2VoidProjectionEmberPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T2VoidProjectionSomaPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T2VoidProjectionSicarusPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T2VoidProjectionVoltPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionAshPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionDakraPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionLokiPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionRedeemerPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionRhinoPrimeABronze",
+    "standingCost": 7500,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/Titles/GlaiveBugsTitle",
+    "standingCost": 5000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/CosmeticEnhancers/Offensive/DamageOGWhileInvisIncreaseCrit",
+    "standingCost": 5500,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/Plushies/PlushyAdis",
+    "standingCost": 15000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Operator/Skirts/SkirtOperatorCatulast",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/CleavingGlaiveScrawlPosterC",
+    "standingCost": 5000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/CleavingGlaiveScrawlPosterA",
+    "standingCost": 5000,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Scarves/CGlaiveDaxSquareCape",
+    "standingCost": 15000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/CleavingGlaiveScrawlPosterB",
+    "standingCost": 5000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Scarves/CGlaiveDaxTwoTailsCape",
+    "standingCost": 15000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Dax/SumpDaxArchgunSkin",
+    "standingCost": 15000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Dax/SumpDaxBowSkin",
+    "standingCost": 10000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Horse/SumpDaxHorseHelmet",
+    "standingCost": 25000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Dax/SumpDaxTeshinGlaiveSkin",
+    "standingCost": 15000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Dax/SumpDaxHammerSkin",
+    "standingCost": 25000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Dax/SumpDaxKunaiSkin",
+    "standingCost": 7500,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Dax/SumpDaxLeverRifleSkin",
+    "standingCost": 10000,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Dax/SumpDaxKatanaSkin",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Horse/SumpDaxHorseSaddle",
+    "standingCost": 10000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Dax/SumpDaxMageStaffSkin",
+    "standingCost": 7500,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/GlaiveExcaliburMuralPoster",
+    "standingCost": 7500,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauHM/PhotoboothHMPeritaHub",
+    "standingCost": 50000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Signas/KigahSignaBlueprint",
+    "standingCost": 75000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauHM/PhotoboothPeritaHMFlora",
+    "standingCost": 50000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/ScleraTinterBlueprint",
+    "standingCost": 100000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/LandingCraftRecipes/GrineerShip/SkautPrimeBlueprint",
+    "standingCost": 100000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Horse/SumpOrokinHorseBodySkin",
+    "standingCost": 50000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/SumpScrawlPosterA",
+    "standingCost": 5000,
+    "requiredLevel": 1
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Armor/SumpDaxBruteArmour/SumpDaxBruteArmourA",
+    "standingCost": 15000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/SumpScrawlPosterC",
+    "standingCost": 5000,
+    "requiredLevel": 3
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/ArmourAttachments/SumpShawlBlueprint",
+    "standingCost": 25000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Signas/SumpDaxSignaBlueprint",
+    "standingCost": 50000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/SumpScrawlPosterB",
+    "standingCost": 5000,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Recipes/Syandanas/SumpDoubleWarbannerSyandanaBlueprint",
+    "standingCost": 75000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauHM/PhotoboothHMPeritaBoss",
+    "standingCost": 50000,
+    "requiredLevel": 4
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/ShipDecos/GlaiveUrielMuralPoster",
+    "standingCost": 7500,
+    "requiredLevel": 2
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Upgrades/Skins/Effects/LushEphemera",
+    "standingCost": 75000,
+    "requiredLevel": 5
+   },
+   {
+    "storeItem": "/Lotus/StoreItems/Types/Items/PhotoBooth/TauHM/PhotoboothHMPeritaCannon",
+    "standingCost": 50000,
+    "requiredLevel": 3
+   }
+  ]
+ }
+}

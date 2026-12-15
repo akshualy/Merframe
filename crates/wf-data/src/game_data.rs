@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::bounty::BountyTables;
 use crate::error::{DataError, Result};
-use crate::item::{Component, Item, ItemRecord, Rarity};
+use crate::item::{Component, Drop, Item, ItemRecord, Rarity};
 use crate::nightwave::NightwaveActs;
 use crate::relic::{Refinement, Relic, parse_relics};
 use crate::riven::RivenData;
@@ -149,6 +149,22 @@ impl GameData {
 
     pub fn nightwave_acts(&self) -> &NightwaveActs {
         &self.nightwave_acts
+    }
+
+    #[must_use]
+    pub fn with_missing_component_drops(mut self, drops: &HashMap<String, Vec<Drop>>) -> Self {
+        let without_drops = self
+            .items
+            .iter_mut()
+            .flat_map(|item| item.components.iter_mut().flatten())
+            .filter(|component| component.drops.as_ref().is_none_or(Vec::is_empty));
+        for component in without_drops {
+            if let Some(known) = drops.get(&component.unique_name) {
+                component.drops = Some(known.clone());
+            }
+        }
+
+        self
     }
 
     #[must_use]
@@ -446,6 +462,31 @@ mod tests {
         assert_eq!(cell.image_name.as_deref(), Some("cell.png"));
         assert_eq!(cell.drops.as_ref().map(Vec::len), Some(1));
         assert_eq!(cell.drops.as_ref().unwrap()[0].chance, None);
+    }
+
+    #[test]
+    fn missing_component_drops() {
+        const BLUEPRINT: &str = "/Lotus/Types/Recipes/WarframeRecipes/ExcaliburBlueprint";
+        const CHASSIS: &str = "/Lotus/Types/Recipes/WarframeRecipes/ExcaliburChassisComponent";
+        let known: Vec<Drop> = serde_json::from_str(
+            r#"[{"location":"Fornax/Manifold 90-BF (Level 55 - 60 Bounty)",
+                 "type":"Excalibur Blueprint","chance":13.16,"rarity":"Uncommon"}]"#,
+        )
+        .unwrap();
+        let data = fixture().with_missing_component_drops(&HashMap::from([
+            (BLUEPRINT.to_owned(), known.clone()),
+            (CHASSIS.to_owned(), known),
+        ]));
+
+        let location = |unique_name: &str| {
+            let (_, component) = data.component_by_unique_name(unique_name).unwrap();
+            component.drops.as_ref().unwrap()[0].location.clone()
+        };
+        assert_eq!(
+            location(BLUEPRINT),
+            "Fornax/Manifold 90-BF (Level 55 - 60 Bounty)"
+        );
+        assert_ne!(location(CHASSIS), location(BLUEPRINT));
     }
 
     #[test]

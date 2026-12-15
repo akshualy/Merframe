@@ -27,6 +27,8 @@ pub(crate) use naming::{
 };
 
 pub(crate) const OUBLIETTE_KEY: &str = "/Lotus/Types/Keys/Nightwave/GlassmakerBossFightKey";
+const HONORIA_TITLES: &str = "/Lotus/Types/Items/Titles/";
+const HONORIA_IMAGE: &str = "game/honoria.png";
 pub(crate) const LEGENDARY_CORE: &str = "/Lotus/Upgrades/Mods/Fusers/LegendaryModFuser";
 
 const FOUNDERS_PRIMES: [&str; 3] = ["Excalibur Prime", "Lato Prime", "Skana Prime"];
@@ -190,7 +192,10 @@ impl ItemRecord {
         } else {
             name
         };
-        Self::new(unique_name, name, None, ItemKind::Other)
+        let image_name = unique_name
+            .starts_with(HONORIA_TITLES)
+            .then(|| HONORIA_IMAGE.to_owned());
+        Self::new(unique_name, name, image_name, ItemKind::Other)
     }
 
     fn of(item: &Item, kind: ItemKind) -> Self {
@@ -800,6 +805,15 @@ mod tests {
         assert_eq!(core.name, "Legendary Core");
         assert_eq!(core.market_slug.as_deref(), Some("legendary_fusion_core"));
         assert_eq!(core.image_name.as_deref(), Some("game/legendary-core.png"));
+    }
+
+    #[test]
+    fn honoria_titles() {
+        let table = ItemTable::build(&fixtures::upgrade_catalog());
+        let title = table.resolve("/Lotus/Types/Items/Titles/LoungeTitle");
+
+        assert_eq!(title.name, "Larynde's Front Row Honoria");
+        assert_eq!(title.image_name.as_deref(), Some("game/honoria.png"));
     }
 
     #[test]

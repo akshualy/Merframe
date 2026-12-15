@@ -1,7 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Amount } from "@/components/currency";
-import { ItemImage } from "@/components/item-image";
 import { Section, Surface } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Hint } from "@/components/ui/hint";
@@ -21,6 +20,7 @@ import type {
   SyndicatesTab,
 } from "@/types";
 import { ResetChecklistCountdown } from "./reset-countdown";
+import { SyndicateNeededItemLabel } from "./syndicate-needed-item";
 import { SyndicateOffers, useSyndicateOffers } from "./syndicate-offers";
 import { ResetChecklistTile } from "./tiles";
 
@@ -94,9 +94,10 @@ function SyndicateRankUpRequirements({ next }: { next: SyndicateRankUp }) {
             </li>
           )}
           {next.items.map((item) => (
-            <li key={item.name} className="flex items-center gap-1">
-              <ItemImage imageName={item.image_name} size={16} />
-              {item.name} {num(item.owned)}/{num(item.needed)}
+            <li key={item.name}>
+              <SyndicateNeededItemLabel item={item}>
+                {item.name} {num(item.owned)}/{num(item.needed)}
+              </SyndicateNeededItemLabel>
             </li>
           ))}
         </ul>
