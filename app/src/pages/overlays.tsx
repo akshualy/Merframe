@@ -345,6 +345,8 @@ export function OverlaysPage() {
         <Focused trigger={recommendation ? overlays.recommendation : null}>
           <RecommendationSlot
             trigger={recommendation ? overlays.recommendation : null}
+            refinement={overlays.overlay_recommendation_refinement}
+            limit={overlays.overlay_recommendation_count}
           />
         </Focused>
       </Section>

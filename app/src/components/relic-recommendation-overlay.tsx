@@ -5,7 +5,7 @@ import { GameIcon, relicTierIcon } from "@/components/game-icon";
 import { EmptyNote } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Hint } from "@/components/ui/hint";
-import { counted, percent, plat } from "@/lib/format";
+import { counted, num, percent, plat } from "@/lib/format";
 import {
   highestOwnedRefinement,
   matchesRelicFilters,
@@ -88,6 +88,7 @@ export function RelicRecommendationOverlay({
   plans,
   refinement,
   limit,
+  voidTraces,
   filters,
   squadSize,
   compact = false,
@@ -96,6 +97,7 @@ export function RelicRecommendationOverlay({
   plans: RelicPlan[];
   refinement: RecommendationRefinement;
   limit: number;
+  voidTraces: number | null;
   filters: RelicFilters | null;
   squadSize: number;
   compact?: boolean;
@@ -115,11 +117,18 @@ export function RelicRecommendationOverlay({
 
   return (
     <div className={cn("flex flex-col", compact ? "gap-1" : "gap-2")}>
-      <Hint>
-        Values at{" "}
-        <span className={refinementTone(valuedWord)}>{valuedWord}</span>,{" "}
-        {counted(squadSize, "player")} with this relic
-      </Hint>
+      <div className="flex items-center justify-between gap-2">
+        <Hint>
+          Values at{" "}
+          <span className={refinementTone(valuedWord)}>{valuedWord}</span>,{" "}
+          {counted(squadSize, "player")} with this relic
+        </Hint>
+        {voidTraces !== null && (
+          <Amount currency="void-traces" className="shrink-0 text-xs">
+            {num(voidTraces)}
+          </Amount>
+        )}
+      </div>
       <ul className={cn("flex flex-col", compact ? "gap-1" : "gap-2")}>
         {recommendedRows.map((row) => (
           <li

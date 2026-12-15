@@ -1,13 +1,14 @@
 use wf_mem::MemoryReader;
 
 use crate::equip::MANAGER_SCRIPT;
-use crate::lua::{LuaState, LuaTable};
+use crate::lua::{LuaState, LuaTable, LuaValue};
 use crate::shape::ScreenScript;
 
 const CATEGORIES: &str = "mUnfilteredCategories";
 const CATEGORY: &str = "Category";
 const ELEMENTS: &str = "mUnfilteredElements";
 const FULL_NAME: &str = "FullName";
+const SELECTED_CALLBACK: &str = "mOnSelectedCallback";
 const RELIC_PREFIX: &str = "/Lotus/Types/Game/Projections/T";
 const ERAS: [&str; 5] = ["VoidT1", "VoidT2", "VoidT3", "VoidT4", "VoidT5"];
 pub const RELIC_SELECT_SCRIPT: ScreenScript = ScreenScript {
@@ -62,12 +63,37 @@ fn screen_of<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<Rel
     }
 }
 
-pub fn relic_screen<R: MemoryReader + ?Sized>(reader: &R, state: &LuaState) -> Option<RelicScreen> {
-    state
-        .cached_script(reader, MANAGER_SCRIPT, &mut None)?
-        .locals(reader)
+fn void_traces<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<u32> {
+    grid.field(reader, SELECTED_CALLBACK)?
+        .function()?
+        .upvalues(reader)
         .into_iter()
-        .find_map(|grid| screen_of(reader, grid))
+        .rfind(|upvalue| matches!(upvalue, LuaValue::Number(_)))?
+        .whole()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RelicSelectScreen {
+    pub offered: Option<RelicScreen>,
+    pub void_traces: Option<u32>,
+}
+
+impl RelicSelectScreen {
+    pub fn read<R: MemoryReader + ?Sized>(
+        reader: &R,
+        state: &LuaState,
+        script: &mut Option<LuaTable>,
+    ) -> Option<Self> {
+        let grid = state
+            .cached_script(reader, MANAGER_SCRIPT, script)?
+            .locals(reader)
+            .into_iter()
+            .find(|local| local.field(reader, CATEGORIES).is_some())?;
+        Some(Self {
+            offered: screen_of(reader, grid),
+            void_traces: void_traces(reader, grid),
+        })
+    }
 }
 
 #[cfg(test)]
@@ -106,7 +132,15 @@ mod tests {
 
     fn scan(categories: &[u8], relics: &[&str]) -> Option<RelicScreen> {
         let reader = game(categories, relics);
-        relic_screen(&reader, &located(&reader))
+        offered(&reader)
+    }
+
+    fn offered(reader: &FakeReader) -> Option<RelicScreen> {
+        RelicSelectScreen::read(reader, &located(reader), &mut None)?.offered
+    }
+
+    fn traces(reader: &FakeReader) -> Option<u32> {
+        RelicSelectScreen::read(reader, &located(reader), &mut None)?.void_traces
     }
 
     const MESO: &str = "/Lotus/Types/Game/Projections/T2VoidProjectionVorunaPrimeCGold";
@@ -152,8 +186,28 @@ mod tests {
     }
 
     #[test]
+    fn void_traces_last_number_upvalue() {
+        let of = |numbers: &[f32]| {
+            let reader = Heap::with_scripts(|heap| {
+                let categories = heap.list(&[]);
+                let fields = [
+                    heap.table_field(CATEGORIES, categories),
+                    heap.numbers_function_field(SELECTED_CALLBACK, numbers),
+                ];
+                let grid = heap.table(&fields);
+                let confirm = heap.function_field(MANAGER_SCRIPT, &[grid]);
+                vec![heap.table(&[confirm])]
+            });
+            traces(&reader)
+        };
+        assert_eq!(of(&[8123.25, 2.0, 430.0]), Some(430));
+        assert_eq!(of(&[]), None);
+        assert_eq!(traces(&game(&[1], &[MESO])), None);
+    }
+
+    #[test]
     fn no_relic_screen() {
         let reader = Heap::with_scripts(|heap| vec![heap.table(&[])]);
-        assert_eq!(relic_screen(&reader, &located(&reader)), None);
+        assert_eq!(offered(&reader), None);
     }
 }

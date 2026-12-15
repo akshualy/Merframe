@@ -76,6 +76,7 @@ const COLOURED_GLYPHS = [
   "platinum",
   "credits",
   "ducats",
+  "void-traces",
 ] as const;
 
 export type GameIconName =

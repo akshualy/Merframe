@@ -556,6 +556,14 @@ pub(crate) mod tests {
             self.closure_field(name, &[(u64::from(flag), BOOLEAN_TAG)])
         }
 
+        pub(crate) fn numbers_function_field(&mut self, name: &str, numbers: &[f32]) -> Field {
+            let upvalues: Vec<(u64, u32)> = numbers
+                .iter()
+                .map(|number| (u64::from(number.to_bits()), NUMBER_TAG))
+                .collect();
+            self.closure_field(name, &upvalues)
+        }
+
         fn closure_field(&mut self, name: &str, upvalues: &[(u64, u32)]) -> Field {
             let at = self.take(0x20 + upvalues.len() * NODE_KEY);
             self.bytes[at] = u8::try_from(FUNCTION_TAG).unwrap();

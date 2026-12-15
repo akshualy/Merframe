@@ -193,6 +193,10 @@ impl Core {
         self.account.as_ref().map(|account| &account.inventory)
     }
 
+    pub fn void_traces(&self) -> Option<i64> {
+        self.inventory().map(relic_planner::void_traces)
+    }
+
     pub fn world_offer_ownership(&self, unique_name: &str) -> Option<WorldOfferOwnership> {
         self.account
             .as_ref()

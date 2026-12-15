@@ -5,9 +5,8 @@ use chrono::Utc;
 use tauri::{AppHandle, Runtime};
 use wf_core::{Ducatering, ItemSummary, PendingRoll};
 
-use super::relic::recommendation_trigger;
 use super::riven::show_riven;
-use super::{Kind, enabled, hide, on_ducatering, show, show_rewards};
+use super::{Kind, RecommendationTrigger, enabled, hide, on_ducatering, show, show_rewards};
 use crate::state::{AppState, lock, read};
 
 pub fn toggle_preview<R: Runtime>(
@@ -48,9 +47,14 @@ fn show_sample<R: Runtime>(
             show_rewards(app, state, None, screen);
         }
         Kind::RelicRecommendation => {
-            let trigger = recommendation_trigger(&read(&state.settings), None);
+            let void_traces = lock(&state.core)
+                .void_traces()
+                .and_then(|traces| u32::try_from(traces).ok());
             show(app, state, kind, |slots| {
-                slots.recommendation = Some(trigger);
+                slots.recommendation = Some(RecommendationTrigger {
+                    tier: None,
+                    void_traces,
+                });
             });
         }
         Kind::Riven => {
