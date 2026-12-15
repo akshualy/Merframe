@@ -11,7 +11,11 @@ export function SyndicateNeededItemLabel({
 }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <ItemImage imageName={item.image_name} size={16} />
+      <ItemImage
+        imageName={item.image_name}
+        size={16}
+        className="bg-transparent"
+      />
       {children}
     </span>
   );
