@@ -62,6 +62,13 @@ pub enum LuaValue {
 }
 
 impl LuaValue {
+    pub fn boolean(self) -> Option<bool> {
+        match self {
+            Self::Boolean(flag) => Some(flag),
+            _ => None,
+        }
+    }
+
     pub fn text(self) -> Option<String> {
         match self {
             Self::Text(text) => Some(text),
@@ -533,11 +540,23 @@ pub(crate) mod tests {
             address(at)
         }
 
-        pub(crate) fn list(&mut self, items: &[u64]) -> u64 {
+        fn array(&mut self, items: &[(u64, u32)]) -> u64 {
             let at = self.take(TABLE_HEADER);
-            let items: Vec<(u64, u32)> = items.iter().map(|item| (*item, TABLE_TAG)).collect();
-            self.table_at(at, &[], &items);
+            self.table_at(at, &[], items);
             address(at)
+        }
+
+        pub(crate) fn list(&mut self, items: &[u64]) -> u64 {
+            let items: Vec<(u64, u32)> = items.iter().map(|item| (*item, TABLE_TAG)).collect();
+            self.array(&items)
+        }
+
+        pub(crate) fn number_list(&mut self, numbers: &[f32]) -> u64 {
+            let items: Vec<(u64, u32)> = numbers
+                .iter()
+                .map(|number| (u64::from(number.to_bits()), NUMBER_TAG))
+                .collect();
+            self.array(&items)
         }
 
         pub(crate) fn grid(&mut self, elements_key: &str, elements: &[u64]) -> u64 {
