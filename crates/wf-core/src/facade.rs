@@ -33,6 +33,7 @@ use crate::identity::{ItemKind, ItemRecord, ItemTable};
 use crate::inventory_view::{self, InventoryTab, ItemSummary};
 use crate::listings::MarketListings;
 use crate::mastery::{self, MasteryOptions, MasteryTab};
+use crate::portau_session::SyncedChips;
 use crate::prices::PriceSource;
 use crate::relic_planner::{self, MissingPart, RelicPlan, RelicSource, RewardScreen};
 use crate::reset_checklist::{
@@ -47,6 +48,8 @@ use crate::store::{Snapshot, StatPoint, Store, TimeRange};
 use crate::syndicates::{self, SyndicatesTab};
 use crate::trade::{Trade, player_name};
 use crate::view::View;
+
+const CHIPS: &str = "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
@@ -97,6 +100,7 @@ pub struct Core {
     arbitrations: Option<LoadedArbitrationForecast>,
     riven_data: Option<RivenData>,
     latest_snapshot: Option<Snapshot>,
+    inventory_at: Option<DateTime<Utc>>,
     synced_vitus: Option<u32>,
     own_relic_reward: Option<String>,
     reward_screen_recorded: bool,
@@ -132,6 +136,7 @@ impl Core {
             arbitrations: None,
             riven_data: None,
             latest_snapshot: None,
+            inventory_at: None,
             synced_vitus: None,
             own_relic_reward: None,
             reward_screen_recorded: false,
@@ -197,6 +202,13 @@ impl Core {
         self.inventory().map(relic_planner::void_traces)
     }
 
+    pub fn synced_chips(&self) -> Option<SyncedChips> {
+        Some(SyncedChips {
+            count: self.inventory()?.counted(CHIPS),
+            at: self.inventory_at?,
+        })
+    }
+
     pub fn world_offer_ownership(&self, unique_name: &str) -> Option<WorldOfferOwnership> {
         self.account
             .as_ref()
@@ -230,6 +242,7 @@ impl Core {
             "Snapshot restored as the current inventory"
         );
         self.latest_snapshot = Some(snapshot.clone());
+        self.inventory_at = Some(snapshot.taken_at);
         self.adopt_inventory(inventory);
         Ok(Some(snapshot))
     }
@@ -273,6 +286,7 @@ impl Core {
         }
         tracing::info!(snapshot = id.0, changes, "Inventory ingested");
         self.latest_snapshot = self.store.snapshot(id)?;
+        self.inventory_at = Some(now);
         let events = events::inventory_events(&inventory, changes);
         self.adopt_inventory(inventory);
         Ok(events)
