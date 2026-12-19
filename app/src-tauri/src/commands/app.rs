@@ -184,6 +184,9 @@ pub async fn settings_set<R: Runtime>(
     if previous.alerts != settings.alerts {
         runtime::emit(&app, AppEvent::WorldStateUpdated);
     }
+    if previous.tray_icon_style != settings.tray_icon_style {
+        tray::set_icon_style(&app, settings.tray_icon_style);
+    }
     overlay::apply_from(&app, &state);
     runtime::start(&app, &state);
     app.state::<EventFeed>().configure(settings.event_feed);

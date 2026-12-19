@@ -276,6 +276,7 @@ export type * from "./TradeCategory";
 export type * from "./TradeItem";
 export type * from "./TradedTotal";
 export type * from "./TraderStatus";
+export type * from "./TrayIconStyle";
 export type * from "./UpgradePrices";
 export type * from "./User";
 export type * from "./UserStatus";
