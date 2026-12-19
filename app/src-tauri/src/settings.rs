@@ -137,6 +137,16 @@ pub enum WindowCloseBehavior {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
+pub enum TrayIconStyle {
+    #[default]
+    Color,
+    White,
+    Black,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
 pub enum RecommendationRefinement {
     #[default]
     Radiant,
@@ -181,6 +191,7 @@ pub struct Settings {
     pub text_size: TextSize,
     pub motion: Motion,
     pub window_close_behavior: WindowCloseBehavior,
+    pub tray_icon_style: TrayIconStyle,
     #[serde(flatten)]
     pub event_feed: EventFeedSettings,
     #[serde(flatten)]
@@ -587,6 +598,7 @@ impl Default for Settings {
             text_size: TextSize::default(),
             motion: Motion::default(),
             window_close_behavior: WindowCloseBehavior::default(),
+            tray_icon_style: TrayIconStyle::default(),
             event_feed: EventFeedSettings::default(),
             reset_checklist: ResetChecklistSettings::default(),
             sidebar: SidebarSettings::default(),

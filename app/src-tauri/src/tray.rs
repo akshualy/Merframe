@@ -1,5 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use tauri::image::Image;
 use tauri::menu::{Menu, MenuEvent, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, CloseRequestApi, Manager, Runtime, Window};
@@ -9,7 +10,7 @@ use crate::MAIN_WINDOW;
 #[cfg(target_os = "linux")]
 use crate::overlay::gdk_uses_x11;
 use crate::runtime::{self, APP_TITLE, AppEvent};
-use crate::settings::{FirstStartDisclosure, WindowCloseBehavior};
+use crate::settings::{FirstStartDisclosure, TrayIconStyle, WindowCloseBehavior};
 use crate::state::{AppStateCell, read};
 
 const TRAY_ID: &str = "main";
@@ -111,11 +112,37 @@ fn build_icon<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<TrayIcon<R>> {
         .tooltip(APP_TITLE)
         .menu(&menu)
         .show_menu_on_left_click(false);
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
+    if let Some(icon) = icon_image(app, chosen_icon_style(app)) {
+        builder = builder.icon(icon);
     }
 
     builder.build(app)
+}
+
+fn chosen_icon_style<R: Runtime>(app: &AppHandle<R>) -> TrayIconStyle {
+    let cell = app.state::<AppStateCell>();
+    match cell.get() {
+        Some(Ok(state)) => read(&state.settings).tray_icon_style,
+        _ => TrayIconStyle::default(),
+    }
+}
+
+fn icon_image<R: Runtime>(app: &AppHandle<R>, style: TrayIconStyle) -> Option<Image<'_>> {
+    match style {
+        TrayIconStyle::Color => app.default_window_icon().cloned(),
+        TrayIconStyle::White => Some(tauri::include_image!("icons/tray-white.png")),
+        TrayIconStyle::Black => Some(tauri::include_image!("icons/tray-black.png")),
+    }
+}
+
+pub fn set_icon_style<R: Runtime>(app: &AppHandle<R>, style: TrayIconStyle) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+
+    if let Err(error) = tray.set_icon(icon_image(app, style)) {
+        warn!(%error, "Updating the tray icon style failed");
+    }
 }
 
 pub fn on_menu_event<R: Runtime>(app: &AppHandle<R>, event: &MenuEvent) {
