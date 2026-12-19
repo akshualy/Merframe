@@ -3,10 +3,11 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Runtime};
 use tracing::{debug, warn};
+use wf_core::PortauSession;
 use wf_mem::{GAME_PROCESS, MemError};
 
 use crate::runtime::{blocking, emit_status};
-use crate::state::{AppState, write};
+use crate::state::{AppState, lock, write};
 
 const PROCESS_POLL: Duration = Duration::from_secs(5);
 
@@ -38,10 +39,12 @@ pub(crate) async fn process_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppSt
                 "Game process changed"
             );
             emit_status(&app, &state);
+            *lock(&state.portau_session) = PortauSession::default();
             if found.is_some() {
                 state.rescan.notify_one();
             } else {
                 state.focus.forget();
+                state.open_screens.close_all();
             }
         }
         tokio::time::sleep(PROCESS_POLL).await;

@@ -11,9 +11,11 @@ use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::{Mutex as AsyncMutex, Notify, SetOnce, watch};
 use tracing::{info, warn};
 use wf_core::{
-    Catalog, Core, Ducatering, MarketWindow, PriceCache, PriceSource, Snapshot, Store, Turnover,
+    Catalog, Core, Ducatering, MarketWindow, PortauSession, PriceCache, PriceSource, Snapshot,
+    Store, Turnover,
 };
 use wf_data::load_or_fetch;
+use wf_log::Event as LogEvent;
 use wf_market::{Client, Platform, PriceTable};
 
 use crate::auctions::AuctionCache;
@@ -161,6 +163,32 @@ pub type Startup = std::result::Result<Arc<AppState>, String>;
 
 pub type AppStateCell = SetOnce<Startup>;
 
+#[derive(Default)]
+pub struct OpenGameScreens {
+    pub trade: watch::Sender<bool>,
+    pub kiosk: watch::Sender<bool>,
+    pub portau: watch::Sender<bool>,
+}
+
+impl OpenGameScreens {
+    pub fn follow(&self, event: &LogEvent) {
+        let (screen, visible) = match event {
+            LogEvent::TradeScreen { visible } => (&self.trade, *visible),
+            LogEvent::DucatKiosk { visible } => (&self.kiosk, *visible),
+            LogEvent::PortauMatch { visible } => (&self.portau, *visible),
+            LogEvent::PortauMove => (&self.portau, true),
+            _ => return,
+        };
+        screen.send_replace(visible);
+    }
+
+    pub fn close_all(&self) {
+        for screen in [&self.trade, &self.kiosk, &self.portau] {
+            screen.send_replace(false);
+        }
+    }
+}
+
 pub struct AppState {
     pub core: Mutex<Core>,
     pub market: RwLock<Arc<Client>>,
@@ -180,8 +208,8 @@ pub struct AppState {
     pub capturing: AtomicBool,
     pub relic_picks: Mutex<HashMap<u64, String>>,
     pub watching_picker: AtomicBool,
-    pub trade_screen_open: watch::Sender<bool>,
-    pub kiosk_open: watch::Sender<bool>,
+    pub open_screens: OpenGameScreens,
+    pub portau_session: Mutex<PortauSession>,
     pub ducatering: watch::Sender<Option<Ducatering>>,
     pub prices_wake: Notify,
     pub arbitration_refresh_failed: AtomicBool,
@@ -315,8 +343,8 @@ impl AppState {
             capturing: AtomicBool::new(false),
             relic_picks: Mutex::new(HashMap::new()),
             watching_picker: AtomicBool::new(false),
-            trade_screen_open: watch::Sender::new(false),
-            kiosk_open: watch::Sender::new(false),
+            open_screens: OpenGameScreens::default(),
+            portau_session: Mutex::default(),
             ducatering: watch::Sender::new(None),
             prices_wake: Notify::new(),
             arbitration_refresh_failed: AtomicBool::new(false),

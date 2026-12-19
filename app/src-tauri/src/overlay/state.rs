@@ -1,5 +1,6 @@
 use serde::Serialize;
-use wf_core::{ArbitrationRun, DucateringProgress, RewardScreen, RivenRow};
+use wf_core::{ArbitrationRun, DucateringProgress, PortauResult, RewardScreen, RivenRow};
+use wf_portau::{PortauAdvice, PortauSuit};
 
 use super::{Kind, OverlayMonitor, window_shows};
 use crate::settings::{
@@ -37,6 +38,29 @@ pub struct NotificationTrigger {
     pub id: u64,
     pub title: String,
     pub body: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+pub struct PortauTrigger {
+    pub balance: Option<i64>,
+    pub earned: i64,
+    pub view: PortauMatchView,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum PortauMatchView {
+    HouseTurn,
+    Advised {
+        advice: PortauAdvice,
+        suit: Option<PortauSuit>,
+    },
+    Finished {
+        result: PortauResult,
+        change: Option<i64>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -78,6 +102,7 @@ pub struct OverlayState {
     pub ducatering: Option<DucateringProgress>,
     pub notification: Option<NotificationTrigger>,
     pub arbitration: Option<Box<ArbitrationRun>>,
+    pub portau: Option<PortauTrigger>,
     pub preview: Option<Kind>,
     pub broken: Vec<Kind>,
     pub monitors: Vec<OverlayMonitor>,
@@ -102,6 +127,7 @@ impl Default for OverlayState {
             ducatering: None,
             notification: None,
             arbitration: None,
+            portau: None,
             preview: None,
             broken: Vec::new(),
             monitors: Vec::new(),
@@ -128,6 +154,7 @@ impl OverlayState {
             Kind::Ducatering => self.ducatering.is_some(),
             Kind::Notification => self.notification.is_some(),
             Kind::ArbitrationLive => self.arbitration.is_some(),
+            Kind::Portau => self.portau.is_some(),
         }
     }
 
@@ -148,6 +175,7 @@ impl OverlayState {
             Kind::Ducatering => self.ducatering = None,
             Kind::Notification => self.notification = None,
             Kind::ArbitrationLive => self.arbitration = None,
+            Kind::Portau => self.portau = None,
         }
     }
 }

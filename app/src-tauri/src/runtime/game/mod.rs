@@ -11,6 +11,7 @@ use crate::state::{AppState, lock};
 mod inventory;
 mod kiosk;
 mod log;
+mod portau;
 mod process;
 mod rewards;
 mod trade;
@@ -19,6 +20,7 @@ pub use inventory::acquire;
 pub(super) use inventory::inventory_task;
 pub(super) use kiosk::{ducatering_task, kiosk_task};
 pub(super) use log::log_task;
+pub(super) use portau::portau_task;
 pub(super) use process::process_task;
 pub(super) use trade::trade_task;
 
@@ -44,6 +46,15 @@ pub(crate) fn ticks(period: Duration) -> tokio::time::Interval {
     let mut tick = tokio::time::interval(period);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     tick
+}
+
+async fn opened(open: &mut watch::Receiver<bool>) -> bool {
+    while open.changed().await.is_ok() {
+        if *open.borrow_and_update() {
+            return true;
+        }
+    }
+    false
 }
 
 async fn still_open(open: &mut watch::Receiver<bool>, tick: &mut tokio::time::Interval) -> bool {

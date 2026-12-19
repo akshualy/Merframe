@@ -9,7 +9,7 @@ use wf_core::{ScannedTrade, ScannedTradeItem};
 use wf_mem::MemoryReader;
 use wf_scan::{LuaState, TradeScreen};
 
-use super::{core_events, still_open, ticks};
+use super::{core_events, opened, still_open, ticks};
 use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
 use crate::state::AppState;
 
@@ -36,11 +36,9 @@ fn scanned_trade(screen: TradeScreen) -> ScannedTrade {
 }
 
 pub(crate) async fn trade_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) {
-    let mut open = state.trade_screen_open.subscribe();
-    while open.changed().await.is_ok() {
-        if *open.borrow_and_update() {
-            watch_trade(&app, &state, &mut open).await;
-        }
+    let mut open = state.open_screens.trade.subscribe();
+    while opened(&mut open).await {
+        watch_trade(&app, &state, &mut open).await;
     }
 }
 

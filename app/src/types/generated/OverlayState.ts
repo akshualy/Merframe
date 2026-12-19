@@ -5,6 +5,7 @@ import type { Motion } from "./Motion";
 import type { NotificationTrigger } from "./NotificationTrigger";
 import type { OverlayKind } from "./OverlayKind";
 import type { OverlayMonitor } from "./OverlayMonitor";
+import type { PortauTrigger } from "./PortauTrigger";
 import type { RecommendationRefinement } from "./RecommendationRefinement";
 import type { RecommendationTrigger } from "./RecommendationTrigger";
 import type { RewardTrigger } from "./RewardTrigger";
@@ -12,4 +13,4 @@ import type { RivenOverlayRecommendation } from "./RivenOverlayRecommendation";
 import type { RivenTrigger } from "./RivenTrigger";
 import type { TextSize } from "./TextSize";
 
-export type OverlayState = { seq: number, reward: RewardTrigger | null, recommendation: RecommendationTrigger | null, riven: RivenTrigger | null, ducatering: DucateringProgress | null, notification: NotificationTrigger | null, arbitration: ArbitrationRun | null, preview: OverlayKind | null, broken: Array<OverlayKind>, monitors: Array<OverlayMonitor>, opacity: number, text_size: TextSize, motion: Motion, ducatering_clipboard: boolean, overlay_recommendation_refinement: RecommendationRefinement, overlay_recommendation_count: number, overlay_riven_recommendation: RivenOverlayRecommendation, overlay_riven_market_listings: boolean, overlay_riven_trash_price: boolean, overlay_riven_split: boolean, };
+export type OverlayState = { seq: number, reward: RewardTrigger | null, recommendation: RecommendationTrigger | null, riven: RivenTrigger | null, ducatering: DucateringProgress | null, notification: NotificationTrigger | null, arbitration: ArbitrationRun | null, portau: PortauTrigger | null, preview: OverlayKind | null, broken: Array<OverlayKind>, monitors: Array<OverlayMonitor>, opacity: number, text_size: TextSize, motion: Motion, ducatering_clipboard: boolean, overlay_recommendation_refinement: RecommendationRefinement, overlay_recommendation_count: number, overlay_riven_recommendation: RivenOverlayRecommendation, overlay_riven_market_listings: boolean, overlay_riven_trash_price: boolean, overlay_riven_split: boolean, };

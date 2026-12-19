@@ -9,7 +9,7 @@ use tracing::{debug, warn};
 use wf_core::{Ducatering, DucateringStep, ScannedKiosk, ScannedKioskItem};
 use wf_scan::DucatKiosk;
 
-use super::{still_open, ticks};
+use super::{opened, still_open, ticks};
 use crate::overlay;
 use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
 use crate::runtime::blocking;
@@ -65,11 +65,9 @@ fn step_ducatering<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, kiosk:
 }
 
 pub(crate) async fn kiosk_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) {
-    let mut open = state.kiosk_open.subscribe();
-    while open.changed().await.is_ok() {
-        if *open.borrow_and_update() {
-            watch_kiosk(&app, &state, &mut open).await;
-        }
+    let mut open = state.open_screens.kiosk.subscribe();
+    while opened(&mut open).await {
+        watch_kiosk(&app, &state, &mut open).await;
     }
 }
 

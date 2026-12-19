@@ -116,12 +116,7 @@ async fn handle_log_event<R: Runtime>(
     if matches!(event, LogEvent::RelicSelectScreenLoaded) {
         watch_relic_picker(state);
     }
-    if let LogEvent::TradeScreen { visible } = event {
-        state.trade_screen_open.send_replace(visible);
-    }
-    if let LogEvent::DucatKiosk { visible } = event {
-        state.kiosk_open.send_replace(visible);
-    }
+    state.open_screens.follow(&event);
     if matches!(event, LogEvent::DucatSale)
         && state
             .ducatering

@@ -18,6 +18,7 @@ use crate::state::{AppState, lock, read};
 mod arbitration;
 mod broken;
 mod game_screen;
+mod portau;
 mod preview;
 mod relic;
 mod riven;
@@ -31,6 +32,7 @@ pub use arbitration::{
 };
 use broken::{BrokenScreens, OverlayGameScreen, check_screen_script};
 pub use game_screen::OverlayMonitor;
+pub use portau::{advise_portau, on_portau, portau_trigger};
 pub use preview::toggle_preview;
 pub use riven::riven_item_type;
 #[cfg(target_os = "linux")]
@@ -45,12 +47,12 @@ use relic::scan_recommendation;
 use riven::{arm_station_answer, on_dialog_answer, show_linked_riven, show_station_selection};
 use screens::Screens;
 pub use state::{
-    NotificationTrigger, OverlayDisplay, OverlayState, RecommendationTrigger, RewardTrigger,
-    RivenTrigger,
+    NotificationTrigger, OverlayDisplay, OverlayState, PortauMatchView, PortauTrigger,
+    RecommendationTrigger, RewardTrigger, RivenTrigger,
 };
 use window::{open, park, place, retire, reveal, window_bounds};
 
-pub const KINDS: [Kind; 7] = [
+pub const KINDS: [Kind; 8] = [
     Kind::RelicReward,
     Kind::RelicRecommendation,
     Kind::Riven,
@@ -58,6 +60,7 @@ pub const KINDS: [Kind; 7] = [
     Kind::Ducatering,
     Kind::Notification,
     Kind::ArbitrationLive,
+    Kind::Portau,
 ];
 
 const NOTIFICATION_LIFETIME: Duration = Duration::from_millis(6500);
@@ -77,6 +80,7 @@ pub enum Kind {
     Ducatering,
     Notification,
     ArbitrationLive,
+    Portau,
 }
 
 impl Kind {
@@ -89,6 +93,7 @@ impl Kind {
             Self::Ducatering => "overlay-ducatering",
             Self::Notification => "overlay-notify",
             Self::ArbitrationLive => "overlay-arbitration",
+            Self::Portau => "overlay-portau",
         }
     }
 
@@ -112,6 +117,7 @@ impl Kind {
             Self::Ducatering => "index.html#/overlay/ducatering",
             Self::Notification => "index.html#/overlay/notify",
             Self::ArbitrationLive => "index.html#/overlay/arbitration",
+            Self::Portau => "index.html#/overlay/portau",
         }
     }
 
@@ -124,6 +130,7 @@ impl Kind {
             Self::Ducatering => "Merframe Ducatering",
             Self::Notification => "Merframe notification",
             Self::ArbitrationLive => "Merframe arbitration",
+            Self::Portau => "Merframe Portau",
         }
     }
 }
@@ -140,6 +147,7 @@ pub fn enabled(settings: &Settings, kind: Kind) -> bool {
             Kind::Ducatering => settings.overlays.ducatering.overlay_ducatering,
             Kind::Notification => settings.toasts.toasts_in_game,
             Kind::ArbitrationLive => settings.overlays.arbitration.overlay_arbitration,
+            Kind::Portau => settings.overlays.portau.overlay_portau,
         }
 }
 
@@ -174,6 +182,7 @@ fn placement_of(settings: &Settings, kind: Kind) -> OverlayPlacement {
         Kind::Ducatering => settings.overlays.ducatering.overlay_ducatering_placement,
         Kind::Notification => settings.toasts.toasts_in_game_position.into(),
         Kind::ArbitrationLive => settings.overlays.arbitration.overlay_arbitration_placement,
+        Kind::Portau => settings.overlays.portau.overlay_portau_placement,
     }
 }
 
@@ -309,6 +318,10 @@ pub fn on_log_event<R: Runtime>(
         }
         LogEvent::DucatKiosk { visible: true } => {
             check_screen_script(app, state, OverlayGameScreen::DucatKiosk);
+        }
+        LogEvent::PortauMatch { visible: true } => preload(app, state, Kind::Portau),
+        LogEvent::PortauMove => {
+            check_screen_script(app, state, OverlayGameScreen::PortauMatch);
         }
         LogEvent::WindowFocus { focused: true } => follow_game_screen(app, state),
         LogEvent::WindowFocus { focused: false } => follow_game_window(app, state),
@@ -763,7 +776,8 @@ mod tests {
                 "overlay-riven-offered",
                 "overlay-ducatering",
                 "overlay-notify",
-                "overlay-arbitration"
+                "overlay-arbitration",
+                "overlay-portau"
             ]
         );
         assert!(Kind::Notification.permanent());
