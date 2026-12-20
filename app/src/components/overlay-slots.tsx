@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { ArbitrationLiveOverlay } from "@/components/arbitration-live-overlay";
 import { DucateringOverlay } from "@/components/ducatering-overlay";
 import { EmptyNote } from "@/components/page";
+import { PortauOverlay } from "@/components/portau-overlay";
 import {
   RelicRecommendationOverlay,
   useOverlayFilters,
@@ -14,6 +15,7 @@ import { DEFAULT_SQUAD_SIZE } from "@/stores/preferences-store";
 import type {
   ArbitrationRun,
   DucateringProgress,
+  PortauTrigger,
   RecommendationRefinement,
   RecommendationTrigger,
   RewardTrigger,
@@ -188,4 +190,15 @@ export function DucateringSlot({
       compact={compact}
     />
   );
+}
+
+export function PortauSlot({ trigger }: { trigger: PortauTrigger | null }) {
+  if (!trigger) {
+    return (
+      <EmptyNote>
+        Play Portau against the House to see the best move on your turn.
+      </EmptyNote>
+    );
+  }
+  return <PortauOverlay trigger={trigger} />;
 }
