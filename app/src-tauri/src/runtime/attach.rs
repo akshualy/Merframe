@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use tracing::warn;
 use wf_mem::{MemoryReader, open_pid};
-use wf_scan::{LuaState, LuaTable};
+use wf_scan::LuaState;
 
 use super::blocking;
 use crate::state::{AppState, lock, read};
@@ -60,26 +60,25 @@ pub(crate) async fn attach_or_warn(
     }
 }
 
-pub(crate) async fn read_screen<T, F>(
+pub(crate) async fn read_screen<T, C, F>(
     task: &'static str,
     reader: &Arc<dyn MemoryReader>,
     lua: LuaState,
-    script: &mut Option<LuaTable>,
+    lookups: &mut C,
     read: F,
 ) -> Option<T>
 where
     T: Send + 'static,
-    F: FnOnce(&(dyn MemoryReader + 'static), &LuaState, &mut Option<LuaTable>) -> T
-        + Send
-        + 'static,
+    C: Copy + Send + 'static,
+    F: FnOnce(&(dyn MemoryReader + 'static), &LuaState, &mut C) -> T + Send + 'static,
 {
     let reader = Arc::clone(reader);
-    let mut cached = *script;
+    let mut cached = *lookups;
     let (value, resolved) = blocking(task, move || {
         let value = read(reader.as_ref(), &lua, &mut cached);
         (value, cached)
     })
     .await?;
-    *script = resolved;
+    *lookups = resolved;
     Some(value)
 }

@@ -43,6 +43,10 @@ pub enum Event {
         visible: bool,
     },
     DucatSale,
+    PortauMatch {
+        visible: bool,
+    },
+    PortauMove,
     ConfirmDialog {
         buttons: DialogButtons,
     },
@@ -151,6 +155,8 @@ impl Event {
             Self::TradeScreen { .. } => "TradeScreen",
             Self::DucatKiosk { .. } => "DucatKiosk",
             Self::DucatSale => "DucatSale",
+            Self::PortauMatch { .. } => "PortauMatch",
+            Self::PortauMove => "PortauMove",
             Self::ConfirmDialog { .. } => "ConfirmDialog",
             Self::DialogAnswered { .. } => "DialogAnswered",
             Self::ChatTabAdded { .. } => "ChatTabAdded",
@@ -328,6 +334,36 @@ fn relic_rewards(message: &str) -> Option<Event> {
     None
 }
 
+const PORTAU_MOVES: [&str; 5] = [
+    "PLAY_CARD",
+    "EXCHANGE_CARD",
+    "CARD_DRAW",
+    "DISCARD_CARD",
+    "SKIP_TURN",
+];
+
+fn portau_match(message: &str) -> Option<Event> {
+    if message == "Created /Lotus/Interface/TauPoker.swf" {
+        return Some(Event::PortauMatch { visible: true });
+    }
+    if message.contains(".lua: [MinigameMatchmaking] Shutdown") {
+        return Some(Event::PortauMatch { visible: false });
+    }
+
+    let text = ["TauPoker.lua: ", "NonDiegeticUITauPoker.lua: "]
+        .iter()
+        .find_map(|script| message.strip_prefix(script))?;
+    if text.starts_with("TauPoker: spawned") || text == "TauPoker: your turn is first" {
+        return Some(Event::PortauMatch { visible: true });
+    }
+
+    text.strip_prefix("Message: Out: ")
+        .or_else(|| text.strip_prefix("Message: In: "))
+        .and_then(|message| message.split_whitespace().next())
+        .filter(|name| PORTAU_MOVES.contains(name))
+        .map(|_| Event::PortauMove)
+}
+
 fn purchase_dialog(message: &str) -> Option<Event> {
     if let Some(captures) = PURCHASE_DIALOG_HUD_VIS.captures(message) {
         return captures[1]
@@ -382,6 +418,9 @@ pub fn classify(line: &LogLine) -> Option<Event> {
     }
     if message == "InventoryTest.lua: DBG: HudVis 0" {
         return Some(Event::DucatKiosk { visible: false });
+    }
+    if let Some(event) = portau_match(message) {
+        return Some(event);
     }
     if message.ends_with("Mission Succeeded") {
         return Some(Event::MissionSucceeded);
@@ -626,6 +665,43 @@ mod tests {
             None
         );
         assert_eq!(classify(&line("InventoryTest.lua: DBG: HudVis 1")), None);
+    }
+
+    #[test]
+    fn portau_match_visibility() {
+        for message in [
+            "Created /Lotus/Interface/TauPoker.swf",
+            "TauPoker.lua: TauPoker: spawned 13 slot hints",
+            "TauPoker.lua: TauPoker: your turn is first",
+        ] {
+            assert_eq!(
+                classify(&line(message)),
+                Some(Event::PortauMatch { visible: true }),
+                "{message}"
+            );
+        }
+        assert_eq!(
+            classify(&line(
+                "MatchResultTauPoker.lua: [MinigameMatchmaking] Shutdown (step nil)"
+            )),
+            Some(Event::PortauMatch { visible: false })
+        );
+        for message in [
+            "TauPoker.lua: Message: Out: PLAY_CARD",
+            "NonDiegeticUITauPoker.lua: Message: In: EXCHANGE_CARD",
+        ] {
+            assert_eq!(
+                classify(&line(message)),
+                Some(Event::PortauMove),
+                "{message}"
+            );
+        }
+        for message in [
+            "TauPoker.lua: Message: Out: OPPONENT_CARD_HOVER card: 7 slot: 7",
+            "Created /Lotus/Interface/NonDiegeticUITauPoker.swf",
+        ] {
+            assert_eq!(classify(&line(message)), None, "{message}");
+        }
     }
 
     #[test]

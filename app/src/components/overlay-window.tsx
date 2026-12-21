@@ -7,6 +7,7 @@ import {
 import {
   ArbitrationLiveSlot,
   DucateringSlot,
+  PortauSlot,
   RecommendationSlot,
   RewardSlot,
   RivenSlot,
@@ -173,6 +174,16 @@ export function OverlayWindow() {
             overlays.arbitration && (
               <OverlayFrame opacity={overlays.opacity} scroll={false}>
                 <ArbitrationLiveSlot trigger={overlays.arbitration} />
+              </OverlayFrame>
+            )
+          }
+        />
+        <Route
+          path="portau"
+          element={
+            overlays.portau && (
+              <OverlayFrame opacity={overlays.opacity} scroll={false}>
+                <PortauSlot trigger={overlays.portau} />
               </OverlayFrame>
             )
           }

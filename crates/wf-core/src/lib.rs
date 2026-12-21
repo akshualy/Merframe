@@ -16,6 +16,7 @@ mod inventory_view;
 mod listings;
 mod market_holdings;
 mod mastery;
+mod portau_session;
 mod prices;
 mod relic_planner;
 mod reset_checklist;
@@ -74,6 +75,7 @@ pub use mastery::{
     MasteryTab, RouteMember, StarChartNodeRequirement, StarChartNodeState, StarChartOpenNode,
     StarChartOpenRegion, StarChartOverview, StarChartRouteFilter,
 };
+pub use portau_session::{PortauResult, PortauSession, SyncedChips};
 pub use prices::{MarketWindow, PriceCache, PriceQuote, PriceSource, Prices, Turnover};
 pub use relic_planner::{
     AccountBalance, Best, DEFAULT_SQUAD_SIZE, DropLocation, IntactToRadiant, MissingPart,

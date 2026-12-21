@@ -3,13 +3,14 @@ import { GameIcon } from "@/components/game-icon";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Currency = "platinum" | "ducats" | "credits" | "void-traces";
+type Currency = "platinum" | "ducats" | "credits" | "void-traces" | "chips";
 
 const CURRENCIES: Record<Currency, { label: string; tone?: string }> = {
   platinum: { label: "Platinum", tone: "text-primary" },
   ducats: { label: "Ducats", tone: "text-accent" },
   credits: { label: "Credits" },
   "void-traces": { label: "Void Traces" },
+  chips: { label: "Chips" },
 };
 
 export function Amount({

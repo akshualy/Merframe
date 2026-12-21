@@ -68,6 +68,7 @@ wf-market = { path = "crates/wf-market" }
 wf-worldstate = { path = "crates/wf-worldstate" }
 wf-core = { path = "crates/wf-core" }
 wf-mongo = { path = "crates/wf-mongo" }
+wf-portau = { path = "crates/wf-portau" }
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
@@ -97,4 +98,7 @@ debug = false
 opt-level = 3
 
 [profile.dev.package.wf-mem]
+opt-level = 3
+
+[profile.dev.package.wf-portau]
 opt-level = 3

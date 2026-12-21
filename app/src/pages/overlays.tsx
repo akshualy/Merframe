@@ -6,6 +6,7 @@ import { OverlayMonitorSelect } from "@/components/overlay-monitor";
 import {
   ArbitrationLiveSlot,
   DucateringSlot,
+  PortauSlot,
   RecommendationSlot,
   RewardSlot,
   RivenSlot,
@@ -49,7 +50,8 @@ type PlacementSetting =
   | "overlay_relic_recommendation_placement"
   | "overlay_riven_placement"
   | "overlay_ducatering_placement"
-  | "overlay_arbitration_placement";
+  | "overlay_arbitration_placement"
+  | "overlay_portau_placement";
 
 const REFINEMENTS: { value: RecommendationRefinement; label: string }[] = [
   { value: "radiant", label: "Always Radiant" },
@@ -147,6 +149,7 @@ export function OverlaysPage() {
   const riven = master && settings.overlay_riven;
   const ducatering = master && settings.overlay_ducatering;
   const arbitration = master && settings.overlay_arbitration;
+  const portau = master && settings.overlay_portau;
 
   const actions = (
     kind: OverlayKind,
@@ -460,6 +463,29 @@ export function OverlaysPage() {
           <ArbitrationLiveSlot
             trigger={arbitration ? overlays.arbitration : null}
           />
+        </Focused>
+      </Section>
+
+      <Section
+        title="Portau"
+        controls={
+          <CardControls
+            name="portau"
+            broken={overlays.broken.includes("portau")}
+            enabled={settings.overlay_portau}
+            disabled={!master}
+            onEnabled={(enabled) => saveSettings({ overlay_portau: enabled })}
+          />
+        }
+        action={actions("portau", "overlay_portau_placement", portau)}
+        description={
+          portau
+            ? "Shown during a Portau match against the House: the best move on your turn and your chance to win. Never shown in matches against other players."
+            : OFF
+        }
+      >
+        <Focused trigger={portau ? overlays.portau : null}>
+          <PortauSlot trigger={portau ? overlays.portau : null} />
         </Focused>
       </Section>
     </Page>

@@ -9,7 +9,8 @@
     "overlay-riven-offered",
     "overlay-ducatering",
     "overlay-notify",
-    "overlay-arbitration"
+    "overlay-arbitration",
+    "overlay-portau"
   ],
   "permissions": ["core:default"]
 }

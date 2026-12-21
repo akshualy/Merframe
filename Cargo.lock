@@ -2660,6 +2660,7 @@ dependencies = [
  "wf-log",
  "wf-market",
  "wf-mem",
+ "wf-portau",
  "wf-scan",
  "wf-worldstate",
  "windows-sys 0.101.0",
@@ -6035,6 +6036,14 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "wf-portau"
+version = "1.1.1"
+dependencies = [
+ "serde",
+ "ts-rs",
 ]
 
 [[package]]

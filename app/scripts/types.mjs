@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, rmSync, writeFileSync } from "node:fs";
 
 const dir = "src/types/generated";
-const crates = ["wf-core", "wf-data", "wf-market", "wf-worldstate", "merframe"];
+const crates = ["wf-core", "wf-data", "wf-market", "wf-portau", "wf-worldstate", "merframe"];
 
 rmSync(dir, { recursive: true, force: true });
 execFileSync(

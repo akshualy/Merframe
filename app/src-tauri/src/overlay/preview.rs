@@ -5,6 +5,7 @@ use chrono::Utc;
 use tauri::{AppHandle, Runtime};
 use wf_core::{Ducatering, ItemSummary, PendingRoll};
 
+use super::portau::show_sample_portau;
 use super::riven::show_riven;
 use super::{Kind, RecommendationTrigger, enabled, hide, on_ducatering, show, show_rewards};
 use crate::state::{AppState, lock, read};
@@ -81,6 +82,7 @@ fn show_sample<R: Runtime>(
             };
             super::show_arbitration_run(app, state, Box::new(run));
         }
+        Kind::Portau => show_sample_portau(app, state),
     }
 
     Ok(())

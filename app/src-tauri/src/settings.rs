@@ -490,6 +490,8 @@ pub struct OverlaySettings {
     #[serde(flatten)]
     pub arbitration: ArbitrationOverlaySettings,
     #[serde(flatten)]
+    pub portau: PortauOverlaySettings,
+    #[serde(flatten)]
     pub riven: RivenOverlaySettings,
 }
 
@@ -527,6 +529,23 @@ impl Default for ArbitrationOverlaySettings {
         Self {
             overlay_arbitration: true,
             overlay_arbitration_placement: OverlayPlacement::TopRight,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct PortauOverlaySettings {
+    pub overlay_portau: bool,
+    pub overlay_portau_placement: OverlayPlacement,
+}
+
+impl Default for PortauOverlaySettings {
+    fn default() -> Self {
+        Self {
+            overlay_portau: true,
+            overlay_portau_placement: OverlayPlacement::TopRight,
         }
     }
 }
@@ -698,6 +717,7 @@ impl Default for OverlaySettings {
             overlay_account_balance: true,
             ducatering: DucateringSettings::default(),
             arbitration: ArbitrationOverlaySettings::default(),
+            portau: PortauOverlaySettings::default(),
             riven: RivenOverlaySettings::default(),
         }
     }

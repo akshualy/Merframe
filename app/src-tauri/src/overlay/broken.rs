@@ -21,6 +21,7 @@ pub(super) enum OverlayGameScreen {
     RivenStation,
     RivenDialog,
     DucatKiosk,
+    PortauMatch,
 }
 
 impl OverlayGameScreen {
@@ -30,6 +31,7 @@ impl OverlayGameScreen {
             Self::RelicSelect => Kind::RelicRecommendation,
             Self::RivenStation | Self::RivenDialog => Kind::Riven,
             Self::DucatKiosk => Kind::Ducatering,
+            Self::PortauMatch => Kind::Portau,
         }
     }
 
@@ -40,6 +42,7 @@ impl OverlayGameScreen {
             Self::RivenStation => &wf_scan::RIVEN_STATION_SCRIPT,
             Self::RivenDialog => &wf_scan::RIVEN_DIALOG_SCRIPT,
             Self::DucatKiosk => &wf_scan::DUCAT_KIOSK_SCRIPT,
+            Self::PortauMatch => &wf_scan::PORTAU_MATCH_SCRIPT,
         }
     }
 }
