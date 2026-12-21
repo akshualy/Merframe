@@ -38,17 +38,18 @@ mod linux {
         )
     }
 
-    fn colours_of(context: &gtk::StyleContext) -> anyhow::Result<GtkThemeColours> {
+    fn colours_of(named: impl Fn(&str) -> Option<gdk::RGBA>) -> anyhow::Result<GtkThemeColours> {
         let css = |colour: gdk::RGBA| colour.to_str().to_string();
-        let named = |name: &str| context.lookup_color(name);
-        let background =
-            named("theme_bg_color").context("The GTK theme has no background colour")?;
+        let preferred = |name, fallback| named(name).or_else(|| named(fallback));
+
+        let background = preferred("window_bg_color", "theme_bg_color")
+            .context("The GTK theme has no background colour")?;
         let selected = named("theme_selected_bg_color");
 
         Ok(GtkThemeColours {
             background: css(background),
-            foreground: named("theme_fg_color").map(css),
-            card: named("theme_base_color").map(css),
+            foreground: preferred("window_fg_color", "theme_fg_color").map(css),
+            card: preferred("card_bg_color", "theme_base_color").map(css),
             border: named("borders").map(css),
             muted_foreground: named("insensitive_fg_color").map(css),
             primary: selected.map(css),
@@ -65,7 +66,10 @@ mod linux {
             let colours = window
                 .gtk_window()
                 .map_err(anyhow::Error::from)
-                .and_then(|gtk_window| colours_of(&gtk_window.style_context()));
+                .and_then(|gtk_window| {
+                    let context = gtk_window.style_context();
+                    colours_of(|name| context.lookup_color(name))
+                });
             let _ = sender.send(colours);
         })?;
 
@@ -85,6 +89,26 @@ mod linux {
                 runtime::emit(&app, AppEvent::GtkThemeChanged);
             });
         }
+    }
+
+    #[test]
+    fn window_colours_override_gtk_defaults() {
+        let colours = colours_of(|name| match name {
+            "window_bg_color" => Some(gdk::RGBA::BLACK),
+            "window_fg_color" => Some(gdk::RGBA::BLUE),
+            "card_bg_color" => Some(gdk::RGBA::RED),
+            "theme_bg_color" | "theme_fg_color" | "theme_base_color" => Some(gdk::RGBA::WHITE),
+            _ => None,
+        })
+        .unwrap();
+
+        assert_eq!(colours.background, "rgb(0,0,0)");
+        assert_eq!(colours.card.as_deref(), Some("rgb(255,0,0)"));
+        assert_eq!(colours.foreground.as_deref(), Some("rgb(0,0,255)"));
+
+        let legacy =
+            colours_of(|name| (name == "theme_bg_color").then_some(gdk::RGBA::WHITE)).unwrap();
+        assert_eq!(legacy.background, "rgb(255,255,255)");
     }
 }
 
