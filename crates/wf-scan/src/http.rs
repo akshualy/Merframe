@@ -3,12 +3,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use memchr::memmem;
-use wf_mem::{GAME_PROCESS, MemoryReader, Region, read_u32_le, read_u64_le};
+use wf_mem::{MemoryReader, Region, read_u32_le, read_u64_le};
 
 use crate::Result;
-use crate::chunks::{read_region, to_usize};
 use crate::inventory::{InventoryBuffer, MAX_INVENTORY_BODY, accept};
-use crate::roots::{POINTER, heap_regions, image_data, in_heap, words};
+use crate::roots::{POINTER, heap_regions, image_data, in_heap, to_usize, words};
 
 const CLIENT_FIELDS: usize = 0xc0;
 const REQUESTS: usize = 0x18;
@@ -154,18 +153,16 @@ fn request_account_id<R: MemoryReader + ?Sized>(
 impl HttpClients {
     pub fn locate<R: MemoryReader + ?Sized>(reader: &R) -> Result<Option<Self>> {
         let regions = reader.regions()?;
-        let image = reader.module(GAME_PROCESS)?;
         let heap = heap_regions(&regions);
         let mut clients = Vec::new();
-        for region in image_data(&regions, &image) {
-            let data = read_region(reader, region)?;
-            for (at, object) in words(&data) {
+        for region in image_data(reader, &regions)? {
+            for (at, object) in words(&region.data) {
                 if !in_heap(&heap, object) {
                     continue;
                 }
                 if let Some(queues) = client_at(reader, &heap, object) {
                     clients.push(Client {
-                        slot: region.range.start + at as u64,
+                        slot: region.start + at as u64,
                         queues,
                     });
                 }

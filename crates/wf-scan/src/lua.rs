@@ -1,9 +1,8 @@
 use std::borrow::Cow;
 
-use wf_mem::{GAME_PROCESS, MemoryReader, Region, read_u32_le, read_u64_le};
+use wf_mem::{MemoryReader, Region, read_u32_le, read_u64_le};
 
 use crate::Result;
-use crate::chunks::read_region;
 use crate::roots::{POINTER, heap_regions, image_data, in_heap, words};
 
 const STRING_TAG: u8 = 6;
@@ -351,11 +350,9 @@ pub struct LuaState {
 impl LuaState {
     pub fn locate<R: MemoryReader + ?Sized>(reader: &R) -> Result<Option<Self>> {
         let regions = reader.regions()?;
-        let image = reader.module(GAME_PROCESS)?;
         let heap = heap_regions(&regions);
-        for region in image_data(&regions, &image) {
-            let data = read_region(reader, region)?;
-            let found = words(&data)
+        for region in image_data(reader, &regions)? {
+            let found = words(&region.data)
                 .filter(|(_, thread)| in_heap(&heap, *thread))
                 .find_map(|(_, thread)| Self::at(reader, &heap, thread));
             if found.is_some() {
