@@ -49,6 +49,16 @@ const ORDER_BULK_ACTIONS: Record<
     destructive: false,
     done: "set to the lowest price",
   },
+  underpriced: {
+    menuLabel: "Fix all underpriced",
+    needsPriceCheck: true,
+    title: "Fix the Underpriced Orders",
+    description: (count) =>
+      `${counted(count, "sell order is", "sell orders are")} further below the lowest price than your settings tolerate. Confirming will raise the price to the current lowest for that item. Overpriced orders and amounts stay as they are.`,
+    confirmLabel: "Fix Underpriced",
+    destructive: false,
+    done: "raised to the lowest price",
+  },
   amount_and_price: {
     menuLabel: "Fix pricing and amount issues",
     needsPriceCheck: true,
@@ -74,6 +84,7 @@ const ORDER_BULK_ACTIONS: Record<
 const ORDER_REPAIR_SCOPES: MarketOrderRepairScope[] = [
   "amount",
   "price",
+  "underpriced",
   "amount_and_price",
 ];
 
