@@ -406,6 +406,7 @@ export function OrdersTable({
   const bulkCounts: Record<OrderBulkAction, number> = {
     amount: rows.filter((row) => row.show_warning).length,
     price: rows.filter((row) => row.price_to_match !== null).length,
+    underpriced: rows.filter((row) => row.pricing === "underpriced").length,
     amount_and_price: rows.filter(
       (row) => row.show_warning || row.price_to_match !== null,
     ).length,

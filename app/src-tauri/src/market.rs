@@ -237,6 +237,7 @@ pub struct OrderRow {
 pub enum MarketOrderRepairScope {
     Amount,
     Price,
+    Underpriced,
     AmountAndPrice,
 }
 
@@ -245,8 +246,12 @@ impl MarketOrderRepairScope {
         matches!(self, Self::Amount | Self::AmountAndPrice)
     }
 
-    fn includes_price(self) -> bool {
-        matches!(self, Self::Price | Self::AmountAndPrice)
+    fn includes_price(self, pricing: Pricing) -> bool {
+        match self {
+            Self::Amount => false,
+            Self::Underpriced => pricing == Pricing::Underpriced,
+            Self::Price | Self::AmountAndPrice => true,
+        }
     }
 }
 
@@ -281,7 +286,10 @@ impl OrderRow {
         let quantity = (self.show_warning && scope.includes_amount())
             .then(|| u32::try_from(self.owned).ok())
             .flatten();
-        let platinum = self.price_to_match.filter(|_| scope.includes_price());
+        let platinum = self
+            .pricing
+            .filter(|pricing| scope.includes_price(*pricing))
+            .and(self.price_to_match);
 
         match (quantity, platinum) {
             (Some(0), _) => Some(MarketOrderRepair::Delete),
@@ -1103,7 +1111,7 @@ mod tests {
 
     #[test]
     fn order_repair() {
-        use MarketOrderRepairScope::{Amount, AmountAndPrice, Price};
+        use MarketOrderRepairScope::{Amount, AmountAndPrice, Price, Underpriced};
 
         let market = Market::new();
         let mut wanted = order("primed_continuity", 1, None);
@@ -1125,6 +1133,15 @@ mod tests {
             Some(MarketOrderRepair::Delete)
         );
         assert_eq!(short(0).repair(Price), patch(None, Some(120)));
+        assert_eq!(short(2).repair(Underpriced), None);
+
+        wanted.platinum = 107;
+        let underpriced = OrderRow {
+            show_warning: true,
+            owned: 2,
+            ..market.row(&wanted, true)
+        };
+        assert_eq!(underpriced.repair(Underpriced), patch(None, Some(120)));
 
         let unpriced = OrderRow {
             price_to_match: None,
