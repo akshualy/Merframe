@@ -7,15 +7,12 @@ use futures_util::StreamExt;
 use futures_util::pin_mut;
 use tauri::{AppHandle, Runtime};
 use tracing::{debug, warn};
-use wf_core::Ducatering;
 use wf_log::Event as LogEvent;
 
 use super::core_events;
-use super::inventory::capture;
-use super::rewards::{handle_reward_screen, watch_relic_picker};
 use crate::overlay;
 use crate::runtime::update_status;
-use crate::state::{AppState, lock, read};
+use crate::state::{AppState, read};
 
 pub(crate) async fn log_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) -> ! {
     let mut missing_reported = false;
@@ -103,43 +100,13 @@ async fn handle_log_event<R: Runtime>(
     event: LogEvent,
     at: f64,
 ) {
-    if let LogEvent::WindowFocus { focused } = &event {
-        state.focus.changed(*focused);
-    }
     overlay::on_log_event(app, state, &event, at);
-    if matches!(
-        event,
-        LogEvent::InventorySynced | LogEvent::InventoryCommitted
-    ) {
-        capture(app, state);
-    }
-    if matches!(event, LogEvent::RelicSelectScreenLoaded) {
-        watch_relic_picker(state);
-    }
-    state.open_screens.follow(&event);
-    if matches!(event, LogEvent::DucatSale)
-        && state
-            .ducatering
-            .send_if_modified(|run| run.as_mut().is_some_and(Ducatering::sold))
-    {
-        debug!("Ducatering sale recorded");
-    }
-    let scan_rewards = matches!(
-        event,
-        LogEvent::SquadRewardInfoComplete | LogEvent::RelicRewardsShown
-    );
+
     let handled = core_events(app, state, "log event", move |core| {
         core.handle_log_event(&event, Utc::now(), at)
     })
     .await;
     if let Err(error) = handled {
         warn!(%error, "Core rejected the log event");
-    }
-
-    let started = scan_rewards && lock(&state.core).start_reward_scan();
-    if started {
-        let app = app.clone();
-        let state = Arc::clone(state);
-        tauri::async_runtime::spawn(async move { handle_reward_screen(&app, &state).await });
     }
 }

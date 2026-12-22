@@ -21,7 +21,17 @@ const REWARD_PICK_GRACE: Duration = Duration::from_secs(1);
 const PICKER_LIFETIME: Duration = Duration::from_secs(600);
 const PICKER_GRACE: Duration = Duration::from_secs(2);
 
-pub(super) async fn handle_reward_screen<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
+pub(crate) fn scan_rewards<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
+    if !lock(&state.core).start_reward_scan() {
+        return;
+    }
+
+    let app = app.clone();
+    let state = Arc::clone(state);
+    tauri::async_runtime::spawn(async move { handle_reward_screen(&app, &state).await });
+}
+
+async fn handle_reward_screen<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
     let generation = lock(&state.core).reward_screen_generation();
     let Some(attached) = attach_or_warn(state, "Reward screen read from game memory failed").await
     else {
@@ -93,7 +103,7 @@ async fn watch_screen<T, F>(
     }
 }
 
-pub(super) fn watch_relic_picker(state: &Arc<AppState>) {
+pub(crate) fn watch_relic_picker(state: &Arc<AppState>) {
     if state.watching_picker.swap(true, Ordering::SeqCst) {
         return;
     }

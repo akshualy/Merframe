@@ -15,7 +15,6 @@ use wf_core::{
     Store, Turnover,
 };
 use wf_data::load_or_fetch;
-use wf_log::Event as LogEvent;
 use wf_market::{Client, Platform, PriceTable};
 
 use crate::auctions::AuctionCache;
@@ -171,17 +170,6 @@ pub struct OpenGameScreens {
 }
 
 impl OpenGameScreens {
-    pub fn follow(&self, event: &LogEvent) {
-        let (screen, visible) = match event {
-            LogEvent::TradeScreen { visible } => (&self.trade, *visible),
-            LogEvent::DucatKiosk { visible } => (&self.kiosk, *visible),
-            LogEvent::PortauMatch { visible } => (&self.portau, *visible),
-            LogEvent::PortauMove => (&self.portau, true),
-            _ => return,
-        };
-        screen.send_replace(visible);
-    }
-
     pub fn close_all(&self) {
         for screen in [&self.trade, &self.kiosk, &self.portau] {
             screen.send_replace(false);

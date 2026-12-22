@@ -20,6 +20,13 @@ pub(super) struct Screens {
 }
 
 impl Screens {
+    pub(super) fn game_closed(&mut self) {
+        *self = Self {
+            generation: self.generation,
+            ..Self::default()
+        };
+    }
+
     fn next_generation(&mut self) -> u64 {
         self.generation += 1;
         self.generation
@@ -319,6 +326,17 @@ mod tests {
         assert!(!reward.just_shown(1023.0));
         assert!(reward.screen_closed());
         assert!(reward.just_shown(1022.9));
+    }
+
+    #[test]
+    fn new_game_resets_screen_times() {
+        let mut screens = Screens::default();
+        let old = screens.relic_select_loaded(20.0).unwrap();
+        screens.game.console_opened(60.0);
+        screens.game_closed();
+
+        assert!(screens.relic_select_loaded(2.0).is_some());
+        assert!(!screens.recommendation_pending(old));
     }
 
     #[test]

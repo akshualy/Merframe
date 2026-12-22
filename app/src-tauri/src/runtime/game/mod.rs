@@ -17,11 +17,13 @@ mod rewards;
 mod trade;
 
 pub use inventory::acquire;
+pub(crate) use inventory::capture;
 pub(super) use inventory::inventory_task;
 pub(super) use kiosk::{ducatering_task, kiosk_task};
 pub(super) use log::log_task;
 pub(super) use portau::portau_task;
 pub(super) use process::process_task;
+pub(crate) use rewards::{scan_rewards, watch_relic_picker};
 pub(super) use trade::trade_task;
 
 async fn core_events<R, F>(
