@@ -186,9 +186,6 @@ fn placement_of(settings: &Settings, kind: Kind) -> OverlayPlacement {
 
 #[derive(Default)]
 pub struct Overlays {
-    station_script: Mutex<Option<wf_scan::LuaTable>>,
-    station_shared: Mutex<Option<wf_scan::LuaTable>>,
-    dialog_script: Mutex<Option<wf_scan::LuaTable>>,
     state: Mutex<OverlayState>,
     screens: Mutex<Screens>,
     broken_screens: Mutex<BrokenScreens>,
@@ -253,7 +250,7 @@ fn show_rewards<R: Runtime>(
 }
 
 fn lua_read<T>(
-    state: &Arc<AppState>,
+    state: &AppState,
     screen: impl FnOnce(&dyn wf_mem::MemoryReader, &wf_scan::LuaState) -> Option<T>,
 ) -> Option<T> {
     let attached = match runtime::attached_game(state) {

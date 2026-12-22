@@ -50,28 +50,20 @@ pub(crate) fn reward_count(reader: &dyn MemoryReader, element: LuaTable) -> u32 
         .unwrap_or(1)
 }
 
-pub(crate) fn reward_elements(
-    reader: &dyn MemoryReader,
-    state: &LuaState,
-    script: &mut Option<LuaTable>,
-) -> Vec<LuaTable> {
-    let Some(script) = state.cached_script(reader, REWARD_SCRIPT, script) else {
+pub(crate) fn reward_elements(reader: &dyn MemoryReader, state: &LuaState) -> Vec<LuaTable> {
+    let Some(script) = state.script_with(reader, REWARD_SCRIPT) else {
         return Vec::new();
     };
-    script
-        .locals(reader)
+    state
+        .locals(reader, script)
         .into_iter()
         .filter_map(|local| local.field(reader, ELEMENTS)?.table())
         .flat_map(|elements| elements.tables(reader))
         .collect()
 }
 
-pub fn reward_screen(
-    reader: &dyn MemoryReader,
-    state: &LuaState,
-    script: &mut Option<LuaTable>,
-) -> Vec<RewardTile> {
-    let mut tiles: Vec<RewardTile> = reward_elements(reader, state, script)
+pub fn reward_screen(reader: &dyn MemoryReader, state: &LuaState) -> Vec<RewardTile> {
+    let mut tiles: Vec<RewardTile> = reward_elements(reader, state)
         .into_iter()
         .filter_map(|element| tile(reader, element))
         .collect();

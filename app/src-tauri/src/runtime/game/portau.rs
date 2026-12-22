@@ -6,7 +6,7 @@ use tauri::{AppHandle, Runtime};
 use tokio::sync::watch;
 use wf_core::PortauResult;
 use wf_portau::{PortauCard, PortauPosition, PortauSuit};
-use wf_scan::{PortauMatch, PortauMatchLookups, PortauOutcome};
+use wf_scan::{PortauMatch, PortauOutcome};
 
 use super::{opened, still_open, ticks};
 use crate::overlay::{self, PortauMatchView};
@@ -74,23 +74,10 @@ impl SettledPortauMatch {
     }
 }
 
-struct PortauMatchReader {
-    attached: Attached,
-    lookups: PortauMatchLookups,
-}
-
-impl PortauMatchReader {
-    async fn read(&mut self) -> Option<PortauMatch> {
-        read_screen(
-            "read Portau match",
-            &self.attached.reader,
-            self.attached.lua,
-            &mut self.lookups,
-            PortauMatch::read,
-        )
+async fn read_match(game: &Attached) -> Option<PortauMatch> {
+    read_screen("read Portau match", game, PortauMatch::read)
         .await
         .flatten()
-    }
 }
 
 pub(crate) async fn portau_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) {
@@ -111,14 +98,10 @@ async fn watch_portau<R: Runtime>(
         return;
     };
 
-    let mut reader = PortauMatchReader {
-        attached,
-        lookups: PortauMatchLookups::default(),
-    };
     let mut matches = SettledPortauMatch::default();
     let mut tick = ticks(PORTAU_TICK);
     while still_open(open, &mut tick).await {
-        let game = reader.read().await;
+        let game = read_match(&attached).await;
         if let Some(game) = &game {
             count_chips(state, game);
         }
@@ -136,7 +119,7 @@ async fn watch_portau<R: Runtime>(
             Some(turn) => portau_view(state, &game, turn).await,
             None => None,
         };
-        if reader.read().await.as_ref() == Some(&game) {
+        if read_match(&attached).await.as_ref() == Some(&game) {
             let trigger = view.map(|view| overlay::portau_trigger(state, view));
             overlay::on_portau(app, state, trigger);
         } else {

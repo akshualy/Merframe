@@ -30,36 +30,21 @@ fn clip(reader: &dyn MemoryReader, cards: &[LuaTable], name: &str) -> Option<Str
     card.text(reader, FINGERPRINT)
 }
 
-fn cards(
-    reader: &dyn MemoryReader,
-    state: &LuaState,
-    script: &mut Option<LuaTable>,
-) -> Option<(String, Option<String>)> {
-    state
-        .cached_script(reader, STATION_SCRIPT, script)?
-        .locals(reader)
-        .into_iter()
-        .find_map(|cards| {
-            let cards = cards.tables(reader);
-            Some((
-                clip(reader, &cards, SHOWN_CLIP)?,
-                clip(reader, &cards, OFFERED_CLIP),
-            ))
-        })
+fn cards(reader: &dyn MemoryReader, state: &LuaState) -> Option<(String, Option<String>)> {
+    let script = state.script_with(reader, STATION_SCRIPT)?;
+    state.locals(reader, script).into_iter().find_map(|cards| {
+        let cards = cards.tables(reader);
+        Some((
+            clip(reader, &cards, SHOWN_CLIP)?,
+            clip(reader, &cards, OFFERED_CLIP),
+        ))
+    })
 }
 
 impl StationRiven {
-    pub fn read(
-        reader: &dyn MemoryReader,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-        shared: &mut Option<LuaTable>,
-    ) -> Option<Self> {
-        let (shown, offered) = cards(reader, state, script)?;
-        let choice = state
-            .cached_global_table(reader, CHOICE, shared)?
-            .field(reader, CHOICE)?
-            .table()?;
+    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
+        let (shown, offered) = cards(reader, state)?;
+        let choice = state.shared(reader, CHOICE)?.table()?;
         Some(Self {
             item_id: choice.text(reader, ITEM_ID)?,
             shown,
@@ -73,14 +58,6 @@ mod tests {
     use super::*;
     use crate::fake::FakeReader;
     use crate::lua::tests::{Heap, read_with};
-
-    fn read(
-        reader: &dyn MemoryReader,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-    ) -> Option<StationRiven> {
-        StationRiven::read(reader, state, script, &mut None)
-    }
 
     fn choice(heap: &mut Heap) {
         let choice = [
@@ -123,7 +100,7 @@ mod tests {
             ("Choice2", "{\"rerolls\":3,\"buffs\":[]}"),
         ]);
         assert_eq!(
-            read_with(&reader, read),
+            read_with(&reader, StationRiven::read),
             Some(StationRiven {
                 item_id: "67b8145f6fae460f420380bd".to_owned(),
                 shown: "{\"rerolls\":3}".to_owned(),
@@ -135,7 +112,7 @@ mod tests {
     #[test]
     fn selected_riven_uncycled() {
         let reader = station(&[("Choice1", "{\"rerolls\":2}")]);
-        let riven = read_with(&reader, read).unwrap();
+        let riven = read_with(&reader, StationRiven::read).unwrap();
         assert_eq!(riven.shown, "{\"rerolls\":2}");
         assert_eq!(riven.offered, None);
     }
@@ -149,6 +126,6 @@ mod tests {
             heap.shared.push(choice);
             vec![heap.table(&[])]
         });
-        assert_eq!(read_with(&reader, read), None);
+        assert_eq!(read_with(&reader, StationRiven::read), None);
     }
 }

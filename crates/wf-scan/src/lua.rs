@@ -1,9 +1,11 @@
 use std::borrow::Cow;
+use std::collections::BTreeMap;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use wf_mem::{MemoryReader, Region, read_u32_le, read_u64_le};
 
-use crate::Result;
 use crate::roots::{POINTER, heap_regions, image_data, in_heap, words};
+use crate::{Result, ScanError};
 
 const STRING_TAG: u8 = 6;
 const STRING_HEADER: usize = 24;
@@ -15,7 +17,7 @@ const TABLE_TAG: u32 = 7;
 const FUNCTION_TAG: u32 = 8;
 const USERDATA_TAG: u32 = 9;
 const THREAD_TAG: u8 = 10;
-const UPVALUE_TAG: u32 = 16;
+const BUFFER_TAG: u32 = 11;
 const KEY_TAG_MASK: u32 = 0xF;
 const USERDATA_LEN: usize = 4;
 const USERDATA_HEADER: usize = 0x10;
@@ -37,7 +39,8 @@ const CLOSURE_HEADER: usize = 8;
 const CLOSURE_SLOTS: u64 = 0x20;
 const CLOSURE_NATIVE: usize = 3;
 const CLOSURE_UPVALUES: usize = 4;
-const UPVALUE_SLOT: u64 = 8;
+const UPVALUE_SLOT: usize = 8;
+const CLOSED_SLOT: usize = 0x10;
 
 const THREAD_FIELDS: usize = 0x100;
 const GLOBAL_STATE_FIELDS: usize = 0x1000;
@@ -178,21 +181,25 @@ fn value(reader: &dyn MemoryReader, slot: &[u8]) -> Option<LuaValue> {
         TABLE_TAG => LuaValue::Table(LuaTable(payload)),
         FUNCTION_TAG => LuaValue::Function(LuaFunction(payload)),
         USERDATA_TAG => LuaValue::Userdata(payload),
-        UPVALUE_TAG => {
-            let slot = reader.read_u64(payload + UPVALUE_SLOT).ok()?;
-            return value(reader, &reader.read_vec(slot, NODE_KEY).ok()?);
-        }
         _ => LuaValue::Other,
     })
 }
 
-fn values(reader: &dyn MemoryReader, slots: &[u8]) -> Vec<LuaValue> {
+fn values(slots: &[u8], decode: impl Fn(&[u8]) -> Option<LuaValue>) -> Vec<LuaValue> {
     slots
         .as_chunks::<NODE_KEY>()
         .0
         .iter()
-        .filter_map(|slot| value(reader, slot))
+        .filter_map(|slot| decode(slot))
         .collect()
+}
+
+fn table_slot(slot: &[u8]) -> Option<LuaTable> {
+    if slot_tag(slot)? != TABLE_TAG {
+        return None;
+    }
+
+    read_u64_le(slot, 0).map(LuaTable)
 }
 
 fn key_tag(key: &[u8]) -> Option<u32> {
@@ -266,17 +273,10 @@ impl LuaTable {
             .collect()
     }
 
-    pub fn locals(self, reader: &dyn MemoryReader) -> Vec<LuaTable> {
-        let mut tables: Vec<LuaTable> = self
-            .nodes_holding(reader, FUNCTION_TAG)
-            .iter()
-            .filter_map(|node| read_u64_le(node, 0))
-            .flat_map(|function| LuaFunction(function).upvalues(reader))
-            .filter_map(LuaValue::table)
-            .collect();
-        tables.sort_unstable_by_key(|table| table.0);
-        tables.dedup();
-        tables
+    fn functions(self, reader: &dyn MemoryReader) -> impl Iterator<Item = LuaFunction> {
+        self.nodes_holding(reader, FUNCTION_TAG)
+            .into_iter()
+            .filter_map(|node| read_u64_le(&node, 0).map(LuaFunction))
     }
 
     pub fn items(self, reader: &dyn MemoryReader) -> Vec<LuaValue> {
@@ -289,7 +289,7 @@ impl LuaTable {
             .zip(read_u64_le(&header, TABLE_ARRAY))
             .and_then(|(size, array)| reader.read_vec(array, size * NODE_KEY).ok())
             .unwrap_or_default();
-        values(reader, &slots)
+        values(&slots, |slot| value(reader, slot))
     }
 
     pub fn tables(self, reader: &dyn MemoryReader) -> Vec<LuaTable> {
@@ -300,8 +300,48 @@ impl LuaTable {
     }
 }
 
+enum LuaUpvalue {
+    Closed([u8; NODE_KEY]),
+    Open(u64),
+}
+
+impl LuaUpvalue {
+    fn read(reader: &dyn MemoryReader, slot: &[u8]) -> Option<Self> {
+        let object = read_u64_le(slot, 0)?;
+        let mut cell = [0; CLOSED_SLOT + NODE_KEY];
+        reader.read_exact(object, &mut cell).ok()?;
+
+        if u32::from(cell[0]) != slot_tag(slot)? {
+            return None;
+        }
+
+        let address = read_u64_le(&cell, UPVALUE_SLOT)?;
+        if address == object + CLOSED_SLOT as u64 {
+            Some(Self::Closed(cell[CLOSED_SLOT..].try_into().ok()?))
+        } else {
+            Some(Self::Open(address))
+        }
+    }
+
+    fn value(self, reader: &dyn MemoryReader) -> Option<LuaValue> {
+        match self {
+            Self::Closed(slot) => value(reader, &slot),
+            Self::Open(address) => {
+                let mut slot = [0; NODE_KEY];
+                reader.read_exact(address, &mut slot).ok()?;
+                value(reader, &slot)
+            }
+        }
+    }
+}
+
+fn is_thread(reader: &dyn MemoryReader, address: u64) -> bool {
+    let mut tag = [0u8; 1];
+    reader.read_exact(address, &mut tag).is_ok() && tag[0] == THREAD_TAG
+}
+
 impl LuaFunction {
-    pub fn upvalues(self, reader: &dyn MemoryReader) -> Vec<LuaValue> {
+    fn slots(self, reader: &dyn MemoryReader) -> Vec<u8> {
         let mut header = [0u8; CLOSURE_HEADER];
         if reader.read_exact(self.0, &mut header).is_err()
             || u32::from(header[0]) != FUNCTION_TAG
@@ -309,135 +349,205 @@ impl LuaFunction {
         {
             return Vec::new();
         }
-        let slots = reader
+
+        reader
             .read_vec(
                 self.0 + CLOSURE_SLOTS,
                 usize::from(header[CLOSURE_UPVALUES]) * NODE_KEY,
             )
-            .unwrap_or_default();
-        values(reader, &slots)
+            .unwrap_or_default()
+    }
+
+    fn closed_upvalue_tag(self, reader: &dyn MemoryReader) -> Option<u32> {
+        self.slots(reader)
+            .as_chunks::<NODE_KEY>()
+            .0
+            .iter()
+            .filter(|slot| slot_tag(*slot).is_some_and(|tag| tag > BUFFER_TAG))
+            .find(|slot| matches!(LuaUpvalue::read(reader, *slot), Some(LuaUpvalue::Closed(_))))
+            .and_then(|slot| slot_tag(slot))
     }
 }
 
-fn cached_owner(
-    reader: &dyn MemoryReader,
-    tables: Vec<LuaTable>,
-    owns: &str,
-    cached: &mut Option<LuaTable>,
-) -> Option<LuaTable> {
-    let live =
-        cached.is_some_and(|table| tables.contains(&table) && table.field(reader, owns).is_some());
-    if !live {
-        *cached = tables
-            .into_iter()
-            .find(|table| table.field(reader, owns).is_some());
-    }
-    *cached
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct LuaState {
     thread: u64,
     globals_field: u64,
     globals: LuaTable,
     registry: LuaTable,
+    upvalue_tag: OnceLock<u32>,
+    owners: Mutex<BTreeMap<String, LuaTable>>,
 }
 
 impl LuaState {
-    pub fn locate(reader: &dyn MemoryReader) -> Result<Option<Self>> {
+    pub fn locate(reader: &dyn MemoryReader) -> Result<Self> {
         let regions = reader.regions()?;
         let heap = heap_regions(&regions);
-        for region in image_data(reader, &regions)? {
-            let found = words(&region.data)
-                .filter(|(_, thread)| in_heap(&heap, *thread))
-                .find_map(|(_, thread)| Self::at(reader, &heap, thread));
-            if found.is_some() {
-                return Ok(found);
-            }
-        }
-        Ok(None)
+        let image = image_data(reader, &regions)?;
+
+        let mut threads = image
+            .iter()
+            .flat_map(|region| words(&region.data))
+            .map(|(_, address)| address)
+            .filter(|address| in_heap(&heap, *address) && is_thread(reader, *address))
+            .peekable();
+        threads.peek().ok_or(ScanError::LuaLayout("Lua thread"))?;
+
+        let mut states = threads
+            .flat_map(|thread| Self::candidates(reader, &heap, thread))
+            .peekable();
+        states
+            .peek()
+            .ok_or(ScanError::LuaLayout("Lua globals and registry"))?;
+
+        states
+            .find(|state| state.has_scripts(reader))
+            .ok_or(ScanError::LuaLayout("Lua registry script tables"))
     }
 
-    fn at(reader: &dyn MemoryReader, heap: &[&Region], thread: u64) -> Option<Self> {
-        let fields = reader.read_vec(thread, THREAD_FIELDS).ok()?;
-        if fields[0] != THREAD_TAG {
-            return None;
-        }
-
+    fn candidates(reader: &dyn MemoryReader, heap: &[&Region], thread: u64) -> Vec<Self> {
+        let fields = reader.read_vec(thread, THREAD_FIELDS).unwrap_or_default();
         let pointers: Vec<(usize, u64)> = words(&fields)
             .filter(|(_, pointer)| in_heap(heap, *pointer))
             .collect();
-        pointers
+        let global_states: Vec<Vec<u8>> = pointers
             .iter()
-            .map(|&(offset, table)| (offset, LuaTable(table)))
-            .filter(|(_, table)| table.header(reader).is_some())
-            .find_map(|(globals_field, globals)| {
-                let registry = pointers
-                    .iter()
-                    .find_map(|&(_, state)| Self::registry(reader, state, globals))?;
-                Some(Self {
-                    thread,
-                    globals_field: globals_field as u64,
-                    globals,
-                    registry,
-                })
-            })
+            .filter_map(|(_, state)| reader.read_vec(*state, GLOBAL_STATE_FIELDS).ok())
+            .collect();
+
+        let mut candidates = Vec::new();
+        for (globals_field, table) in pointers {
+            let globals = LuaTable(table);
+            if globals.header(reader).is_none() {
+                continue;
+            }
+
+            let registries = global_states
+                .iter()
+                .flat_map(|state| Self::registries(state, globals));
+            candidates.extend(registries.map(|registry| Self {
+                thread,
+                globals_field: globals_field as u64,
+                globals,
+                registry,
+                upvalue_tag: OnceLock::new(),
+                owners: Mutex::default(),
+            }));
+        }
+
+        candidates
     }
 
-    fn registry(
-        reader: &dyn MemoryReader,
-        global_state: u64,
-        globals: LuaTable,
-    ) -> Option<LuaTable> {
-        let fields = reader.read_vec(global_state, GLOBAL_STATE_FIELDS).ok()?;
-        let slot = |offset: usize| fields.get(offset..offset + NODE_KEY);
-        let table = |slot: &[u8]| {
-            (slot_tag(slot) == Some(TABLE_TAG))
-                .then(|| read_u64_le(slot, 0).map(LuaTable))
-                .flatten()
-        };
+    fn registries(fields: &[u8], globals: LuaTable) -> impl Iterator<Item = LuaTable> {
+        let table = |offset: usize| table_slot(fields.get(offset..offset + NODE_KEY)?);
         (0..fields.len())
             .step_by(POINTER)
-            .filter(|offset| slot(*offset).and_then(table) == Some(globals))
-            .filter_map(|offset| slot(offset + NODE_KEY).and_then(table))
-            .find(|registry| !registry.items(reader).is_empty())
+            .filter(move |offset| table(*offset) == Some(globals))
+            .filter_map(move |offset| table(offset + NODE_KEY))
+    }
+
+    fn has_scripts(&self, reader: &dyn MemoryReader) -> bool {
+        self.scripts(reader)
+            .into_iter()
+            .any(|script| script.nodes(reader).is_some())
+    }
+
+    pub fn locals(&self, reader: &dyn MemoryReader, script: LuaTable) -> Vec<LuaTable> {
+        let mut tables: Vec<LuaTable> = script
+            .functions(reader)
+            .flat_map(|function| self.upvalues(reader, function))
+            .filter_map(LuaValue::table)
+            .collect();
+        tables.sort_unstable_by_key(|table| table.0);
+        tables.dedup();
+        tables
+    }
+
+    pub fn upvalues(&self, reader: &dyn MemoryReader, function: LuaFunction) -> Vec<LuaValue> {
+        let tag = self.upvalue_tag(reader);
+        values(&function.slots(reader), |slot| {
+            if slot_tag(slot) == tag {
+                LuaUpvalue::read(reader, slot)?.value(reader)
+            } else {
+                value(reader, slot)
+            }
+        })
+    }
+
+    fn upvalue_tag(&self, reader: &dyn MemoryReader) -> Option<u32> {
+        if let Some(tag) = self.upvalue_tag.get() {
+            return Some(*tag);
+        }
+
+        let tag = self
+            .scripts(reader)
+            .into_iter()
+            .flat_map(|script| script.functions(reader))
+            .find_map(|function| function.closed_upvalue_tag(reader))?;
+        Some(*self.upvalue_tag.get_or_init(|| tag))
     }
 
     pub fn holds(&self, reader: &dyn MemoryReader) -> bool {
-        let mut tag = [0u8; 1];
-        reader.read_exact(self.thread, &mut tag).is_ok()
-            && tag[0] == THREAD_TAG
+        is_thread(reader, self.thread)
             && reader.read_u64(self.thread + self.globals_field).ok() == Some(self.globals.0)
     }
 
-    pub fn cached_global_table(
+    fn cache(&self) -> MutexGuard<'_, BTreeMap<String, LuaTable>> {
+        self.owners.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn owner<T>(
         &self,
         reader: &dyn MemoryReader,
-        owns: &str,
-        cached: &mut Option<LuaTable>,
-    ) -> Option<LuaTable> {
+        tables: Vec<LuaTable>,
+        name: &str,
+        select: impl Fn(LuaTable, LuaValue) -> Option<T>,
+    ) -> Option<T> {
+        let cached = self
+            .cache()
+            .get(name)
+            .copied()
+            .filter(|table| tables.contains(table));
+        let (owner, selected) = cached.into_iter().chain(tables).find_map(|table| {
+            let field = table.field(reader, name)?;
+            Some((table, select(table, field)?))
+        })?;
+
+        if cached != Some(owner) {
+            self.cache().insert(name.to_owned(), owner);
+        }
+
+        Some(selected)
+    }
+
+    pub fn shared(&self, reader: &dyn MemoryReader, name: &str) -> Option<LuaValue> {
         let tables = self
             .globals
             .nodes_holding(reader, TABLE_TAG)
             .iter()
             .filter(|node| key_tag(&node[NODE_KEY..]) == Some(ATOM_KEY_TAG))
-            .filter_map(|node| read_u64_le(node, 0))
-            .map(LuaTable)
+            .filter_map(|node| read_u64_le(node, 0).map(LuaTable))
             .collect();
-        cached_owner(reader, tables, owns, cached)
+        self.owner(reader, tables, name, |_, value| Some(value))
     }
 
     pub fn global(&self, reader: &dyn MemoryReader, name: &str) -> Option<LuaValue> {
         self.globals.field(reader, name)
     }
 
-    pub fn cached_script(
+    pub fn script_with(&self, reader: &dyn MemoryReader, name: &str) -> Option<LuaTable> {
+        self.owner(reader, self.scripts(reader), name, |script, _| Some(script))
+    }
+
+    pub(crate) fn locals_sharing(
         &self,
         reader: &dyn MemoryReader,
-        owns: &str,
-        cached: &mut Option<LuaTable>,
-    ) -> Option<LuaTable> {
-        cached_owner(reader, self.scripts(reader), owns, cached)
+        name: &str,
+        shared: LuaTable,
+    ) -> Option<Vec<LuaTable>> {
+        self.owner(reader, self.scripts(reader), name, |script, _| {
+            Some(self.locals(reader, script)).filter(|locals| locals.contains(&shared))
+        })
     }
 
     pub fn scripts(&self, reader: &dyn MemoryReader) -> Vec<LuaTable> {

@@ -24,12 +24,6 @@ fn address(offset: usize) -> u64 {
     HEAP + u64::try_from(offset).unwrap()
 }
 
-impl LuaTable {
-    pub(crate) fn at(address: u64) -> Self {
-        Self(address)
-    }
-}
-
 impl Heap {
     fn put(&mut self, offset: usize, bytes: &[u8]) {
         self.bytes[offset..offset + bytes.len()].copy_from_slice(bytes);
@@ -132,9 +126,10 @@ impl Heap {
         self.bytes[at + CLOSURE_UPVALUES] = u8::try_from(upvalues.len()).unwrap();
         for (index, (payload, tag)) in upvalues.iter().enumerate() {
             let cell = self.take(0x20);
+            self.bytes[cell] = 16;
             self.put_u64(cell + 8, address(cell + 0x10));
             self.put_slot(cell + 0x10, *payload, *tag);
-            self.put_slot(at + 0x20 + index * NODE_KEY, address(cell), UPVALUE_TAG);
+            self.put_slot(at + 0x20 + index * NODE_KEY, address(cell), 16);
         }
         (
             self.text(name),
@@ -228,110 +223,114 @@ pub(crate) fn userdata_object(data: &[u8]) -> Vec<u8> {
 }
 
 pub(crate) fn located(reader: &FakeReader) -> LuaState {
-    LuaState::locate(reader).unwrap().unwrap()
+    LuaState::locate(reader).unwrap()
 }
 
-pub(crate) type Read<T> = fn(&dyn MemoryReader, &LuaState, &mut Option<LuaTable>) -> T;
+pub(crate) type Read<T> = fn(&dyn MemoryReader, &LuaState) -> T;
 
 pub(crate) fn read_with<T>(reader: &FakeReader, read: Read<T>) -> T {
-    read(reader, &located(reader), &mut None)
+    read(reader, &located(reader))
 }
 
 #[test]
-fn state_through_image_pointer() {
-    let reader = Heap::with_scripts(|heap| vec![heap.table(&[])]);
-    assert!(located(&reader).holds(&reader));
-}
-
-#[test]
-fn registry_scripts() {
+fn upvalues_of_any_tag() {
     let reader = Heap::with_scripts(|heap| {
-        let field = heap.text_field("mName", "Relay");
-        vec![heap.table(&[field])]
+        let target = heap.take(NODE_KEY);
+        heap.put_slot(target, 1, BOOLEAN_TAG);
+
+        let open = heap.closure_field("Open", &[(0, BOOLEAN_TAG); 2]);
+        let closed = heap.closure_field("Closed", &[(0, BOOLEAN_TAG)]);
+        let slots = |closure: Field| usize::try_from(closure.2 - HEAP + CLOSURE_SLOTS).unwrap();
+        let object = slots(open);
+        let open_upvalue = object + NODE_KEY;
+
+        for (slot, tag) in [(object, 13), (open_upvalue, 17), (slots(closed), 17)] {
+            let cell = read_u64_le(&heap.bytes, slot).unwrap() - HEAP;
+            heap.bytes[usize::try_from(cell).unwrap()] = tag;
+            heap.bytes[slot + SLOT_TAG] = tag;
+        }
+
+        for slot in [object, open_upvalue] {
+            let cell = read_u64_le(&heap.bytes, slot).unwrap() - HEAP;
+            heap.put_u64(
+                usize::try_from(cell).unwrap() + UPVALUE_SLOT,
+                address(target),
+            );
+        }
+
+        vec![heap.table(&[open, closed])]
     });
-    let state = located(&reader);
-    let scripts = state.scripts(&reader);
-    assert_eq!(scripts.len(), 1);
+    let state = LuaState::locate(&reader).unwrap();
+    let script = state.scripts(&reader)[0];
+    let upvalues = |name| {
+        let function = script.field(&reader, name).unwrap().function().unwrap();
+        state.upvalues(&reader, function)
+    };
+
+    assert_eq!(upvalues("Open"), [LuaValue::Other, LuaValue::Boolean(true)]);
+    assert_eq!(upvalues("Closed"), [LuaValue::Boolean(false)]);
+}
+
+#[test]
+fn failed_step_is_named() {
+    let failure = |reader: &FakeReader| LuaState::locate(reader).unwrap_err().to_string();
+    let no_thread =
+        FakeReader::with_image((IMAGE, vec![0u8; 0x100]), vec![(HEAP, vec![0u8; 0x100])]);
+    let no_scripts = Heap::with_scripts(|heap| vec![heap.text("Relay")]);
+    assert_eq!(failure(&no_thread), "Could not find Lua thread");
     assert_eq!(
-        scripts[0].field(&reader, "mName").and_then(LuaValue::text),
-        Some("Relay".to_owned())
+        failure(&no_scripts),
+        "Could not find Lua registry script tables"
     );
 }
 
 #[test]
-fn cached_script_revalidated() {
+fn state_ends_with_its_thread() {
+    let reader = Heap::with_scripts(|heap| vec![heap.table(&[])]);
+    let state = LuaState::locate(&reader).unwrap();
+    assert!(state.holds(&reader));
+    assert!(!state.holds(&FakeReader::new(vec![(HEAP, vec![0u8; FREE])])));
+}
+
+#[test]
+fn stale_cached_script() {
+    let name = "OnVoidRewards";
     let mut closed = 0;
     let reader = Heap::with_scripts(|heap| {
-        let other = heap.text_field("mName", "Relay");
-        let owner = heap.text_field("OnVoidRewards", "");
-        let previous = heap.text_field("OnVoidRewards", "");
-        closed = heap.table(&[previous]);
-        vec![heap.table(&[other]), heap.table(&[owner])]
+        let owner = [heap.text_field(name, "")];
+        closed = heap.table(&owner);
+        vec![heap.table(&[]), heap.table(&owner)]
     });
-    let state = located(&reader);
+    let state = LuaState::locate(&reader).unwrap();
     let scripts = state.scripts(&reader);
-    let (relay, rewards) = (scripts[0], scripts[1]);
+    let (other, owner) = (scripts[0], scripts[1]);
 
-    let mut cached = None;
-    assert_eq!(
-        state.cached_script(&reader, "OnVoidRewards", &mut cached),
-        Some(rewards)
-    );
-    assert_eq!(cached, Some(rewards));
-
-    let mut cached = Some(relay);
-    assert_eq!(
-        state.cached_script(&reader, "OnVoidRewards", &mut cached),
-        Some(rewards)
-    );
-
-    let mut cached = Some(LuaTable::at(closed));
-    assert_eq!(
-        state.cached_script(&reader, "OnVoidRewards", &mut cached),
-        Some(rewards)
-    );
-    assert_eq!(
-        state.cached_script(&reader, "OnGiftRecipient", &mut cached),
-        None
-    );
-    assert_eq!(cached, None);
-}
-
-fn string_object(text: &str) -> Vec<u8> {
-    let mut object = vec![0u8; STRING_HEADER];
-    object[0] = STRING_TAG;
-    let len = u32::try_from(text.len()).unwrap();
-    object[STRING_HEADER - 4..].copy_from_slice(&len.to_le_bytes());
-    object.extend_from_slice(text.as_bytes());
-    object
+    for stale in [other, LuaTable(closed)] {
+        state.cache().insert(name.to_owned(), stale);
+        assert_eq!(state.script_with(&reader, name), Some(owner));
+        assert_eq!(state.cache()[name], owner);
+    }
 }
 
 #[test]
 fn text_at_region_end() {
-    let reader = FakeReader::new(vec![(HEAP, string_object("Relay"))]);
-    assert_eq!(read_text(&reader, HEAP), Some("Relay".to_owned()));
+    for text in [
+        "Relay",
+        "/Lotus/Types/Recipes/WarframeRecipes/VorunaPrimeHelmetBlueprint",
+    ] {
+        let mut object = vec![0u8; STRING_HEADER];
+        object[0] = STRING_TAG;
+        let len = u32::try_from(text.len()).unwrap();
+        object[STRING_HEADER - 4..].copy_from_slice(&len.to_le_bytes());
+        object.extend_from_slice(text.as_bytes());
+
+        let reader = FakeReader::new(vec![(HEAP, object)]);
+        assert_eq!(read_text(&reader, HEAP).as_deref(), Some(text));
+    }
 }
 
 #[test]
-fn text_past_the_head() {
-    let text = "/Lotus/Types/Recipes/WarframeRecipes/VorunaPrimeHelmetBlueprint";
-    let reader = FakeReader::new(vec![(HEAP, string_object(text))]);
-    assert_eq!(read_text(&reader, HEAP), Some(text.to_owned()));
-}
-
-#[test]
-fn key_compares_length_and_text() {
-    let reader = FakeReader::new(vec![(HEAP, string_object("mElements"))]);
-    let mut key = [0u8; NODE_KEY];
-    key[..8].copy_from_slice(&HEAP.to_le_bytes());
-    key[SLOT_TAG..].copy_from_slice(&u32::from(STRING_TAG).to_le_bytes());
-    assert!(key_is(&reader, &key, "mElements"));
-    assert!(!key_is(&reader, &key, "mElement"));
-    assert!(!key_is(&reader, &key, "mElementz"));
-}
-
-#[test]
-fn missing_image_pointer() {
-    let reader = FakeReader::with_image((IMAGE, vec![0u8; 0x100]), vec![(HEAP, vec![0u8; 0x100])]);
-    assert_eq!(LuaState::locate(&reader).unwrap(), None);
+fn only_whole_numbers() {
+    assert_eq!(LuaValue::Number(1.5).whole(), None);
+    assert_eq!(LuaValue::Number(-1.0).whole(), None);
 }

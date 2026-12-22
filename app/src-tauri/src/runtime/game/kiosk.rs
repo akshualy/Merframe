@@ -11,7 +11,7 @@ use wf_scan::DucatKiosk;
 
 use super::{opened, still_open, ticks};
 use crate::overlay;
-use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
+use crate::runtime::attach::{attach_or_warn, read_screen};
 use crate::runtime::blocking;
 use crate::state::{AppState, lock, read};
 
@@ -76,7 +76,7 @@ async fn watch_kiosk<R: Runtime>(
     state: &Arc<AppState>,
     open: &mut watch::Receiver<bool>,
 ) {
-    let Some(Attached { reader, lua }) = attach_or_warn(
+    let Some(game) = attach_or_warn(
         state,
         "Ducat Kiosk not watched, Ducatering does not advance",
     )
@@ -101,17 +101,10 @@ async fn watch_kiosk<R: Runtime>(
     state.ducatering.send_replace(run);
     let mut tick = ticks(KIOSK_TICK);
     let mut last = None;
-    let mut script = None;
     while still_open(open, &mut tick).await {
-        let kiosk = read_screen(
-            "read ducat kiosk",
-            &reader,
-            lua,
-            &mut script,
-            DucatKiosk::read,
-        )
-        .await
-        .flatten();
+        let kiosk = read_screen("read ducat kiosk", &game, DucatKiosk::read)
+            .await
+            .flatten();
         if let Some(settled) = &kiosk
             && last.as_ref() == Some(settled)
         {

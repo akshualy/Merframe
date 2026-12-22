@@ -34,17 +34,11 @@ pub struct DucatKiosk {
 }
 
 impl DucatKiosk {
-    pub fn read(
-        reader: &dyn MemoryReader,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-    ) -> Option<Self> {
+    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
         let mut owned = None;
         let mut marked = None;
-        for local in state
-            .cached_script(reader, KIOSK_SCRIPT, script)?
-            .locals(reader)
-        {
+        let script = state.script_with(reader, KIOSK_SCRIPT)?;
+        for local in state.locals(reader, script) {
             match local.text(reader, CLIP).as_deref() {
                 Some(GRID_CLIP) if owned.is_none() => {
                     owned = items(reader, local, GRID_ELEMENTS);

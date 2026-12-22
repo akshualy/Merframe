@@ -17,11 +17,11 @@ pub struct ScreenScript {
 
 impl ScreenScript {
     pub fn shape(&self, reader: &dyn MemoryReader, state: &LuaState) -> ScreenScriptShape {
-        let Some(script) = state.cached_script(reader, self.function, &mut None) else {
+        let Some(script) = state.script_with(reader, self.function) else {
             return ScreenScriptShape::Absent;
         };
 
-        let locals = script.locals(reader);
+        let locals = state.locals(reader, script);
         let locals_held = self.locals.iter().all(|fields| {
             locals.iter().any(|local| {
                 fields
@@ -29,11 +29,9 @@ impl ScreenScript {
                     .all(|field| local.field(reader, field).is_some())
             })
         });
-        let global_held = self.global.is_none_or(|global| {
-            state
-                .cached_global_table(reader, global, &mut None)
-                .is_some()
-        });
+        let global_held = self
+            .global
+            .is_none_or(|global| state.shared(reader, global).is_some());
         if locals_held && global_held {
             ScreenScriptShape::Intact
         } else {

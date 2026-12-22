@@ -1,6 +1,6 @@
 use wf_mem::MemoryReader;
 
-use crate::lua::{LuaState, LuaTable};
+use crate::lua::LuaState;
 use crate::shape::ScreenScript;
 
 const DIALOG_SCRIPT: &str = "OnGiftRecipient";
@@ -21,25 +21,18 @@ pub struct DialogRiven {
 }
 
 impl DialogRiven {
-    pub fn read(
-        reader: &dyn MemoryReader,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-    ) -> Option<Self> {
-        state
-            .cached_script(reader, DIALOG_SCRIPT, script)?
-            .locals(reader)
-            .into_iter()
-            .find_map(|local| {
-                let item = local.field(reader, ITEM)?.table()?;
-                Some(Self {
-                    fingerprint: item.filled_text(reader, FINGERPRINT)?,
-                    mod_type: item
-                        .field(reader, STORE_ITEM)?
-                        .table()?
-                        .text(reader, FULL_NAME)?,
-                })
+    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
+        let script = state.script_with(reader, DIALOG_SCRIPT)?;
+        state.locals(reader, script).into_iter().find_map(|local| {
+            let item = local.field(reader, ITEM)?.table()?;
+            Some(Self {
+                fingerprint: item.filled_text(reader, FINGERPRINT)?,
+                mod_type: item
+                    .field(reader, STORE_ITEM)?
+                    .table()?
+                    .text(reader, FULL_NAME)?,
             })
+        })
     }
 }
 

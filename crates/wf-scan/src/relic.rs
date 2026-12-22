@@ -63,10 +63,10 @@ fn screen_of(reader: &dyn MemoryReader, grid: LuaTable) -> Option<RelicScreen> {
     }
 }
 
-fn void_traces(reader: &dyn MemoryReader, grid: LuaTable) -> Option<u32> {
-    grid.field(reader, SELECTED_CALLBACK)?
-        .function()?
-        .upvalues(reader)
+fn void_traces(reader: &dyn MemoryReader, state: &LuaState, grid: LuaTable) -> Option<u32> {
+    let callback = grid.field(reader, SELECTED_CALLBACK)?.function()?;
+    state
+        .upvalues(reader, callback)
         .into_iter()
         .rfind(|upvalue| matches!(upvalue, LuaValue::Number(_)))?
         .whole()
@@ -79,19 +79,15 @@ pub struct RelicSelectScreen {
 }
 
 impl RelicSelectScreen {
-    pub fn read(
-        reader: &dyn MemoryReader,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-    ) -> Option<Self> {
+    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
+        let script = state.script_with(reader, MANAGER_SCRIPT)?;
         let grid = state
-            .cached_script(reader, MANAGER_SCRIPT, script)?
-            .locals(reader)
+            .locals(reader, script)
             .into_iter()
             .find(|local| local.field(reader, CATEGORIES).is_some())?;
         Some(Self {
             offered: screen_of(reader, grid),
-            void_traces: void_traces(reader, grid),
+            void_traces: void_traces(reader, state, grid),
         })
     }
 }
@@ -136,11 +132,11 @@ mod tests {
     }
 
     fn offered(reader: &FakeReader) -> Option<RelicScreen> {
-        RelicSelectScreen::read(reader, &located(reader), &mut None)?.offered
+        RelicSelectScreen::read(reader, &located(reader))?.offered
     }
 
     fn traces(reader: &FakeReader) -> Option<u32> {
-        RelicSelectScreen::read(reader, &located(reader), &mut None)?.void_traces
+        RelicSelectScreen::read(reader, &located(reader))?.void_traces
     }
 
     const MESO: &str = "/Lotus/Types/Game/Projections/T2VoidProjectionVorunaPrimeCGold";

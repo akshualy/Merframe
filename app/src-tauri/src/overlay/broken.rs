@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Runtime};
 use tracing::{info, warn};
-use wf_scan::{ScreenScript, ScreenScriptShape};
+use wf_scan::{ScanError, ScreenScript, ScreenScriptShape};
 
 use super::{KINDS, Kind, update_slots};
-use crate::runtime::{blocking, located_game};
+use crate::runtime::{attached_game, blocking};
 use crate::state::{AppState, lock};
 
 const CHECK_TICK: Duration = Duration::from_millis(100);
@@ -68,10 +68,12 @@ impl BrokenScreens {
 }
 
 fn script_shape(state: &AppState, screen: OverlayGameScreen) -> Option<ScreenScriptShape> {
-    match located_game(state) {
-        Ok(Some(game)) => Some(screen.script().shape(game.reader.as_ref(), &game.lua)),
-        Ok(None) => Some(ScreenScriptShape::Changed),
-        Err(_) => None,
+    match attached_game(state) {
+        Ok(game) => Some(screen.script().shape(game.reader.as_ref(), &game.lua)),
+        Err(error) => match error.downcast_ref()? {
+            ScanError::LuaLayout(_) => Some(ScreenScriptShape::Changed),
+            _ => None,
+        },
     }
 }
 

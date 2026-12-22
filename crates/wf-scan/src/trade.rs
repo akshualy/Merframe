@@ -33,19 +33,19 @@ pub struct TradeScreen {
 }
 
 impl TradeScreen {
-    pub fn read(
-        reader: &dyn MemoryReader,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-    ) -> Option<Self> {
+    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
         let mut partner = None;
         let mut sides: [Option<Vec<TradeSlot>>; 2] = [None, None];
-        let script = state.cached_script(reader, TRADE_SCRIPT, script)?;
+        let script = state.script_with(reader, TRADE_SCRIPT)?;
         let completed = script
             .field(reader, SUCCESS_FLAG_OWNER)
             .and_then(LuaValue::function)
-            .is_some_and(|function| function.upvalues(reader).contains(&LuaValue::Boolean(true)));
-        for local in script.locals(reader) {
+            .is_some_and(|function| {
+                state
+                    .upvalues(reader, function)
+                    .contains(&LuaValue::Boolean(true))
+            });
+        for local in state.locals(reader, script) {
             if let Some(name) = local.text(reader, PARTNER) {
                 partner = Some(name);
                 continue;

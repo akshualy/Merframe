@@ -8,7 +8,7 @@ use tauri::{AppHandle, Runtime};
 use tracing::{debug, warn};
 use wf_core::{ScannedRelicReward, ScannedRewards};
 use wf_mem::MemoryReader;
-use wf_scan::{LuaState, LuaTable, RelicPicker};
+use wf_scan::{LuaState, RelicPicker};
 
 use super::core_events;
 use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
@@ -82,13 +82,12 @@ async fn watch_screen<T, F>(
     mut seen: impl FnMut(T),
 ) where
     T: Send + 'static,
-    F: Fn(&dyn MemoryReader, &LuaState, &mut Option<LuaTable>) -> Option<T> + Copy + Send + 'static,
+    F: Fn(&dyn MemoryReader, &LuaState) -> Option<T> + Copy + Send + 'static,
 {
     let started = Instant::now();
     let mut gone_since = None;
-    let mut script = None;
     while started.elapsed() < lifetime {
-        let screen = read_screen(task, &attached.reader, attached.lua, &mut script, read).await;
+        let screen = read_screen(task, attached, read).await;
         if let Some(value) = screen.flatten() {
             gone_since = None;
             seen(value);
@@ -126,7 +125,7 @@ pub(crate) fn watch_relic_picker(state: &Arc<AppState>) {
             &attached,
             PICKER_LIFETIME,
             PICKER_GRACE,
-            |reader, lua, script| match RelicPicker::read(reader, lua, script) {
+            |reader, lua| match RelicPicker::read(reader, lua) {
                 RelicPicker::Open(pick) => Some(pick),
                 RelicPicker::Closed => None,
             },
@@ -144,13 +143,8 @@ pub(crate) fn watch_relic_picker(state: &Arc<AppState>) {
     });
 }
 
-fn reward_screen(
-    state: &AppState,
-    reader: &dyn MemoryReader,
-    lua: &LuaState,
-    script: &mut Option<LuaTable>,
-) -> ScannedRewards {
-    let tiles = wf_scan::reward_screen(reader, lua, script);
+fn reward_screen(state: &AppState, reader: &dyn MemoryReader, lua: &LuaState) -> ScannedRewards {
+    let tiles = wf_scan::reward_screen(reader, lua);
     let own_relic_type = wf_scan::confirmed_relic(reader, lua)
         .and_then(|handle| lock(&state.relic_picks).get(&handle).cloned());
     ScannedRewards {
@@ -167,16 +161,11 @@ fn reward_screen(
 
 async fn scan_reward_screen(state: &Arc<AppState>, attached: &Attached) -> Option<ScannedRewards> {
     let mut seen = ScannedRewards::default();
-    let mut script = None;
     for _ in 0..REWARD_TICKS {
         let owned = Arc::clone(state);
-        let screen = read_screen(
-            "read reward screen",
-            &attached.reader,
-            attached.lua,
-            &mut script,
-            move |reader, lua, script| reward_screen(&owned, reader, lua, script),
-        )
+        let screen = read_screen("read reward screen", attached, move |reader, lua| {
+            reward_screen(&owned, reader, lua)
+        })
         .await?;
         if !screen.rewards.is_empty() && screen == seen {
             if screen.own_relic_type.is_none() {

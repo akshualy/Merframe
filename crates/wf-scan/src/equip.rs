@@ -26,15 +26,11 @@ pub enum RelicPicker {
 }
 
 impl RelicPicker {
-    pub fn read(
-        reader: &dyn MemoryReader,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-    ) -> Self {
+    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Self {
         state
-            .cached_script(reader, MANAGER_SCRIPT, script)
+            .script_with(reader, MANAGER_SCRIPT)
             .map_or(Self::Closed, |manager| {
-                let locals = manager.locals(reader);
+                let locals = state.locals(reader, manager);
                 Self::Open(locals.into_iter().find_map(|local| pick(reader, local)))
             })
     }

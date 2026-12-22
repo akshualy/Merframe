@@ -51,12 +51,6 @@ impl PortauOutcome {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct PortauMatchLookups {
-    shared: Option<LuaTable>,
-    script: Option<LuaTable>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortauMatch {
     pub board: [Option<u8>; BOARD_SLOTS],
@@ -74,12 +68,8 @@ pub struct PortauMatch {
 }
 
 impl PortauMatch {
-    pub fn read(
-        reader: &dyn MemoryReader,
-        state: &LuaState,
-        lookups: &mut PortauMatchLookups,
-    ) -> Option<Self> {
-        let (live, locals) = live_match(reader, state, lookups)?;
+    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
+        let (live, locals) = live_match(reader, state)?;
         let core = locals
             .iter()
             .copied()
@@ -117,35 +107,10 @@ impl PortauMatch {
     }
 }
 
-fn live_match(
-    reader: &dyn MemoryReader,
-    state: &LuaState,
-    lookups: &mut PortauMatchLookups,
-) -> Option<(LuaTable, Vec<LuaTable>)> {
-    let live = state
-        .cached_global_table(reader, LIVE_MATCH, &mut lookups.shared)?
-        .field(reader, LIVE_MATCH)?
-        .table()?;
-    let holds_live = |script: LuaTable| {
-        let locals = script.locals(reader);
-        locals.contains(&live).then_some((live, locals))
-    };
-
-    let scripts = state.scripts(reader);
-    let cached = lookups
-        .script
-        .filter(|script| scripts.contains(script))
-        .and_then(holds_live);
-    if cached.is_some() {
-        return cached;
-    }
-
-    let (script, found) = scripts
-        .into_iter()
-        .filter(|script| script.field(reader, MATCH_SCRIPT).is_some())
-        .find_map(|script| Some((script, holds_live(script)?)))?;
-    lookups.script = Some(script);
-    Some(found)
+fn live_match(reader: &dyn MemoryReader, state: &LuaState) -> Option<(LuaTable, Vec<LuaTable>)> {
+    let live = state.shared(reader, LIVE_MATCH)?.table()?;
+    let locals = state.locals_sharing(reader, MATCH_SCRIPT, live)?;
+    Some((live, locals))
 }
 
 fn bet(reader: &dyn MemoryReader, live: LuaTable) -> Option<u32> {
@@ -306,7 +271,7 @@ mod tests {
     }
 
     fn read(reader: &FakeReader) -> Option<PortauMatch> {
-        PortauMatch::read(reader, &located(reader), &mut PortauMatchLookups::default())
+        PortauMatch::read(reader, &located(reader))
     }
 
     #[test]
@@ -378,7 +343,6 @@ mod tests {
 
     #[test]
     fn previous_instance_after_a_replay() {
-        let mut previous = 0;
         let reader = Heap::with_scripts(|heap| {
             let emptied = Table {
                 deck_size: 0,
@@ -387,18 +351,9 @@ mod tests {
             let replaced = match_table(heap);
             let live = match_table(heap);
             publish(heap, live);
-            previous = screen(heap, replaced, &emptied);
-            vec![previous, screen(heap, live, &TABLE)]
+            vec![screen(heap, replaced, &emptied), screen(heap, live, &TABLE)]
         });
-        let lua = located(&reader);
-
-        let mut lookups = PortauMatchLookups {
-            shared: None,
-            script: Some(LuaTable::at(previous)),
-        };
-        let game = PortauMatch::read(&reader, &lua, &mut lookups);
-        assert_eq!(game.map(|game| game.deck_size), Some(DECK_LEFT));
-        assert_eq!(lookups.script, Some(lua.scripts(&reader)[1]));
+        assert_eq!(read(&reader).map(|game| game.deck_size), Some(DECK_LEFT));
     }
 
     #[test]

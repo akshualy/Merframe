@@ -17,9 +17,8 @@ pub struct PickedRelicReward {
 pub fn picked_relic_reward(
     reader: &dyn MemoryReader,
     state: &LuaState,
-    script: &mut Option<LuaTable>,
 ) -> Option<PickedRelicReward> {
-    let players: Vec<(LuaTable, LuaTable)> = reward_elements(reader, state, script)
+    let players: Vec<(LuaTable, LuaTable)> = reward_elements(reader, state)
         .into_iter()
         .filter_map(|element| Some((element, element.field(reader, PLAYER)?.table()?)))
         .collect();

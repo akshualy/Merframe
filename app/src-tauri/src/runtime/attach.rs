@@ -11,7 +11,7 @@ use crate::state::{AppState, lock, read};
 #[derive(Clone)]
 pub(crate) struct Attached {
     pub(crate) reader: Arc<dyn MemoryReader>,
-    pub(crate) lua: LuaState,
+    pub(crate) lua: Arc<LuaState>,
 }
 
 impl Attached {
@@ -26,24 +26,21 @@ pub(crate) fn open_game(state: &AppState) -> anyhow::Result<(u32, Box<dyn Memory
     Ok((pid, reader))
 }
 
-fn attach(state: &AppState) -> anyhow::Result<Option<Attached>> {
+fn attach(state: &AppState) -> anyhow::Result<Attached> {
     let (_, reader) = open_game(state)?;
     let reader: Arc<dyn MemoryReader> = Arc::from(reader);
-    let lua = LuaState::locate(reader.as_ref())?;
-    Ok(lua.map(|lua| Attached { reader, lua }))
-}
-
-pub(crate) fn located_game(state: &AppState) -> anyhow::Result<Option<Attached>> {
-    let mut game = lock(&state.game);
-    *game = match game.take().filter(Attached::holds) {
-        Some(attached) => Some(attached),
-        None => attach(state)?,
-    };
-    Ok(game.clone())
+    let lua = Arc::new(LuaState::locate(reader.as_ref())?);
+    Ok(Attached { reader, lua })
 }
 
 pub(crate) fn attached_game(state: &AppState) -> anyhow::Result<Attached> {
-    located_game(state)?.context("The game's Lua state was not found")
+    let mut cached = lock(&state.game);
+    cached.take_if(|game| !game.holds());
+    if let Some(game) = &*cached {
+        return Ok(game.clone());
+    }
+
+    Ok(cached.insert(attach(state)?).clone())
 }
 
 pub(crate) async fn attach_or_warn(
@@ -60,25 +57,11 @@ pub(crate) async fn attach_or_warn(
     }
 }
 
-pub(crate) async fn read_screen<T, C, F>(
-    task: &'static str,
-    reader: &Arc<dyn MemoryReader>,
-    lua: LuaState,
-    lookups: &mut C,
-    read: F,
-) -> Option<T>
+pub(crate) async fn read_screen<T, F>(task: &'static str, game: &Attached, read: F) -> Option<T>
 where
     T: Send + 'static,
-    C: Copy + Send + 'static,
-    F: FnOnce(&dyn MemoryReader, &LuaState, &mut C) -> T + Send + 'static,
+    F: FnOnce(&dyn MemoryReader, &LuaState) -> T + Send + 'static,
 {
-    let reader = Arc::clone(reader);
-    let mut cached = *lookups;
-    let (value, resolved) = blocking(task, move || {
-        let value = read(reader.as_ref(), &lua, &mut cached);
-        (value, cached)
-    })
-    .await?;
-    *lookups = resolved;
-    Some(value)
+    let game = game.clone();
+    blocking(task, move || read(game.reader.as_ref(), &game.lua)).await
 }

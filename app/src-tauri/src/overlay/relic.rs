@@ -9,7 +9,7 @@ use wf_worldstate::RelicTier;
 
 use super::screens::Game;
 use super::{Kind, RecommendationTrigger, enabled, lua_read, show, update_slots};
-use crate::runtime::{Attached, attach_or_warn, blocking, read_screen, ticks};
+use crate::runtime::{attach_or_warn, blocking, read_screen, ticks};
 use crate::state::{AppState, lock, read};
 
 const VOID_TRACES_TICK: Duration = Duration::from_millis(250);
@@ -40,33 +40,24 @@ fn recommendation_for(game: &Game, screen: Option<RelicScreen>) -> Recommendatio
     }
 }
 
-fn read_relic_screen(state: &Arc<AppState>) -> Option<RelicSelectScreen> {
-    let screen = lua_read(state, |reader, lua| {
-        RelicSelectScreen::read(reader, lua, &mut None)
-    });
+fn read_relic_screen(state: &AppState) -> Option<RelicSelectScreen> {
+    let screen = lua_read(state, RelicSelectScreen::read);
     debug!(?screen, "Relic screen read");
     screen
 }
 
 async fn follow_void_traces<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>, generation: u64) {
     let consequence = "Relic screen not watched, void traces do not update";
-    let Some(Attached { reader, lua }) = attach_or_warn(&state, consequence).await else {
+    let Some(game) = attach_or_warn(&state, consequence).await else {
         return;
     };
 
     let mut tick = ticks(VOID_TRACES_TICK);
-    let mut script = None;
     loop {
         tick.tick().await;
-        let screen = read_screen(
-            "read void traces",
-            &reader,
-            lua,
-            &mut script,
-            RelicSelectScreen::read,
-        )
-        .await
-        .flatten();
+        let screen = read_screen("read void traces", &game, RelicSelectScreen::read)
+            .await
+            .flatten();
         let open = lock(&state.overlays.screens).recommendation_pending(generation);
         if !open || read(&state.status).pid.is_none() {
             return;
