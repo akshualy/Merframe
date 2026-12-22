@@ -102,7 +102,7 @@ pub fn locate(data: &[u8]) -> Option<LogBuffer> {
     text_runs(data).find_map(|(start, end)| buffer_at(data, start, end))
 }
 
-pub fn find_log_buffer<R: MemoryReader + ?Sized>(reader: &R) -> Result<Option<LogBuffer>> {
+pub fn find_log_buffer(reader: &dyn MemoryReader) -> Result<Option<LogBuffer>> {
     let image = image_data(reader, &reader.regions()?)?;
     Ok(image
         .iter()
@@ -116,10 +116,7 @@ pub fn find_log_buffer<R: MemoryReader + ?Sized>(reader: &R) -> Result<Option<Lo
         }))
 }
 
-pub fn read_pending<R: MemoryReader + ?Sized>(
-    reader: &R,
-    buffer: LogBuffer,
-) -> Result<Option<Vec<u8>>> {
+pub fn read_pending(reader: &dyn MemoryReader, buffer: LogBuffer) -> Result<Option<Vec<u8>>> {
     let mut bytes = vec![0u8; buffer.size + CURSOR_FIELD];
     reader.read_exact(buffer.base, &mut bytes)?;
     let Some(cursor) = cursor_at(&bytes, buffer.size).filter(|c| *c <= buffer.size) else {

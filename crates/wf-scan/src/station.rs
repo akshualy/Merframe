@@ -23,15 +23,15 @@ pub struct StationRiven {
     pub offered: Option<String>,
 }
 
-fn clip<R: MemoryReader + ?Sized>(reader: &R, cards: &[LuaTable], name: &str) -> Option<String> {
+fn clip(reader: &dyn MemoryReader, cards: &[LuaTable], name: &str) -> Option<String> {
     let card = cards
         .iter()
         .find(|card| card.text(reader, CLIP).as_deref() == Some(name))?;
     card.text(reader, FINGERPRINT)
 }
 
-fn cards<R: MemoryReader + ?Sized>(
-    reader: &R,
+fn cards(
+    reader: &dyn MemoryReader,
     state: &LuaState,
     script: &mut Option<LuaTable>,
 ) -> Option<(String, Option<String>)> {
@@ -49,8 +49,8 @@ fn cards<R: MemoryReader + ?Sized>(
 }
 
 impl StationRiven {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
+    pub fn read(
+        reader: &dyn MemoryReader,
         state: &LuaState,
         script: &mut Option<LuaTable>,
         shared: &mut Option<LuaTable>,
@@ -75,7 +75,7 @@ mod tests {
     use crate::lua::tests::{Heap, read_with};
 
     fn read(
-        reader: &FakeReader,
+        reader: &dyn MemoryReader,
         state: &LuaState,
         script: &mut Option<LuaTable>,
     ) -> Option<StationRiven> {

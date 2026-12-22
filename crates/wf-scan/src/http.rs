@@ -71,7 +71,7 @@ fn queue(fields: &[u8], at: usize) -> Option<Queue> {
         })
 }
 
-fn requests<R: MemoryReader + ?Sized>(reader: &R, fields: &[u8], object: u64) -> Option<bool> {
+fn requests(reader: &dyn MemoryReader, fields: &[u8], object: u64) -> Option<bool> {
     let head = object.checked_add(REQUESTS as u64)?;
     let next = read_u64_le(fields, REQUESTS)?;
     let prev = read_u64_le(fields, REQUESTS + POINTER)?;
@@ -82,11 +82,7 @@ fn requests<R: MemoryReader + ?Sized>(reader: &R, fields: &[u8], object: u64) ->
     Some(back == head && reader.read_u64(prev).ok()? == head)
 }
 
-fn client_at<R: MemoryReader + ?Sized>(
-    reader: &R,
-    heap: &[&Region],
-    object: u64,
-) -> Option<Vec<usize>> {
+fn client_at(reader: &dyn MemoryReader, heap: &[&Region], object: u64) -> Option<Vec<usize>> {
     let fields = reader.read_vec(object, CLIENT_FIELDS).ok()?;
     if fields.len() != CLIENT_FIELDS || !requests(reader, &fields, object)? {
         return None;
@@ -98,7 +94,7 @@ fn client_at<R: MemoryReader + ?Sized>(
     (queues.len() >= QUEUES).then_some(queues)
 }
 
-fn entry<R: MemoryReader + ?Sized>(reader: &R, queue: &Queue, index: u64) -> Option<u64> {
+fn entry(reader: &dyn MemoryReader, queue: &Queue, index: u64) -> Option<u64> {
     let pointer = POINTER as u64;
     let block = (index / BLOCK_ENTRIES) & (queue.blocks - 1);
     let block = reader
@@ -123,7 +119,7 @@ fn strings(fields: &[u8]) -> Vec<(u64, u64)> {
         .collect()
 }
 
-fn document<R: MemoryReader + ?Sized>(reader: &R, pointer: u64, length: u64) -> Option<Vec<u8>> {
+fn document(reader: &dyn MemoryReader, pointer: u64, length: u64) -> Option<Vec<u8>> {
     if reader.read_vec(pointer, DOCUMENT_HEAD.len()).ok()? != DOCUMENT_HEAD {
         return None;
     }
@@ -132,10 +128,7 @@ fn document<R: MemoryReader + ?Sized>(reader: &R, pointer: u64, length: u64) -> 
     Some(body)
 }
 
-fn request_account_id<R: MemoryReader + ?Sized>(
-    reader: &R,
-    entry_strings: &[(u64, u64)],
-) -> Option<String> {
+fn request_account_id(reader: &dyn MemoryReader, entry_strings: &[(u64, u64)]) -> Option<String> {
     entry_strings
         .iter()
         .filter(|&&(_, length)| length <= MAX_URL)
@@ -151,7 +144,7 @@ fn request_account_id<R: MemoryReader + ?Sized>(
 }
 
 impl HttpClients {
-    pub fn locate<R: MemoryReader + ?Sized>(reader: &R) -> Result<Option<Self>> {
+    pub fn locate(reader: &dyn MemoryReader) -> Result<Option<Self>> {
         let regions = reader.regions()?;
         let heap = heap_regions(&regions);
         let mut clients = Vec::new();
@@ -175,7 +168,7 @@ impl HttpClients {
         self.clients.iter().map(|client| client.slot).collect()
     }
 
-    fn entry_strings<R: MemoryReader + ?Sized>(&self, reader: &R) -> Vec<Vec<(u64, u64)>> {
+    fn entry_strings(&self, reader: &dyn MemoryReader) -> Vec<Vec<(u64, u64)>> {
         let mut entries = Vec::new();
         for client in &self.clients {
             let Ok(object) = reader.read_u64(client.slot) else {
@@ -202,7 +195,7 @@ impl HttpClients {
         entries
     }
 
-    fn idle<R: MemoryReader + ?Sized>(&self, reader: &R) -> bool {
+    fn idle(&self, reader: &dyn MemoryReader) -> bool {
         self.clients.iter().all(|client| {
             let list = reader.read_u64(client.slot).ok().and_then(|object| {
                 let head = object.checked_add(REQUESTS as u64)?;
@@ -212,9 +205,9 @@ impl HttpClients {
         })
     }
 
-    pub fn await_inventory<R: MemoryReader + ?Sized>(
+    pub fn await_inventory(
         &self,
-        reader: &R,
+        reader: &dyn MemoryReader,
         window: Duration,
     ) -> Option<SyncedInventory> {
         let deadline = Instant::now() + window;

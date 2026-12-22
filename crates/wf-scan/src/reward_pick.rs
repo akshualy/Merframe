@@ -14,8 +14,8 @@ pub struct PickedRelicReward {
     pub count: u32,
 }
 
-pub fn picked_relic_reward<R: MemoryReader + ?Sized>(
-    reader: &R,
+pub fn picked_relic_reward(
+    reader: &dyn MemoryReader,
     state: &LuaState,
     script: &mut Option<LuaTable>,
 ) -> Option<PickedRelicReward> {

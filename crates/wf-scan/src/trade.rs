@@ -33,8 +33,8 @@ pub struct TradeScreen {
 }
 
 impl TradeScreen {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
+    pub fn read(
+        reader: &dyn MemoryReader,
         state: &LuaState,
         script: &mut Option<LuaTable>,
     ) -> Option<Self> {
@@ -83,7 +83,7 @@ impl TradeScreen {
     }
 }
 
-fn slot<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> Option<TradeSlot> {
+fn slot(reader: &dyn MemoryReader, element: LuaTable) -> Option<TradeSlot> {
     Some(TradeSlot {
         name: element.text(reader, NAME)?,
         item_type: element.text(reader, FULL_NAME),
@@ -94,7 +94,7 @@ fn slot<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> Option<Trade
     })
 }
 
-fn card_fingerprint<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> Option<String> {
+fn card_fingerprint(reader: &dyn MemoryReader, element: LuaTable) -> Option<String> {
     let record = element
         .field(reader, CARD)?
         .table()?

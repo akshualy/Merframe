@@ -10,7 +10,7 @@ const LONG_TEXT: u8 = 0xff;
 const LONG_LEN_MASK: u32 = 0x00ff_ffff;
 const MAX_FINGERPRINT: usize = 4096;
 
-pub fn upgrade_fingerprint<R: MemoryReader + ?Sized>(reader: &R, record: u64) -> Option<String> {
+pub fn upgrade_fingerprint(reader: &dyn MemoryReader, record: u64) -> Option<String> {
     let contents = read_userdata(reader, record)?;
     if contents.len() != RECORD_LEN {
         return None;

@@ -72,10 +72,7 @@ async fn watch_screen<T, F>(
     mut seen: impl FnMut(T),
 ) where
     T: Send + 'static,
-    F: Fn(&(dyn MemoryReader + 'static), &LuaState, &mut Option<LuaTable>) -> Option<T>
-        + Copy
-        + Send
-        + 'static,
+    F: Fn(&dyn MemoryReader, &LuaState, &mut Option<LuaTable>) -> Option<T> + Copy + Send + 'static,
 {
     let started = Instant::now();
     let mut gone_since = None;

@@ -24,7 +24,7 @@ pub enum RelicScreen {
     Orbiter,
 }
 
-fn categories<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<Vec<u32>> {
+fn categories(reader: &dyn MemoryReader, grid: LuaTable) -> Option<Vec<u32>> {
     let entries = grid.field(reader, CATEGORIES)?.table()?.tables(reader);
     if entries.is_empty() {
         return None;
@@ -38,7 +38,7 @@ fn categories<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<Ve
     Some(categories)
 }
 
-fn offered_era<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<&'static str> {
+fn offered_era(reader: &dyn MemoryReader, grid: LuaTable) -> Option<&'static str> {
     let relic = grid
         .field(reader, ELEMENTS)?
         .table()?
@@ -54,7 +54,7 @@ fn offered_era<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<&
     ERAS.get(index).copied()
 }
 
-fn screen_of<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<RelicScreen> {
+fn screen_of(reader: &dyn MemoryReader, grid: LuaTable) -> Option<RelicScreen> {
     match categories(reader, grid)?.as_slice() {
         [1] => offered_era(reader, grid).map(RelicScreen::Era),
         [0, 1, 2, 3, 4] => Some(RelicScreen::AnyEra),
@@ -63,7 +63,7 @@ fn screen_of<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<Rel
     }
 }
 
-fn void_traces<R: MemoryReader + ?Sized>(reader: &R, grid: LuaTable) -> Option<u32> {
+fn void_traces(reader: &dyn MemoryReader, grid: LuaTable) -> Option<u32> {
     grid.field(reader, SELECTED_CALLBACK)?
         .function()?
         .upvalues(reader)
@@ -79,8 +79,8 @@ pub struct RelicSelectScreen {
 }
 
 impl RelicSelectScreen {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
+    pub fn read(
+        reader: &dyn MemoryReader,
         state: &LuaState,
         script: &mut Option<LuaTable>,
     ) -> Option<Self> {

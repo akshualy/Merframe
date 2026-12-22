@@ -21,8 +21,8 @@ pub struct DialogRiven {
 }
 
 impl DialogRiven {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
+    pub fn read(
+        reader: &dyn MemoryReader,
         state: &LuaState,
         script: &mut Option<LuaTable>,
     ) -> Option<Self> {

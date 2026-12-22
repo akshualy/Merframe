@@ -70,7 +70,7 @@ pub(crate) async fn read_screen<T, C, F>(
 where
     T: Send + 'static,
     C: Copy + Send + 'static,
-    F: FnOnce(&(dyn MemoryReader + 'static), &LuaState, &mut C) -> T + Send + 'static,
+    F: FnOnce(&dyn MemoryReader, &LuaState, &mut C) -> T + Send + 'static,
 {
     let reader = Arc::clone(reader);
     let mut cached = *lookups;

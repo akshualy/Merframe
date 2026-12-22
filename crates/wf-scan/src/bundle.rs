@@ -31,7 +31,7 @@ fn clip_slot(clip: &str) -> Option<u8> {
     }
 }
 
-fn tile<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> Option<RewardTile> {
+fn tile(reader: &dyn MemoryReader, element: LuaTable) -> Option<RewardTile> {
     let slot = clip_slot(&element.text(reader, CLIP)?)?;
     let item_type = element.text(reader, FULL_NAME)?;
     let store_item = format!("/Lotus/StoreItems/{}", item_type.strip_prefix("/Lotus/")?);
@@ -43,15 +43,15 @@ fn tile<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> Option<Rewar
     })
 }
 
-pub(crate) fn reward_count<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> u32 {
+pub(crate) fn reward_count(reader: &dyn MemoryReader, element: LuaTable) -> u32 {
     element
         .field(reader, QUANTITY)
         .and_then(LuaValue::whole)
         .unwrap_or(1)
 }
 
-pub(crate) fn reward_elements<R: MemoryReader + ?Sized>(
-    reader: &R,
+pub(crate) fn reward_elements(
+    reader: &dyn MemoryReader,
     state: &LuaState,
     script: &mut Option<LuaTable>,
 ) -> Vec<LuaTable> {
@@ -66,8 +66,8 @@ pub(crate) fn reward_elements<R: MemoryReader + ?Sized>(
         .collect()
 }
 
-pub fn reward_screen<R: MemoryReader + ?Sized>(
-    reader: &R,
+pub fn reward_screen(
+    reader: &dyn MemoryReader,
     state: &LuaState,
     script: &mut Option<LuaTable>,
 ) -> Vec<RewardTile> {

@@ -34,8 +34,8 @@ pub struct DucatKiosk {
 }
 
 impl DucatKiosk {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
+    pub fn read(
+        reader: &dyn MemoryReader,
         state: &LuaState,
         script: &mut Option<LuaTable>,
     ) -> Option<Self> {
@@ -62,11 +62,7 @@ impl DucatKiosk {
     }
 }
 
-fn items<R: MemoryReader + ?Sized>(
-    reader: &R,
-    list: LuaTable,
-    elements: &str,
-) -> Option<Vec<KioskItem>> {
+fn items(reader: &dyn MemoryReader, list: LuaTable, elements: &str) -> Option<Vec<KioskItem>> {
     let elements = list.field(reader, elements)?.table()?;
     Some(
         elements
@@ -77,7 +73,7 @@ fn items<R: MemoryReader + ?Sized>(
     )
 }
 
-fn item<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> Option<KioskItem> {
+fn item(reader: &dyn MemoryReader, element: LuaTable) -> Option<KioskItem> {
     Some(KioskItem {
         item_type: element.text(reader, FULL_NAME)?,
         name: element.text(reader, NAME)?,

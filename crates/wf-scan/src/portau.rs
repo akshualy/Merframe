@@ -74,8 +74,8 @@ pub struct PortauMatch {
 }
 
 impl PortauMatch {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
+    pub fn read(
+        reader: &dyn MemoryReader,
         state: &LuaState,
         lookups: &mut PortauMatchLookups,
     ) -> Option<Self> {
@@ -117,8 +117,8 @@ impl PortauMatch {
     }
 }
 
-fn live_match<R: MemoryReader + ?Sized>(
-    reader: &R,
+fn live_match(
+    reader: &dyn MemoryReader,
     state: &LuaState,
     lookups: &mut PortauMatchLookups,
 ) -> Option<(LuaTable, Vec<LuaTable>)> {
@@ -148,7 +148,7 @@ fn live_match<R: MemoryReader + ?Sized>(
     Some(found)
 }
 
-fn bet<R: MemoryReader + ?Sized>(reader: &R, live: LuaTable) -> Option<u32> {
+fn bet(reader: &dyn MemoryReader, live: LuaTable) -> Option<u32> {
     let index = live
         .field(reader, BET)?
         .table()?
@@ -163,7 +163,7 @@ fn card(value: LuaValue) -> Option<u8> {
         .filter(|id| (1..=CARDS).contains(&usize::from(*id)))
 }
 
-fn cards<R: MemoryReader + ?Sized>(reader: &R, table: LuaTable, key: &str) -> Option<Vec<u8>> {
+fn cards(reader: &dyn MemoryReader, table: LuaTable, key: &str) -> Option<Vec<u8>> {
     table
         .field(reader, key)?
         .table()?
@@ -173,10 +173,7 @@ fn cards<R: MemoryReader + ?Sized>(reader: &R, table: LuaTable, key: &str) -> Op
         .collect()
 }
 
-fn board<R: MemoryReader + ?Sized>(
-    reader: &R,
-    core: LuaTable,
-) -> Option<[Option<u8>; BOARD_SLOTS]> {
+fn board(reader: &dyn MemoryReader, core: LuaTable) -> Option<[Option<u8>; BOARD_SLOTS]> {
     let slots = core.field(reader, BOARD)?.table()?.items(reader);
     if slots.len() != BOARD_SLOTS {
         return None;
@@ -192,11 +189,7 @@ fn board<R: MemoryReader + ?Sized>(
     Some(board)
 }
 
-fn opponent_hand_shown<R: MemoryReader + ?Sized>(
-    reader: &R,
-    core: LuaTable,
-    locals: &[LuaTable],
-) -> bool {
+fn opponent_hand_shown(reader: &dyn MemoryReader, core: LuaTable, locals: &[LuaTable]) -> bool {
     locals
         .iter()
         .find_map(|local| {

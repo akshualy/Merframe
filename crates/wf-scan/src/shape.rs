@@ -16,11 +16,7 @@ pub struct ScreenScript {
 }
 
 impl ScreenScript {
-    pub fn shape<R: MemoryReader + ?Sized>(
-        &self,
-        reader: &R,
-        state: &LuaState,
-    ) -> ScreenScriptShape {
+    pub fn shape(&self, reader: &dyn MemoryReader, state: &LuaState) -> ScreenScriptShape {
         let Some(script) = state.cached_script(reader, self.function, &mut None) else {
             return ScreenScriptShape::Absent;
         };

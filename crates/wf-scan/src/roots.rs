@@ -9,10 +9,7 @@ pub struct ImageRegion {
     pub data: Vec<u8>,
 }
 
-pub fn image_data<R: MemoryReader + ?Sized>(
-    reader: &R,
-    regions: &[Region],
-) -> Result<Vec<ImageRegion>> {
+pub fn image_data(reader: &dyn MemoryReader, regions: &[Region]) -> Result<Vec<ImageRegion>> {
     let image = reader.module(GAME_PROCESS)?;
     let image = image.base..image.base + image.size;
     regions

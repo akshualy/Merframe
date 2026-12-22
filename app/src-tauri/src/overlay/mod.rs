@@ -341,7 +341,7 @@ pub fn on_log_event<R: Runtime>(
 
 fn lua_read<T>(
     state: &Arc<AppState>,
-    screen: impl FnOnce(&(dyn wf_mem::MemoryReader + 'static), &wf_scan::LuaState) -> Option<T>,
+    screen: impl FnOnce(&dyn wf_mem::MemoryReader, &wf_scan::LuaState) -> Option<T>,
 ) -> Option<T> {
     let attached = match runtime::attached_game(state) {
         Ok(attached) => attached,

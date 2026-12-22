@@ -13,7 +13,7 @@ pub struct RelicPick {
     pub relic_type: String,
 }
 
-fn pick<R: MemoryReader + ?Sized>(reader: &R, local: LuaTable) -> Option<RelicPick> {
+fn pick(reader: &dyn MemoryReader, local: LuaTable) -> Option<RelicPick> {
     let handle = local.field(reader, TYPE)?.userdata()?;
     let relic_type = local.text(reader, FULL_NAME)?;
     Some(RelicPick { handle, relic_type })
@@ -26,8 +26,8 @@ pub enum RelicPicker {
 }
 
 impl RelicPicker {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
+    pub fn read(
+        reader: &dyn MemoryReader,
         state: &LuaState,
         script: &mut Option<LuaTable>,
     ) -> Self {
@@ -40,7 +40,7 @@ impl RelicPicker {
     }
 }
 
-pub fn confirmed_relic<R: MemoryReader + ?Sized>(reader: &R, state: &LuaState) -> Option<u64> {
+pub fn confirmed_relic(reader: &dyn MemoryReader, state: &LuaState) -> Option<u64> {
     state
         .global(reader, CONFIRMED_RELIC)
         .and_then(LuaValue::userdata)
