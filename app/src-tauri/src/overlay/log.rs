@@ -1,12 +1,17 @@
 use std::sync::Arc;
 
 use tauri::{AppHandle, Runtime};
+use tokio::sync::watch;
 use tracing::debug;
 use wf_core::Ducatering;
 use wf_log::{DialogButtons, Event as LogEvent};
+use wf_scan::{
+    DUCAT_KIOSK, GameScreen, GameScreenId, PORTAU_MATCH, RELIC_REWARDS, RELIC_SELECT, RIVEN_DIALOG,
+    RIVEN_STATION, TRADE_SCREEN,
+};
 use wf_worldstate::RelicTier;
 
-use super::broken::{OverlayGameScreen, check_screen_script};
+use super::broken::{check_screen_script, overlay};
 use super::relic::scan_recommendation;
 use super::riven::{
     arm_station_answer, on_dialog_answer, riven_item_type, show_linked_riven,
@@ -28,7 +33,7 @@ pub fn on_log_event<R: Runtime>(
     match event {
         LogEvent::SquadRewardInfoComplete | LogEvent::RelicRewardsShown => {
             lock(screens).reward.tiles_shown(at);
-            check_screen_script(app, state, OverlayGameScreen::RelicRewards);
+            check_screen_script(app, state, &RELIC_REWARDS);
             runtime::scan_rewards(app, state);
         }
         LogEvent::ConsoleOpened => {
@@ -46,50 +51,55 @@ pub fn on_log_event<R: Runtime>(
             .set_mission(void_tier.as_deref().and_then(RelicTier::from_modifier)),
         LogEvent::RelicSelectScreenLoaded => relic_select(app, state, at),
         LogEvent::RelicRewardScreenClosed => {
-            close_if(app, state, Kind::RelicReward, |s| s.reward.screen_closed());
+            close_if(app, state, GameScreenId::RelicRewards, |s| {
+                s.reward.screen_closed()
+            });
         }
-        LogEvent::InputMappingReset => close_if(app, state, Kind::RelicRecommendation, |s| {
+        LogEvent::InputMappingReset => close_if(app, state, GameScreenId::RelicSelect, |s| {
             s.recommendation.input_reset(at)
         }),
         LogEvent::PurchaseDialogHudVisibility { count } => {
-            close_if(app, state, Kind::Riven, |s| s.chat_link_layers(*count, at));
+            close_if(app, state, GameScreenId::RivenDialog, |s| {
+                s.chat_link_layers(*count, at)
+            });
         }
         LogEvent::RivenDialog { item_path } => riven_dialog(app, state, item_path, at),
         LogEvent::RivenRerollScreenLoaded => {
             lock(screens).cycling.screen_loaded(at);
             preload(app, state, Kind::RivenOfferedRoll);
-            check_screen_script(app, state, OverlayGameScreen::RivenStation);
+            check_screen_script(app, state, &RIVEN_STATION);
             show_station_selection(app, state);
         }
         LogEvent::ConfirmDialog {
             buttons: DialogButtons::YesNo,
         } if lock(screens).cycling.is_open() => arm_station_answer(state, at),
-        LogEvent::TradeScreen { visible } => {
-            open.trade.send_replace(*visible);
+        LogEvent::TradeScreen { visible: true } => {
+            open_screen(app, state, &open.trade, &TRADE_SCREEN);
         }
-        LogEvent::DucatKiosk { visible } => {
-            if *visible {
-                check_screen_script(app, state, OverlayGameScreen::DucatKiosk);
-            }
-
-            open.kiosk.send_replace(*visible);
+        LogEvent::TradeScreen { visible: false } => {
+            close_screen(state, &open.trade, GameScreenId::Trade);
         }
-        LogEvent::PortauMatch { visible } => {
-            if *visible {
-                preload(app, state, Kind::Portau);
-            }
-
-            open.portau.send_replace(*visible);
+        LogEvent::DucatKiosk { visible: true } => {
+            open_screen(app, state, &open.kiosk, &DUCAT_KIOSK);
         }
-        LogEvent::PortauMove => {
-            check_screen_script(app, state, OverlayGameScreen::PortauMatch);
+        LogEvent::DucatKiosk { visible: false } => {
+            close_screen(state, &open.kiosk, GameScreenId::DucatKiosk);
+        }
+        LogEvent::PortauMatch { visible: true } => {
+            preload(app, state, Kind::Portau);
             open.portau.send_replace(true);
         }
+        LogEvent::PortauMatch { visible: false } => {
+            close_screen(state, &open.portau, GameScreenId::PortauMatch);
+        }
+        LogEvent::PortauMove => open_screen(app, state, &open.portau, &PORTAU_MATCH),
         LogEvent::WindowFocus { focused } => window_focus(app, state, *focused),
         LogEvent::DialogAnswered { accepted: true } => on_dialog_answer(app, state, at),
         LogEvent::DialogAnswered { accepted: false } => lock(screens).cycling.reject_answer(),
         LogEvent::SceneTornDown => {
-            close_if(app, state, Kind::Riven, |s| s.cycling.scene_torn_down(at));
+            close_if(app, state, GameScreenId::RivenStation, |s| {
+                s.cycling.scene_torn_down(at)
+            });
         }
         LogEvent::InventorySynced | LogEvent::InventoryCommitted => runtime::capture(app, state),
         LogEvent::DucatSale => ducat_sale(state),
@@ -97,14 +107,34 @@ pub fn on_log_event<R: Runtime>(
     }
 }
 
+fn open_screen<R: Runtime, T: 'static>(
+    app: &AppHandle<R>,
+    state: &Arc<AppState>,
+    open: &watch::Sender<bool>,
+    screen: &'static GameScreen<T>,
+) {
+    check_screen_script(app, state, screen);
+    open.send_replace(true);
+}
+
+fn close_screen(state: &AppState, open: &watch::Sender<bool>, screen: GameScreenId) {
+    state.overlays.screen_closed(screen);
+    open.send_replace(false);
+}
+
 fn close_if<R: Runtime>(
     app: &AppHandle<R>,
     state: &Arc<AppState>,
-    kind: Kind,
+    screen: GameScreenId,
     transition: impl FnOnce(&mut Screens) -> bool,
 ) {
     let closed = transition(&mut lock(&state.overlays.screens));
-    if closed {
+    if !closed {
+        return;
+    }
+
+    state.overlays.screen_closed(screen);
+    if let Some(kind) = overlay(screen) {
         hide(app, state, kind);
     }
 }
@@ -114,7 +144,7 @@ fn riven_dialog<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, item_path
         return;
     };
 
-    check_screen_script(app, state, OverlayGameScreen::RivenDialog);
+    check_screen_script(app, state, &RIVEN_DIALOG);
     let shown = lock(&state.overlays.screens).riven_line(at);
     if let Some(generation) = shown {
         show_linked_riven(app, state, item_type, generation);
@@ -122,13 +152,13 @@ fn riven_dialog<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, item_path
 }
 
 fn relic_select<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, at: f64) {
-    check_screen_script(app, state, OverlayGameScreen::RelicSelect);
+    check_screen_script(app, state, &RELIC_SELECT);
     let opened = lock(&state.overlays.screens).relic_select_loaded(at);
     if let Some(generation) = opened {
         scan_recommendation(app, state, generation);
     }
 
-    runtime::watch_relic_picker(state);
+    runtime::watch_relic_picker(app, state);
 }
 
 fn ducat_sale(state: &AppState) {

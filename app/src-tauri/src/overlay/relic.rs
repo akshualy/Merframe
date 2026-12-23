@@ -55,9 +55,9 @@ async fn follow_void_traces<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>,
     let mut tick = ticks(VOID_TRACES_TICK);
     loop {
         tick.tick().await;
-        let screen = game.read_screen(&wf_scan::RELIC_SELECT).await;
-        let open = lock(&state.overlays.screens).recommendation_pending(generation);
-        if !open || read(&state.status).pid.is_none() {
+        let screen = game.read_screen(&app, &state, &wf_scan::RELIC_SELECT).await;
+
+        if !lock(&state.overlays.screens).recommendation_pending(generation) {
             return;
         }
 

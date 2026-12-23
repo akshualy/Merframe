@@ -95,7 +95,9 @@ async fn watch_portau<R: Runtime>(
     let mut matches = SettledPortauMatch::default();
     let mut tick = ticks(PORTAU_TICK);
     while still_open(open, &mut tick).await {
-        let game = attached.read_screen(&wf_scan::PORTAU_MATCH).await;
+        let game = attached
+            .read_screen(app, state, &wf_scan::PORTAU_MATCH)
+            .await;
         if let Some(game) = &game {
             count_chips(state, game);
         }
@@ -113,7 +115,12 @@ async fn watch_portau<R: Runtime>(
             Some(turn) => portau_view(state, &game, turn).await,
             None => None,
         };
-        if attached.read_screen(&wf_scan::PORTAU_MATCH).await.as_ref() == Some(&game) {
+        if attached
+            .read_screen(app, state, &wf_scan::PORTAU_MATCH)
+            .await
+            .as_ref()
+            == Some(&game)
+        {
             let trigger = view.map(|view| overlay::portau_trigger(state, view));
             overlay::on_portau(app, state, trigger);
         } else {

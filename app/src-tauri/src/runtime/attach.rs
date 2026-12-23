@@ -3,6 +3,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use anyhow::Context;
+use tauri::{AppHandle, Runtime};
 use tracing::warn;
 use wf_mem::{MemoryReader, open_pid};
 use wf_scan::{GameScreen, ScreenReader};
@@ -28,12 +29,22 @@ impl AttachedGame {
         read(&state.status).pid == Some(self.pid)
     }
 
-    pub(crate) async fn read_screen<T: Send + 'static>(
+    pub(crate) async fn read_screen<R: Runtime, T: Send + 'static>(
         self: &Arc<Self>,
+        app: &AppHandle<R>,
+        state: &Arc<AppState>,
         screen: &'static GameScreen<T>,
     ) -> Option<T> {
+        let check = state.overlays.screen_check(screen.id);
         let game = Arc::clone(self);
-        blocking("read game screen", move || game.reader.read(screen)).await?
+        let (value, shape) =
+            blocking("read game screen", move || game.reader.sample(screen)).await?;
+        if !self.current(state) {
+            return None;
+        }
+
+        check.observe(app, state, shape);
+        value
     }
 }
 

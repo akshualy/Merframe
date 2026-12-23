@@ -101,7 +101,7 @@ async fn watch_kiosk<R: Runtime>(
     let mut tick = ticks(KIOSK_TICK);
     let mut last = None;
     while still_open(open, &mut tick).await {
-        let kiosk = game.read_screen(&wf_scan::DUCAT_KIOSK).await;
+        let kiosk = game.read_screen(app, state, &wf_scan::DUCAT_KIOSK).await;
         if let Some(settled) = &kiosk
             && last.as_ref() == Some(settled)
         {

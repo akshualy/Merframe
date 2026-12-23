@@ -210,9 +210,11 @@ impl Overlays {
 }
 
 pub(crate) fn game_closed<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
-    lock(&state.overlays.screens).game_closed();
+    let overlays = &state.overlays;
+    lock(&overlays.screens).game_closed();
+    lock(&overlays.broken_screens).close_all();
 
-    let preview = lock(&state.overlays.state).preview;
+    let preview = lock(&overlays.state).preview;
     for kind in [Kind::RelicReward, Kind::RelicRecommendation, Kind::Riven] {
         if preview != Some(kind) {
             hide(app, state, kind);

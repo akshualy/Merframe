@@ -41,13 +41,15 @@ pub(crate) async fn trade_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppStat
     }
 }
 
-async fn completed_trade(
+async fn completed_trade<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &Arc<AppState>,
     game: &Arc<AttachedGame>,
     open: &mut watch::Receiver<bool>,
 ) -> Option<ScannedTrade> {
     let mut tick = ticks(TRADE_TICK);
     while still_open(open, &mut tick).await {
-        let trade = game.read_screen(&wf_scan::TRADE_SCREEN).await;
+        let trade = game.read_screen(app, state, &wf_scan::TRADE_SCREEN).await;
         if let Some(trade) = trade.filter(|trade| trade.completed) {
             debug!(?trade, "Trade screen read");
             return Some(scanned_trade(trade));
@@ -67,7 +69,7 @@ async fn watch_trade<R: Runtime>(
         return;
     };
 
-    let completed = completed_trade(&game, open);
+    let completed = completed_trade(app, state, &game, open);
     let screen = match tokio::time::timeout(TRADE_WATCH_LIFETIME, completed).await {
         Ok(Some(screen)) => screen,
         Ok(None) => {
