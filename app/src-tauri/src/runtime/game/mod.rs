@@ -65,3 +65,9 @@ async fn still_open(open: &mut watch::Receiver<bool>, tick: &mut tokio::time::In
         _ = tick.tick() => true,
     }
 }
+
+fn settled<T: PartialEq>(last: &mut Option<T>, next: Option<T>) -> Option<&T> {
+    let repeated = *last == next;
+    *last = next;
+    last.as_ref().filter(|_| repeated)
+}

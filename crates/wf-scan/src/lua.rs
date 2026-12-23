@@ -1,3 +1,5 @@
+pub(crate) mod record;
+
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
@@ -206,12 +208,19 @@ fn key_tag(key: &[u8]) -> Option<u32> {
     slot_tag(key).map(|tag| tag & KEY_TAG_MASK)
 }
 
+fn string_key(key: &[u8]) -> Option<u64> {
+    if key_tag(key)? != u32::from(STRING_TAG) {
+        return None;
+    }
+
+    read_u64_le(key, 0)
+}
+
 fn key_is(reader: &dyn MemoryReader, key: &[u8], name: &str) -> bool {
     let mut head = [0u8; STRING_PREFETCH];
-    key_tag(key) == Some(u32::from(STRING_TAG))
-        && read_u64_le(key, 0)
-            .and_then(|object| string_bytes(reader, object, &mut head, Some(name.len())))
-            .is_some_and(|text| text == name.as_bytes())
+    string_key(key)
+        .and_then(|object| string_bytes(reader, object, &mut head, Some(name.len())))
+        .is_some_and(|text| text == name.as_bytes())
 }
 
 impl LuaTable {
@@ -227,39 +236,20 @@ impl LuaTable {
         if bits > MAX_NODE_BITS {
             return None;
         }
+
         reader
             .read_vec(read_u64_le(&header, TABLE_NODES)?, NODE << bits)
             .ok()
     }
 
-    fn find(self, reader: &dyn MemoryReader, is_key: impl Fn(&[u8]) -> bool) -> Option<LuaValue> {
+    pub fn field(self, reader: &dyn MemoryReader, name: &str) -> Option<LuaValue> {
         let nodes = self.nodes(reader)?;
         let node = nodes
             .as_chunks::<NODE>()
             .0
             .iter()
-            .find(|node| is_key(&node[NODE_KEY..]))?;
+            .find(|node| key_is(reader, &node[NODE_KEY..], name))?;
         value(reader, &node[..NODE_KEY])
-    }
-
-    pub fn field(self, reader: &dyn MemoryReader, name: &str) -> Option<LuaValue> {
-        self.find(reader, |key| key_is(reader, key, name))
-    }
-
-    pub fn text(self, reader: &dyn MemoryReader, name: &str) -> Option<String> {
-        self.field(reader, name)?.text()
-    }
-
-    pub fn filled_text(self, reader: &dyn MemoryReader, name: &str) -> Option<String> {
-        self.text(reader, name).filter(|text| !text.is_empty())
-    }
-
-    pub(crate) fn userdata_contents(
-        self,
-        reader: &dyn MemoryReader,
-        name: &str,
-    ) -> Option<Vec<u8>> {
-        read_userdata(reader, self.field(reader, name)?.userdata()?)
     }
 
     fn nodes_holding(self, reader: &dyn MemoryReader, tag: u32) -> Vec<[u8; NODE]> {
@@ -283,6 +273,7 @@ impl LuaTable {
         let Some(header) = self.header(reader) else {
             return Vec::new();
         };
+
         let slots = read_u32_le(&header, TABLE_ARRAY_SIZE)
             .filter(|size| *size <= MAX_ARRAY)
             .and_then(|size| usize::try_from(size).ok())

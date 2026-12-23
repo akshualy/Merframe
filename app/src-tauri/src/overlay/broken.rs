@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Runtime};
 use tracing::{info, warn};
-use wf_scan::{ScanError, ScreenScript, ScreenScriptShape};
+use wf_scan::{ScanError, ScreenReader, ScreenScriptShape};
 
 use super::{KINDS, Kind, update_slots};
 use crate::runtime::{attached_game, blocking};
@@ -35,14 +35,14 @@ impl OverlayGameScreen {
         }
     }
 
-    const fn script(self) -> &'static ScreenScript {
+    fn shape(self, reader: &ScreenReader) -> ScreenScriptShape {
         match self {
-            Self::RelicRewards => &wf_scan::RELIC_REWARDS_SCRIPT,
-            Self::RelicSelect => &wf_scan::RELIC_SELECT_SCRIPT,
-            Self::RivenStation => &wf_scan::RIVEN_STATION_SCRIPT,
-            Self::RivenDialog => &wf_scan::RIVEN_DIALOG_SCRIPT,
-            Self::DucatKiosk => &wf_scan::DUCAT_KIOSK_SCRIPT,
-            Self::PortauMatch => &wf_scan::PORTAU_MATCH_SCRIPT,
+            Self::RelicRewards => reader.shape(&wf_scan::RELIC_REWARDS),
+            Self::RelicSelect => reader.shape(&wf_scan::RELIC_SELECT),
+            Self::RivenStation => reader.shape(&wf_scan::RIVEN_STATION),
+            Self::RivenDialog => reader.shape(&wf_scan::RIVEN_DIALOG),
+            Self::DucatKiosk => reader.shape(&wf_scan::DUCAT_KIOSK),
+            Self::PortauMatch => reader.shape(&wf_scan::PORTAU_MATCH),
         }
     }
 }
@@ -69,9 +69,9 @@ impl BrokenScreens {
 
 fn script_shape(state: &AppState, screen: OverlayGameScreen) -> Option<ScreenScriptShape> {
     match attached_game(state) {
-        Ok(game) => Some(screen.script().shape(game.reader.as_ref(), &game.lua)),
+        Ok(game) => Some(screen.shape(&game.reader)),
         Err(error) => match error.downcast_ref()? {
-            ScanError::LuaLayout(_) => Some(ScreenScriptShape::Changed),
+            ScanError::LuaLayout(name) => Some(ScreenScriptShape::Changed(name)),
             _ => None,
         },
     }
@@ -95,8 +95,8 @@ pub(super) fn check_screen_script<R: Runtime>(
             .flatten();
             match shape {
                 Some(ScreenScriptShape::Intact) => return set_broken(&app, &owned, screen, false),
-                Some(ScreenScriptShape::Changed) => changed_reads += 1,
-                Some(ScreenScriptShape::Absent) => changed_reads = 0,
+                Some(ScreenScriptShape::Changed(_)) => changed_reads += 1,
+                Some(ScreenScriptShape::Absent | ScreenScriptShape::Pending) => changed_reads = 0,
                 None => return,
             }
             if changed_reads == CHANGED_READS {

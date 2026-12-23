@@ -1,20 +1,20 @@
-use wf_mem::MemoryReader;
-
-use crate::lua::{LuaState, LuaTable, LuaValue};
+use crate::lua::record::{FieldResult, LuaRecord};
+use crate::lua::{LuaTable, LuaValue};
+use crate::shape::{
+    CLIP, COUNT, ELEMENTS, FINGERPRINT, FULL_NAME, GameScreen, GameScreenId, NAME, ScreenScript,
+};
 use crate::upgrade::upgrade_fingerprint;
 
-const TRADE_SCRIPT: &str = "AcceptTrade";
-const SUCCESS_FLAG_OWNER: &str = "TradeBuddyDestroyed";
-const ELEMENTS: &str = "mElements";
-const CLIP: &str = "mClipName";
+const COMPLETION: &str = "TradeBuddyDestroyed";
+const PLATINUM: u32 = 5;
+const MANDACHORD_SONG: u32 = 15;
 const SIDE_CLIPS: [&str; 2] = ["PlayerTradeMenu.", "PartnerTradeMenu."];
-const NAME: &str = "Name";
-const FULL_NAME: &str = "FullName";
-const COUNT: &str = "Count";
-const FINGERPRINT: &str = "Fingerprint";
-const CARD: &str = "Card";
-const CARD_UPGRADE: &str = "mUpgrade";
-const PARTNER: &str = "PLAYER_NAME";
+
+pub static TRADE_SCREEN: GameScreen<TradeScreen> = GameScreen {
+    id: GameScreenId::Trade,
+    function: "AcceptTrade",
+    decode: trade,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TradeSlot {
@@ -32,127 +32,156 @@ pub struct TradeScreen {
     pub completed: bool,
 }
 
-impl TradeScreen {
-    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
-        let mut partner = None;
-        let mut sides: [Option<Vec<TradeSlot>>; 2] = [None, None];
-        let script = state.script_with(reader, TRADE_SCRIPT)?;
-        let completed = script
-            .field(reader, SUCCESS_FLAG_OWNER)
-            .and_then(LuaValue::function)
-            .is_some_and(|function| {
-                state
-                    .upvalues(reader, function)
-                    .contains(&LuaValue::Boolean(true))
-            });
-        for local in state.locals(reader, script) {
-            if let Some(name) = local.text(reader, PARTNER) {
-                partner = Some(name);
-                continue;
-            }
-            let Some(elements) = local.field(reader, ELEMENTS).and_then(LuaValue::table) else {
-                continue;
-            };
-            let elements = elements.tables(reader);
-            let Some(clip) = elements
-                .first()
-                .and_then(|element| element.text(reader, CLIP))
-            else {
-                continue;
-            };
-            let Some(side) = SIDE_CLIPS
+fn trade(script: &mut ScreenScript<'_>) -> FieldResult<Option<TradeScreen>> {
+    let completed = script.partial(completion(script));
+    let mut partner = None;
+    let mut sides = [None, None];
+    let mut missing = ELEMENTS;
+
+    for local in script.records() {
+        if let Some(name) = script.partial(local.optional("PLAYER_NAME")) {
+            partner = Some(name);
+            continue;
+        }
+
+        let Ok(elements) = local.get::<LuaTable>(ELEMENTS) else {
+            continue;
+        };
+
+        let mut rows = elements.records(script.reader).peekable();
+        let side = rows.peek().and_then(|row| {
+            let clip = row.get::<String>(CLIP).ok()?;
+            SIDE_CLIPS
                 .iter()
                 .position(|prefix| clip.starts_with(prefix))
-            else {
-                continue;
-            };
-            sides[side] = Some(
-                elements
-                    .into_iter()
-                    .filter_map(|element| slot(reader, element))
-                    .collect(),
-            );
+        });
+        let Some(side) = side else {
+            missing = CLIP;
+            continue;
+        };
+
+        let mut slots = Vec::new();
+        for row in rows {
+            if let Some(slot) = slot(script, &row)? {
+                slots.push(slot);
+            }
         }
-        let [offered, received] = sides;
-        Some(Self {
-            partner,
-            offered: offered?,
-            received: received?,
-            completed,
-        })
+
+        sides[side] = Some(slots);
     }
+
+    let [offered, received] = sides;
+    let offered = offered.ok_or(missing)?;
+    let received = received.ok_or(missing)?;
+    if offered.is_empty() && received.is_empty() {
+        script.pending();
+        return Ok(None);
+    }
+
+    Ok(Some(TradeScreen {
+        partner,
+        offered,
+        received,
+        completed,
+    }))
 }
 
-fn slot(reader: &dyn MemoryReader, element: LuaTable) -> Option<TradeSlot> {
-    Some(TradeSlot {
-        name: element.text(reader, NAME)?,
-        item_type: element.text(reader, FULL_NAME),
-        count: element.field(reader, COUNT)?.whole()?,
-        fingerprint: element
-            .filled_text(reader, FINGERPRINT)
-            .or_else(|| card_fingerprint(reader, element)),
-    })
+fn completion(script: &ScreenScript<'_>) -> FieldResult<bool> {
+    let owner = script.table.record(script.reader).get(COMPLETION)?;
+    script
+        .upvalues(owner)
+        .into_iter()
+        .find_map(LuaValue::boolean)
+        .ok_or(COMPLETION)
 }
 
-fn card_fingerprint(reader: &dyn MemoryReader, element: LuaTable) -> Option<String> {
-    let record = element
-        .field(reader, CARD)?
-        .table()?
-        .field(reader, CARD_UPGRADE)?
-        .userdata()?;
-    upgrade_fingerprint(reader, record)
+fn slot(script: &ScreenScript<'_>, row: &LuaRecord<'_>) -> FieldResult<Option<TradeSlot>> {
+    let trade_type = row.optional::<u32>("TradeType")?;
+    if trade_type == Some(MANDACHORD_SONG) {
+        return Ok(None);
+    }
+
+    let name = row.optional(NAME)?;
+    let count = row.optional(COUNT)?;
+    if name.is_none() && count.is_none() {
+        return Ok(None);
+    }
+
+    let item_type = row.optional(FULL_NAME)?;
+    let fingerprint = row.optional::<String>(FINGERPRINT)?;
+    let card = row.field("Card").and_then(LuaValue::table);
+
+    if item_type.is_none()
+        && (fingerprint.is_some()
+            || card.is_some()
+            || trade_type.is_some_and(|kind| kind != PLATINUM))
+    {
+        return Err(FULL_NAME);
+    }
+
+    Ok(Some(TradeSlot {
+        name: name.ok_or(NAME)?,
+        count: count.ok_or(COUNT)?,
+        item_type,
+        fingerprint: fingerprint.filter(|text| !text.is_empty()).or_else(|| {
+            let upgrade = card?.record(script.reader).get("mUpgrade").ok()?;
+            upgrade_fingerprint(script.reader, upgrade)
+        }),
+    }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::FakeReader;
-    use crate::lua::tests::{Heap, read_with};
+    use crate::lua::tests::Heap;
     use crate::upgrade::fixtures::record;
+    use crate::{ScreenReader, ScreenScriptShape};
 
     const ARCANE: &str = "/Lotus/Upgrades/CosmeticEnhancers/Offensive/OrbsOnResidualContact";
     const RIVEN: &str = "/Lotus/Upgrades/Mods/Randomized/LotusPistolRandomModRare";
 
+    const EMPTY: Entry<'_> = ("", &[], 0.0);
+
     type Entry<'a> = (&'a str, &'a [(&'a str, &'a str)], f32);
 
-    fn screen(own: &[Entry<'_>], partner: &[Entry<'_>], completed: bool) -> FakeReader {
+    fn screen(own: &[Entry<'_>], partner: &[Entry<'_>], completed: bool) -> ScreenReader {
         Heap::with_scripts(|heap| {
             let mut grids = Vec::new();
             for (prefix, entries) in SIDE_CLIPS.into_iter().zip([own, partner]) {
                 let mut elements = Vec::new();
-                for (index, (name, texts, count)) in entries.iter().enumerate() {
-                    let clip = format!(
-                        "{prefix}MenuEntry{}",
-                        if index == 0 {
-                            String::new()
-                        } else {
-                            (index + 1).to_string()
-                        }
-                    );
-                    let mut fields = vec![heap.text_field(CLIP, &clip)];
+                for (name, texts, count) in entries {
+                    let mut fields = vec![heap.text_field(CLIP, &format!("{prefix}MenuEntry"))];
                     if !name.is_empty() {
                         fields.push(heap.text_field(NAME, name));
-                        fields.push(heap.number_field(COUNT, *count));
-                        for (key, text) in *texts {
-                            fields.push(heap.text_field(key, text));
-                        }
                     }
+
+                    if *count > 0.0 {
+                        fields.push(heap.number_field(COUNT, *count));
+                    }
+
+                    for (key, text) in *texts {
+                        fields.push(heap.text_field(key, text));
+                    }
+
                     elements.push(heap.table(&fields));
                 }
+
                 grids.push(heap.grid(ELEMENTS, &elements));
             }
-            let args = [heap.text_field(PARTNER, "TestSquadA\u{e000}")];
+
+            let args = [heap.text_field("PLAYER_NAME", "TestSquadA\u{e000}")];
             grids.push(heap.table(&args));
-            let accept = heap.function_field(TRADE_SCRIPT, &grids);
-            let flag = heap.flag_function_field(SUCCESS_FLAG_OWNER, completed);
+            let accept = heap.function_field(TRADE_SCREEN.function, &grids);
+            let flag = heap.flag_function_field(COMPLETION, completed);
             vec![heap.table(&[accept, flag])]
         })
+        .screens()
     }
 
     #[test]
     fn arcanes_for_platinum() {
         let reader = screen(
-            &[("", &[], 0.0), ("Platinum", &[], 84.0)],
+            &[EMPTY, ("Platinum", &[], 84.0)],
             &[
                 (
                     "Theorem Contagion",
@@ -164,12 +193,12 @@ mod tests {
                     &[(FULL_NAME, ARCANE), (FINGERPRINT, "")],
                     1.0,
                 ),
-                ("", &[], 0.0),
+                EMPTY,
             ],
             true,
         );
         assert_eq!(
-            read_with(&reader, TradeScreen::read),
+            reader.read(&TRADE_SCREEN),
             Some(TradeScreen {
                 partner: Some(String::from("TestSquadA\u{e000}")),
                 offered: vec![TradeSlot {
@@ -198,19 +227,19 @@ mod tests {
     }
 
     #[test]
-    fn riven_fingerprint_comes_from_the_card() {
+    fn riven_card_without_a_completion_flag() {
         let roll = "{\"compat\":\"/Lotus/Weapons/Tenno/Pistol/HandCannon\",\"lvl\":8}";
         let reader = Heap::with_scripts(|heap| {
             let text = heap.blob(roll.as_bytes());
             let upgrade = heap.blob(&record(roll, Some(text)));
-            let card = [heap.userdata_field(CARD_UPGRADE, upgrade)];
+            let card = [heap.userdata_field("mUpgrade", upgrade)];
             let card = heap.table(&card);
             let riven = [
                 heap.text_field(CLIP, "PlayerTradeMenu.MenuEntry"),
                 heap.text_field(NAME, "Lex Riven Mod"),
                 heap.text_field(FULL_NAME, RIVEN),
                 heap.number_field(COUNT, 1.0),
-                heap.table_field(CARD, card),
+                heap.table_field("Card", card),
             ];
             let riven = heap.table(&riven);
             let plat = [
@@ -220,11 +249,14 @@ mod tests {
             ];
             let plat = heap.table(&plat);
             let grids = [heap.grid(ELEMENTS, &[riven]), heap.grid(ELEMENTS, &[plat])];
-            let accept = heap.function_field(TRADE_SCRIPT, &grids);
+            let accept = heap.function_field(TRADE_SCREEN.function, &grids);
             vec![heap.table(&[accept])]
-        });
-        let screen = read_with(&reader, TradeScreen::read).unwrap();
-
+        })
+        .screens();
+        let (screen, shape) = reader.sample(&TRADE_SCREEN);
+        let screen = screen.unwrap();
+        assert_eq!(shape, ScreenScriptShape::Changed(COMPLETION));
+        assert!(!screen.completed);
         assert_eq!(
             screen.offered,
             [TradeSlot {
@@ -238,37 +270,62 @@ mod tests {
     }
 
     #[test]
-    fn open_trade_is_not_completed() {
-        let reader = screen(&[("Platinum", &[], 84.0)], &[("", &[], 0.0)], false);
+    fn mandachord_song_is_left_out() {
+        let reader = Heap::with_scripts(|heap| {
+            let song = [
+                heap.text_field(CLIP, "PlayerTradeMenu.MenuEntry"),
+                heap.text_field(NAME, "Song 1"),
+                heap.number_field("TradeType", 15.0),
+            ];
+            let platinum = [
+                heap.text_field(CLIP, "PartnerTradeMenu.MenuEntry"),
+                heap.text_field(NAME, "Platinum"),
+                heap.number_field(COUNT, 20.0),
+                heap.number_field("TradeType", 5.0),
+            ];
+            let rows = [heap.table(&song), heap.table(&platinum)];
+            let grids = rows.map(|row| heap.grid(ELEMENTS, &[row]));
+            let accept = heap.function_field(TRADE_SCREEN.function, &grids);
+            let flag = heap.flag_function_field(COMPLETION, true);
+            vec![heap.table(&[accept, flag])]
+        })
+        .screens();
+        let (trade, shape) = reader.sample(&TRADE_SCREEN);
+        let trade = trade.unwrap();
+        assert_eq!(shape, ScreenScriptShape::Intact);
+        assert!(trade.completed);
+        assert_eq!(trade.offered, []);
+        assert_eq!(trade.received[0].count, 20);
+    }
+
+    #[test]
+    fn open_trade() {
+        let (trade, shape) =
+            screen(&[("Platinum", &[], 84.0)], &[EMPTY], false).sample(&TRADE_SCREEN);
+        assert_eq!(shape, ScreenScriptShape::Intact);
+        assert!(!trade.unwrap().completed);
         assert_eq!(
-            read_with(&reader, TradeScreen::read).map(|screen| screen.completed),
-            Some(false)
+            screen(&[EMPTY], &[EMPTY], false).sample(&TRADE_SCREEN),
+            (None, ScreenScriptShape::Pending)
         );
     }
 
     #[test]
-    fn counts_are_whole_numbers() {
-        assert_eq!(LuaValue::Number(84.0).whole(), Some(84));
-        assert_eq!(LuaValue::Number(0.0).whole(), Some(0));
-        assert_eq!(LuaValue::Number(1.5).whole(), None);
-        assert_eq!(LuaValue::Number(-1.0).whole(), None);
-    }
+    fn partial_trade_is_never_completed() {
+        let unnamed: Entry<'_> = ("", &[], 2.0);
+        let uncounted: Entry<'_> = ("Platinum", &[], 0.0);
+        let untyped: Entry<'_> = ("Theorem Contagion", &[(FINGERPRINT, "")], 1.0);
 
-    #[test]
-    fn one_grid_is_not_a_trade() {
-        let reader = Heap::with_scripts(|heap| {
-            let element = [heap.text_field(CLIP, "PlayerTradeMenu.MenuEntry")];
-            let element = heap.table(&element);
-            let grid = heap.grid(ELEMENTS, &[element]);
-            let accept = heap.function_field(TRADE_SCRIPT, &[grid]);
-            vec![heap.table(&[accept])]
-        });
-        assert_eq!(read_with(&reader, TradeScreen::read), None);
-    }
-
-    #[test]
-    fn screen_closed() {
-        let reader = Heap::with_scripts(|heap| vec![heap.table(&[])]);
-        assert_eq!(read_with(&reader, TradeScreen::read), None);
+        for (partner, field) in [
+            (&[EMPTY, unnamed][..], NAME),
+            (&[EMPTY, uncounted], COUNT),
+            (&[untyped], FULL_NAME),
+            (&[], CLIP),
+        ] {
+            assert_eq!(
+                screen(&[("Platinum", &[], 12.0)], partner, true).sample(&TRADE_SCREEN),
+                (None, ScreenScriptShape::Changed(field))
+            );
+        }
     }
 }

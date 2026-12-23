@@ -11,8 +11,7 @@ use wf_scan::DucatKiosk;
 
 use super::{opened, still_open, ticks};
 use crate::overlay;
-use crate::runtime::attach::{attach_or_warn, read_screen};
-use crate::runtime::blocking;
+use crate::runtime::{attach_or_warn, blocking};
 use crate::state::{AppState, lock, read};
 
 const KIOSK_TICK: Duration = Duration::from_millis(100);
@@ -102,9 +101,7 @@ async fn watch_kiosk<R: Runtime>(
     let mut tick = ticks(KIOSK_TICK);
     let mut last = None;
     while still_open(open, &mut tick).await {
-        let kiosk = read_screen("read ducat kiosk", &game, DucatKiosk::read)
-            .await
-            .flatten();
+        let kiosk = game.read_screen(&wf_scan::DUCAT_KIOSK).await;
         if let Some(settled) = &kiosk
             && last.as_ref() == Some(settled)
         {

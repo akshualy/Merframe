@@ -1,20 +1,20 @@
 use super::*;
 use crate::fake::FakeReader;
 
-pub(crate) const IMAGE: u64 = 0x10_0000;
-pub(crate) const HEAP: u64 = 0x1000;
+const IMAGE: u64 = 0x10_0000;
+const HEAP: u64 = 0x1000;
 const THREAD: usize = 0x100;
 const GLOBAL_STATE: usize = 0x200;
 const GLOBALS: usize = 0x300;
 const REGISTRY: usize = 0x400;
 const SHARED: usize = 0x500;
 const SHARED_ATOM: u64 = 0x51;
-pub(crate) const FREE: usize = 0x600;
+const FREE: usize = 0x600;
 
 pub(crate) type Field = (u64, u32, u64, u32);
 
 pub(crate) struct Heap {
-    pub(crate) bytes: Vec<u8>,
+    bytes: Vec<u8>,
     pub(crate) shared: Vec<Field>,
     globals: Vec<Field>,
     next: usize,
@@ -63,10 +63,12 @@ impl Heap {
         self.put(at + TABLE_ARRAY_SIZE, &size.to_le_bytes());
         self.put_u64(at + TABLE_ARRAY, address(array));
         self.put_u64(at + TABLE_NODES, address(nodes));
+
         for (index, (key, key_tag, payload, tag)) in fields.iter().enumerate() {
             self.put_slot(nodes + index * NODE, *payload, *tag);
             self.put_slot(nodes + index * NODE + NODE_KEY, *key, *key_tag);
         }
+
         for (index, (payload, tag)) in items.iter().enumerate() {
             self.put_slot(array + index * 16, *payload, *tag);
         }
@@ -124,6 +126,7 @@ impl Heap {
         let at = self.take(0x20 + upvalues.len() * NODE_KEY);
         self.bytes[at] = u8::try_from(FUNCTION_TAG).unwrap();
         self.bytes[at + CLOSURE_UPVALUES] = u8::try_from(upvalues.len()).unwrap();
+
         for (index, (payload, tag)) in upvalues.iter().enumerate() {
             let cell = self.take(0x20);
             self.bytes[cell] = 16;
@@ -131,6 +134,7 @@ impl Heap {
             self.put_slot(cell + 0x10, *payload, *tag);
             self.put_slot(at + 0x20 + index * NODE_KEY, address(cell), 16);
         }
+
         (
             self.text(name),
             u32::from(STRING_TAG),
@@ -222,14 +226,10 @@ pub(crate) fn userdata_object(data: &[u8]) -> Vec<u8> {
     object
 }
 
-pub(crate) fn located(reader: &FakeReader) -> LuaState {
-    LuaState::locate(reader).unwrap()
-}
-
-pub(crate) type Read<T> = fn(&dyn MemoryReader, &LuaState) -> T;
-
-pub(crate) fn read_with<T>(reader: &FakeReader, read: Read<T>) -> T {
-    read(reader, &located(reader))
+impl FakeReader {
+    pub(crate) fn screens(self) -> crate::ScreenReader {
+        crate::ScreenReader::attach(Box::new(self)).unwrap()
+    }
 }
 
 #[test]

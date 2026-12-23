@@ -1,11 +1,12 @@
-use wf_mem::MemoryReader;
+use crate::lua::record::{FieldResult, LuaRecord};
+use crate::relic::RELIC_SELECT;
+use crate::shape::{FULL_NAME, GameScreen, GameScreenId, ScreenScript};
 
-use crate::lua::{LuaState, LuaTable, LuaValue};
-
-pub(crate) const MANAGER_SCRIPT: &str = "OnConfirmEquipProjection";
-const FULL_NAME: &str = "FullName";
-const TYPE: &str = "Type";
-const CONFIRMED_RELIC: &str = "ThemedProjectionMgr_PrevProj";
+pub static RELIC_PICKER: GameScreen<RelicPicker> = GameScreen {
+    id: GameScreenId::RelicPicker,
+    function: RELIC_SELECT.function,
+    decode: picker,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RelicPick {
@@ -13,93 +14,85 @@ pub struct RelicPick {
     pub relic_type: String,
 }
 
-fn pick(reader: &dyn MemoryReader, local: LuaTable) -> Option<RelicPick> {
-    let handle = local.field(reader, TYPE)?.userdata()?;
-    let relic_type = local.text(reader, FULL_NAME)?;
-    Some(RelicPick { handle, relic_type })
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RelicPicker {
-    Closed,
-    Open(Option<RelicPick>),
-}
-
-impl RelicPicker {
-    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Self {
-        state
-            .script_with(reader, MANAGER_SCRIPT)
-            .map_or(Self::Closed, |manager| {
-                let locals = state.locals(reader, manager);
-                Self::Open(locals.into_iter().find_map(|local| pick(reader, local)))
-            })
+impl RelicPick {
+    fn from_record(local: &LuaRecord<'_>) -> FieldResult<Self> {
+        Ok(Self {
+            handle: local.get("Type")?,
+            relic_type: local.get(FULL_NAME)?,
+        })
     }
 }
 
-pub fn confirmed_relic(reader: &dyn MemoryReader, state: &LuaState) -> Option<u64> {
-    state
-        .global(reader, CONFIRMED_RELIC)
-        .and_then(LuaValue::userdata)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelicPicker {
+    pub selected: Option<RelicPick>,
+}
+
+fn picker(script: &mut ScreenScript<'_>) -> FieldResult<Option<RelicPicker>> {
+    let mut selected = Ok(None);
+    for local in script.records() {
+        match RelicPick::from_record(&local) {
+            Ok(pick) => {
+                selected = Ok(Some(pick));
+                break;
+            }
+            Err(FULL_NAME) => selected = Err(FULL_NAME),
+            Err(_) => {}
+        }
+    }
+
+    let selected = selected?;
+    if selected.is_none() {
+        script.pending();
+    }
+
+    Ok(Some(RelicPicker { selected }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::FakeReader;
-    use crate::lua::tests::{Heap, located, read_with};
+    use crate::lua::tests::Heap;
+    use crate::{ScreenReader, ScreenScriptShape};
 
     const RELIC: &str = "/Lotus/Types/Game/Projections/T1VoidProjectionCalibanPrimeFBronze";
     const HANDLE: u64 = 0xc784_1df0;
 
-    fn game(picker_open: bool, selected: bool, confirmed: Option<u64>) -> FakeReader {
+    fn picker(selected: bool) -> ScreenReader {
         Heap::with_scripts(|heap| {
-            if let Some(handle) = confirmed {
-                let field = heap.userdata_field(CONFIRMED_RELIC, handle);
-                heap.global(field);
-            }
-            if !picker_open {
-                return vec![heap.table(&[])];
-            }
-            let element = if selected {
-                let fields = [
-                    heap.text_field(FULL_NAME, RELIC),
-                    heap.userdata_field(TYPE, HANDLE),
-                ];
-                heap.table(&fields)
-            } else {
-                heap.table(&[])
-            };
-            let confirm = heap.function_field(MANAGER_SCRIPT, &[element]);
+            let confirmed = heap.userdata_field("ThemedProjectionMgr_PrevProj", HANDLE);
+            heap.global(confirmed);
+
+            let fields = [
+                heap.text_field(FULL_NAME, RELIC),
+                heap.userdata_field("Type", HANDLE),
+            ];
+            let element = heap.table(if selected { &fields } else { &[] });
+            let confirm = heap.function_field(RELIC_PICKER.function, &[element]);
             vec![heap.table(&[confirm])]
         })
+        .screens()
     }
 
     #[test]
-    fn selected_relic_in_open_picker() {
-        let reader = game(true, true, None);
+    fn selected_and_confirmed_relic() {
+        let pick = RelicPick {
+            handle: HANDLE,
+            relic_type: RELIC.to_owned(),
+        };
         assert_eq!(
-            read_with(&reader, RelicPicker::read),
-            RelicPicker::Open(Some(RelicPick {
-                handle: HANDLE,
-                relic_type: RELIC.to_owned(),
-            }))
+            picker(true).read(&RELIC_PICKER),
+            Some(RelicPicker {
+                selected: Some(pick)
+            })
         );
-        assert_eq!(confirmed_relic(&reader, &located(&reader)), None);
-    }
-
-    #[test]
-    fn nothing_selected_yet() {
-        let reader = game(true, false, None);
         assert_eq!(
-            read_with(&reader, RelicPicker::read),
-            RelicPicker::Open(None)
+            picker(false).sample(&RELIC_PICKER),
+            (
+                Some(RelicPicker { selected: None }),
+                ScreenScriptShape::Pending
+            )
         );
-    }
-
-    #[test]
-    fn confirmed_handle_outlives_picker() {
-        let reader = game(false, false, Some(HANDLE));
-        assert_eq!(read_with(&reader, RelicPicker::read), RelicPicker::Closed);
-        assert_eq!(confirmed_relic(&reader, &located(&reader)), Some(HANDLE));
+        assert_eq!(picker(false).confirmed_relic(), Some(HANDLE));
     }
 }

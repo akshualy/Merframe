@@ -23,7 +23,7 @@ use crate::images::ImageCache;
 use crate::market::{Listings, MarketItems, MarketPresence};
 use crate::market_bulk::MarketBulkRunState;
 use crate::overlay::{OverlaySupport, Overlays};
-use crate::runtime::Attached;
+use crate::runtime::AttachedGame;
 use crate::settings::{self, MarketAccount, Settings};
 
 pub const DATA_DIR: &str = "Merframe";
@@ -191,11 +191,9 @@ pub struct AppState {
     pub focus: GameFocus,
     pub settings: RwLock<Settings>,
     pub rescan: Notify,
-    pub(crate) game: Mutex<Option<Attached>>,
+    pub(crate) game: Mutex<Option<Arc<AttachedGame>>>,
     pub http_clients: Mutex<Option<QueueSession>>,
     pub capturing: AtomicBool,
-    pub relic_picks: Mutex<HashMap<u64, String>>,
-    pub watching_picker: AtomicBool,
     pub open_screens: OpenGameScreens,
     pub portau_session: Mutex<PortauSession>,
     pub ducatering: watch::Sender<Option<Ducatering>>,
@@ -329,8 +327,6 @@ impl AppState {
             game: Mutex::new(None),
             http_clients: Mutex::new(None),
             capturing: AtomicBool::new(false),
-            relic_picks: Mutex::new(HashMap::new()),
-            watching_picker: AtomicBool::new(false),
             open_screens: OpenGameScreens::default(),
             portau_session: Mutex::default(),
             ducatering: watch::Sender::new(None),

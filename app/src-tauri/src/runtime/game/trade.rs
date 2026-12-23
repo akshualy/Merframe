@@ -9,7 +9,7 @@ use wf_core::{ScannedTrade, ScannedTradeItem};
 use wf_scan::TradeScreen;
 
 use super::{core_events, opened, still_open, ticks};
-use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
+use crate::runtime::{AttachedGame, attach_or_warn};
 use crate::state::AppState;
 
 const TRADE_TICK: Duration = Duration::from_millis(50);
@@ -42,14 +42,12 @@ pub(crate) async fn trade_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppStat
 }
 
 async fn completed_trade(
-    game: &Attached,
+    game: &Arc<AttachedGame>,
     open: &mut watch::Receiver<bool>,
 ) -> Option<ScannedTrade> {
     let mut tick = ticks(TRADE_TICK);
     while still_open(open, &mut tick).await {
-        let trade = read_screen("read trade screen", game, TradeScreen::read)
-            .await
-            .flatten();
+        let trade = game.read_screen(&wf_scan::TRADE_SCREEN).await;
         if let Some(trade) = trade.filter(|trade| trade.completed) {
             debug!(?trade, "Trade screen read");
             return Some(scanned_trade(trade));

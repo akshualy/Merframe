@@ -1,17 +1,10 @@
-use wf_mem::MemoryReader;
+use crate::lua::record::{FieldResult, LuaRecord};
+use crate::shape::{FULL_NAME, GameScreen, GameScreenId, ScreenScript};
 
-use crate::lua::LuaState;
-use crate::shape::ScreenScript;
-
-const DIALOG_SCRIPT: &str = "OnGiftRecipient";
-const ITEM: &str = "ITEM";
-const FINGERPRINT: &str = "UpgradeFingerprint";
-const STORE_ITEM: &str = "StoreItemInfo";
-const FULL_NAME: &str = "FullName";
-pub const RIVEN_DIALOG_SCRIPT: ScreenScript = ScreenScript {
-    function: DIALOG_SCRIPT,
-    locals: &[&[ITEM]],
-    global: None,
+pub static RIVEN_DIALOG: GameScreen<DialogRiven> = GameScreen {
+    id: GameScreenId::RivenDialog,
+    function: "OnGiftRecipient",
+    decode: dialog,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,18 +13,29 @@ pub struct DialogRiven {
     pub fingerprint: String,
 }
 
+fn dialog(script: &mut ScreenScript<'_>) -> FieldResult<Option<DialogRiven>> {
+    let mut result = Err("ITEM");
+    for local in script.records() {
+        let Ok(item) = local.nested("ITEM") else {
+            continue;
+        };
+
+        match DialogRiven::from_record(&item) {
+            Ok(riven) if !riven.fingerprint.is_empty() => return Ok(Some(riven)),
+            Ok(_) => result = Ok(None),
+            Err(name) if result.is_err() => result = Err(name),
+            Err(_) => {}
+        }
+    }
+
+    result
+}
+
 impl DialogRiven {
-    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
-        let script = state.script_with(reader, DIALOG_SCRIPT)?;
-        state.locals(reader, script).into_iter().find_map(|local| {
-            let item = local.field(reader, ITEM)?.table()?;
-            Some(Self {
-                fingerprint: item.filled_text(reader, FINGERPRINT)?,
-                mod_type: item
-                    .field(reader, STORE_ITEM)?
-                    .table()?
-                    .text(reader, FULL_NAME)?,
-            })
+    fn from_record(item: &LuaRecord<'_>) -> FieldResult<Self> {
+        Ok(Self {
+            mod_type: item.nested("StoreItemInfo")?.get(FULL_NAME)?,
+            fingerprint: item.optional("UpgradeFingerprint")?.unwrap_or_default(),
         })
     }
 }
@@ -39,35 +43,32 @@ impl DialogRiven {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::FakeReader;
-    use crate::lua::tests::{Heap, read_with};
+    use crate::lua::tests::Heap;
+    use crate::{ScreenReader, ScreenScriptShape};
 
     const MOD_TYPE: &str = "/Lotus/Upgrades/Mods/Randomized/PlayerMeleeWeaponRandomModRare";
     const ROLL: &str =
         "{\"compat\":\"/Lotus/Weapons/Corpus/Melee/KickAndPunch/KickPunchWeapon\",\"rerolls\":20}";
 
-    fn dialog_script(heap: &mut Heap, fingerprint: &str) -> u64 {
-        let info = [heap.text_field(FULL_NAME, MOD_TYPE)];
-        let info = heap.table(&info);
-        let item = [
-            heap.text_field(FINGERPRINT, fingerprint),
-            heap.table_field(STORE_ITEM, info),
-        ];
-        let item = heap.table(&item);
-        let item = [heap.table_field(ITEM, item)];
-        let local = heap.table(&item);
-        let gift = heap.function_field(DIALOG_SCRIPT, &[local]);
-        heap.table(&[gift])
-    }
-
-    fn dialog(fingerprint: &str) -> FakeReader {
-        Heap::with_scripts(|heap| vec![dialog_script(heap, fingerprint)])
+    fn dialog(fingerprint: Option<&str>) -> ScreenReader {
+        Heap::with_scripts(|heap| {
+            let info = [heap.text_field(FULL_NAME, MOD_TYPE)];
+            let info = heap.table(&info);
+            let mut item = vec![heap.table_field("StoreItemInfo", info)];
+            item.extend(fingerprint.map(|text| heap.text_field("UpgradeFingerprint", text)));
+            let item = heap.table(&item);
+            let item = [heap.table_field("ITEM", item)];
+            let local = heap.table(&item);
+            let gift = heap.function_field(RIVEN_DIALOG.function, &[local]);
+            vec![heap.table(&[gift])]
+        })
+        .screens()
     }
 
     #[test]
     fn linked_riven() {
         assert_eq!(
-            read_with(&dialog(ROLL), DialogRiven::read),
+            dialog(Some(ROLL)).read(&RIVEN_DIALOG),
             Some(DialogRiven {
                 mod_type: MOD_TYPE.to_owned(),
                 fingerprint: ROLL.to_owned(),
@@ -76,13 +77,12 @@ mod tests {
     }
 
     #[test]
-    fn missing_fingerprint() {
-        assert_eq!(read_with(&dialog(""), DialogRiven::read), None);
-    }
-
-    #[test]
-    fn dialog_closed() {
-        let reader = Heap::with_scripts(|heap| vec![heap.table(&[])]);
-        assert_eq!(read_with(&reader, DialogRiven::read), None);
+    fn veiled_riven() {
+        for fingerprint in [None, Some("")] {
+            assert_eq!(
+                dialog(fingerprint).sample(&RIVEN_DIALOG),
+                (None, ScreenScriptShape::Intact)
+            );
+        }
     }
 }

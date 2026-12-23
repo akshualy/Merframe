@@ -7,11 +7,10 @@ use chrono::Utc;
 use tauri::{AppHandle, Runtime};
 use tracing::{debug, warn};
 use wf_core::{ScannedRelicReward, ScannedRewards};
-use wf_mem::MemoryReader;
-use wf_scan::{LuaState, RelicPicker};
+use wf_scan::GameScreen;
 
-use super::core_events;
-use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
+use super::{core_events, settled};
+use crate::runtime::{AttachedGame, attach_or_warn, blocking};
 use crate::state::{AppState, lock};
 
 const SCREEN_TICK: Duration = Duration::from_millis(100);
@@ -33,12 +32,12 @@ pub(crate) fn scan_rewards<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>
 
 async fn handle_reward_screen<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
     let generation = lock(&state.core).reward_screen_generation();
-    let Some(attached) = attach_or_warn(state, "Reward screen read from game memory failed").await
+    let Some(game) = attach_or_warn(state, "Reward screen read from game memory failed").await
     else {
         return;
     };
 
-    let Some(screen) = scan_reward_screen(state, &attached).await else {
+    let Some(screen) = scan_reward_screen(state, &game).await else {
         return;
     };
 
@@ -53,11 +52,11 @@ async fn handle_reward_screen<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppSta
 
     let mut last = None;
     watch_screen(
-        "read reward pick",
-        &attached,
+        state,
+        &game,
+        &wf_scan::REWARD_PICK,
         REWARD_PICK_LIFETIME,
         REWARD_PICK_GRACE,
-        wf_scan::picked_relic_reward,
         |pick| {
             if last.as_ref() != Some(&pick) {
                 debug!(
@@ -73,22 +72,19 @@ async fn handle_reward_screen<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppSta
     .await;
 }
 
-async fn watch_screen<T, F>(
-    task: &'static str,
-    attached: &Attached,
+async fn watch_screen<T: Send + 'static>(
+    state: &Arc<AppState>,
+    game: &Arc<AttachedGame>,
+    screen: &'static GameScreen<T>,
     lifetime: Duration,
     grace: Duration,
-    read: F,
     mut seen: impl FnMut(T),
-) where
-    T: Send + 'static,
-    F: Fn(&dyn MemoryReader, &LuaState) -> Option<T> + Copy + Send + 'static,
-{
+) {
     let started = Instant::now();
     let mut gone_since = None;
-    while started.elapsed() < lifetime {
-        let screen = read_screen(task, attached, read).await;
-        if let Some(value) = screen.flatten() {
+
+    while game.current(state) && started.elapsed() < lifetime {
+        if let Some(value) = game.read_screen(screen).await {
             gone_since = None;
             seen(value);
         } else {
@@ -103,15 +99,9 @@ async fn watch_screen<T, F>(
 }
 
 pub(crate) fn watch_relic_picker(state: &Arc<AppState>) {
-    if state.watching_picker.swap(true, Ordering::SeqCst) {
-        return;
-    }
-
-    let state = DropGuard::new(Arc::clone(state), |state| {
-        state.watching_picker.store(false, Ordering::SeqCst);
-    });
+    let state = Arc::clone(state);
     tauri::async_runtime::spawn(async move {
-        let Some(attached) = attach_or_warn(
+        let Some(game) = attach_or_warn(
             &state,
             "Relic pick not recorded since the picker was not found in memory",
         )
@@ -120,18 +110,22 @@ pub(crate) fn watch_relic_picker(state: &Arc<AppState>) {
             return;
         };
 
+        if game.watching_picker.swap(true, Ordering::SeqCst) {
+            return;
+        }
+
+        let game = DropGuard::new(game, |game| {
+            game.watching_picker.store(false, Ordering::SeqCst);
+        });
         watch_screen(
-            "read relic picker",
-            &attached,
+            &state,
+            &game,
+            &wf_scan::RELIC_PICKER,
             PICKER_LIFETIME,
             PICKER_GRACE,
-            |reader, lua| match RelicPicker::read(reader, lua) {
-                RelicPicker::Open(pick) => Some(pick),
-                RelicPicker::Closed => None,
-            },
-            |pick| {
-                if let Some(pick) = pick
-                    && lock(&state.relic_picks)
+            |picker| {
+                if let Some(pick) = picker.selected
+                    && lock(&game.relic_picks)
                         .insert(pick.handle, pick.relic_type.clone())
                         .is_none()
                 {
@@ -143,10 +137,11 @@ pub(crate) fn watch_relic_picker(state: &Arc<AppState>) {
     });
 }
 
-fn reward_screen(state: &AppState, reader: &dyn MemoryReader, lua: &LuaState) -> ScannedRewards {
-    let tiles = wf_scan::reward_screen(reader, lua);
-    let own_relic_type = wf_scan::confirmed_relic(reader, lua)
-        .and_then(|handle| lock(&state.relic_picks).get(&handle).cloned());
+fn reward_screen(game: &AttachedGame, tiles: Vec<wf_scan::RewardTile>) -> ScannedRewards {
+    let own_relic_type = game
+        .reader
+        .confirmed_relic()
+        .and_then(|handle| lock(&game.relic_picks).get(&handle).cloned());
     ScannedRewards {
         own_relic_type,
         rewards: tiles
@@ -159,23 +154,34 @@ fn reward_screen(state: &AppState, reader: &dyn MemoryReader, lua: &LuaState) ->
     }
 }
 
-async fn scan_reward_screen(state: &Arc<AppState>, attached: &Attached) -> Option<ScannedRewards> {
-    let mut seen = ScannedRewards::default();
+async fn scan_reward_screen(
+    state: &Arc<AppState>,
+    game: &Arc<AttachedGame>,
+) -> Option<ScannedRewards> {
+    let mut seen = None;
     for _ in 0..REWARD_TICKS {
-        let owned = Arc::clone(state);
-        let screen = read_screen("read reward screen", attached, move |reader, lua| {
-            reward_screen(&owned, reader, lua)
-        })
-        .await?;
-        if !screen.rewards.is_empty() && screen == seen {
+        let visible = match game.read_screen(&wf_scan::RELIC_REWARDS).await {
+            Some(tiles) => {
+                let reading = Arc::clone(game);
+                blocking("read own relic", move || reward_screen(&reading, tiles)).await
+            }
+            None => None,
+        };
+        if !game.current(state) {
+            return None;
+        }
+
+        if let Some(screen) = settled(&mut seen, visible) {
             if screen.own_relic_type.is_none() {
                 debug!("Reward screen settled without a known relic for the local player");
             }
-            return Some(screen);
+
+            return seen;
         }
-        seen = screen;
+
         tokio::time::sleep(SCREEN_TICK).await;
     }
+
     debug!("Reward screen held no settled tiles");
     None
 }

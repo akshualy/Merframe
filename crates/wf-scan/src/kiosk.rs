@@ -1,22 +1,15 @@
-use wf_mem::MemoryReader;
+use crate::lua::LuaTable;
+use crate::lua::record::{FieldResult, LuaRecord};
+use crate::shape::{
+    CLIP, COUNT, ELEMENTS, FULL_NAME, GRID_ELEMENTS, GameScreen, GameScreenId, NAME, ScreenScript,
+};
 
-use crate::lua::{LuaState, LuaTable};
-use crate::shape::ScreenScript;
-
-const KIOSK_SCRIPT: &str = "SetOnMarkedToSellFunction";
-const CLIP: &str = "mClipName";
-const GRID_CLIP: &str = "InventoryGrid.InventoryItem";
-const SELL_LIST_CLIP: &str = "SellList.List.Item";
-const GRID_ELEMENTS: &str = "mUnfilteredElements";
-const SELL_LIST_ELEMENTS: &str = "mElements";
-const NAME: &str = "Name";
-const FULL_NAME: &str = "FullName";
-const COUNT: &str = "Count";
 const PRICE: &str = "SellingPrice";
-pub const DUCAT_KIOSK_SCRIPT: ScreenScript = ScreenScript {
-    function: KIOSK_SCRIPT,
-    locals: &[&[CLIP, GRID_ELEMENTS], &[CLIP, SELL_LIST_ELEMENTS]],
-    global: None,
+
+pub static DUCAT_KIOSK: GameScreen<DucatKiosk> = GameScreen {
+    id: GameScreenId::DucatKiosk,
+    function: "SetOnMarkedToSellFunction",
+    decode: kiosk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,105 +20,115 @@ pub struct KioskItem {
     pub ducats: u32,
 }
 
+impl KioskItem {
+    fn from_record(row: &LuaRecord<'_>) -> FieldResult<Self> {
+        Ok(Self {
+            item_type: row.get(FULL_NAME)?,
+            name: row.get(NAME)?,
+            count: row.get(COUNT)?,
+            ducats: row.get(PRICE)?,
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DucatKiosk {
     pub owned: Vec<KioskItem>,
     pub marked: Vec<KioskItem>,
 }
 
-impl DucatKiosk {
-    pub fn read(reader: &dyn MemoryReader, state: &LuaState) -> Option<Self> {
-        let mut owned = None;
-        let mut marked = None;
-        let script = state.script_with(reader, KIOSK_SCRIPT)?;
-        for local in state.locals(reader, script) {
-            match local.text(reader, CLIP).as_deref() {
-                Some(GRID_CLIP) if owned.is_none() => {
-                    owned = items(reader, local, GRID_ELEMENTS);
-                }
-                Some(SELL_LIST_CLIP) if marked.is_none() => {
-                    marked = items(reader, local, SELL_LIST_ELEMENTS);
-                }
-                _ => {}
-            }
+fn kiosk(script: &mut ScreenScript<'_>) -> FieldResult<Option<DucatKiosk>> {
+    let mut owned = Err(CLIP);
+    let mut marked = Err(CLIP);
+
+    for local in script.records() {
+        match local.get::<String>(CLIP).as_deref() {
+            Ok("InventoryGrid.InventoryItem") if owned.is_err() => owned = local.get(GRID_ELEMENTS),
+            Ok("SellList.List.Item") if marked.is_err() => marked = local.get(ELEMENTS),
+            _ => {}
         }
-        Some(Self {
-            owned: owned.filter(|owned| !owned.is_empty())?,
-            marked: marked?,
-        })
+
+        if owned.is_ok() && marked.is_ok() {
+            break;
+        }
     }
+
+    let owned = items(script, owned?)?;
+    let marked = items(script, marked?)?;
+    if owned.is_empty() {
+        script.pending();
+        return Ok(None);
+    }
+
+    Ok(Some(DucatKiosk { owned, marked }))
 }
 
-fn items(reader: &dyn MemoryReader, list: LuaTable, elements: &str) -> Option<Vec<KioskItem>> {
-    let elements = list.field(reader, elements)?.table()?;
-    Some(
-        elements
-            .tables(reader)
-            .into_iter()
-            .filter_map(|element| item(reader, element))
-            .collect(),
-    )
-}
+fn items(script: &ScreenScript<'_>, list: LuaTable) -> FieldResult<Vec<KioskItem>> {
+    let mut items = Vec::new();
+    for row in list.records(script.reader) {
+        match KioskItem::from_record(&row) {
+            Ok(item) => items.push(item),
+            Err(FULL_NAME) if row.field(NAME).is_none() => {}
+            Err(name) => return Err(name),
+        }
+    }
 
-fn item(reader: &dyn MemoryReader, element: LuaTable) -> Option<KioskItem> {
-    Some(KioskItem {
-        item_type: element.text(reader, FULL_NAME)?,
-        name: element.text(reader, NAME)?,
-        count: element.field(reader, COUNT)?.whole()?,
-        ducats: element.field(reader, PRICE)?.whole()?,
-    })
+    Ok(items)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::FakeReader;
-    use crate::lua::tests::{Heap, read_with};
+    use crate::lua::tests::Heap;
+    use crate::{ScreenReader, ScreenScriptShape};
 
-    const STOCK: &str = "/Lotus/Types/Recipes/Weapons/WeaponParts/BratonPrimeStock";
-    const LINK: &str = "/Lotus/Types/Recipes/Weapons/WeaponParts/AkboltoPrimeLink";
+    const STOCK: Entry<'_> = (
+        "/Lotus/Types/Recipes/Weapons/WeaponParts/BratonPrimeStock",
+        "Braton Prime Stock",
+        7,
+        Some(15),
+    );
+    const LINK: Entry<'_> = (
+        "/Lotus/Types/Recipes/Weapons/WeaponParts/AkboltoPrimeLink",
+        "Akbolto Prime Link",
+        2,
+        Some(45),
+    );
 
-    type Entry<'a> = (&'a str, &'a str, u16, u16);
+    type Entry<'a> = (&'a str, &'a str, u16, Option<u16>);
 
-    fn list(heap: &mut Heap, clip: &str, elements: &str, entries: &[Entry<'_>]) -> (u64, Vec<u64>) {
+    fn list(heap: &mut Heap, clip: &str, elements: &str, entries: &[Entry<'_>]) -> [u64; 2] {
         let mut tables: Vec<u64> = entries
             .iter()
             .map(|(item_type, name, count, ducats)| {
-                let fields = [
+                let mut fields = vec![
                     heap.text_field(CLIP, clip),
                     heap.text_field(FULL_NAME, item_type),
                     heap.text_field(NAME, name),
                     heap.number_field(COUNT, f32::from(*count)),
-                    heap.number_field(PRICE, f32::from(*ducats)),
                 ];
+                fields.extend(ducats.map(|ducats| heap.number_field(PRICE, f32::from(ducats))));
                 heap.table(&fields)
             })
             .collect();
-        let filler = [heap.number_field("Id", 40.0)];
-        tables.push(heap.table(&filler));
+        tables.push(heap.table(&[]));
+
         let array = heap.list(&tables);
         let fields = [
             heap.text_field(CLIP, clip),
             heap.table_field(elements, array),
         ];
-        (heap.table(&fields), tables)
+        [tables[0], heap.table(&fields)]
     }
 
-    fn kiosk_with(owned: &[Entry<'_>], marked: &[Entry<'_>], focused_entry: bool) -> FakeReader {
+    fn kiosk(owned: &[Entry<'_>], marked: &[Entry<'_>]) -> ScreenReader {
         Heap::with_scripts(|heap| {
-            let (grid, _) = list(heap, GRID_CLIP, GRID_ELEMENTS, owned);
-            let (sell_list, entries) = list(heap, SELL_LIST_CLIP, SELL_LIST_ELEMENTS, marked);
-            let mut locals = vec![grid, sell_list];
-            if focused_entry {
-                locals.insert(0, entries[0]);
-            }
-            let script = [heap.function_field(KIOSK_SCRIPT, &locals)];
+            let [_, grid] = list(heap, "InventoryGrid.InventoryItem", GRID_ELEMENTS, owned);
+            let [focused, sell_list] = list(heap, "SellList.List.Item", ELEMENTS, marked);
+            let script = [heap.function_field(DUCAT_KIOSK.function, &[focused, grid, sell_list])];
             vec![heap.table(&script)]
         })
-    }
-
-    fn kiosk(owned: &[Entry<'_>], marked: &[Entry<'_>]) -> FakeReader {
-        kiosk_with(owned, marked, false)
+        .screens()
     }
 
     fn expected((item_type, name, count, ducats): Entry<'_>) -> KioskItem {
@@ -133,52 +136,40 @@ mod tests {
             item_type: item_type.to_owned(),
             name: name.to_owned(),
             count: u32::from(count),
-            ducats: u32::from(ducats),
+            ducats: u32::from(ducats.unwrap()),
         }
     }
 
     #[test]
     fn marked_items() {
-        let stock = (STOCK, "Braton Prime Stock", 7, 15);
-        let link = (LINK, "Akbolto Prime Link", 2, 45);
-        let marked = (STOCK, "Braton Prime Stock", 3, 15);
+        let marked = (STOCK.0, STOCK.1, 3, STOCK.3);
         assert_eq!(
-            read_with(&kiosk(&[stock, link], &[marked]), DucatKiosk::read),
+            kiosk(&[STOCK, LINK], &[marked]).read(&DUCAT_KIOSK),
             Some(DucatKiosk {
-                owned: vec![expected(stock), expected(link)],
+                owned: vec![expected(STOCK), expected(LINK)],
                 marked: vec![expected(marked)],
             })
         );
     }
 
     #[test]
-    fn focused_entry_shares_the_list_clip() {
-        let stock = (STOCK, "Braton Prime Stock", 7, 15);
-        let marked = (STOCK, "Braton Prime Stock", 3, 15);
+    fn only_an_empty_grid_is_pending() {
         assert_eq!(
-            read_with(&kiosk_with(&[stock], &[marked], true), DucatKiosk::read)
-                .map(|kiosk| kiosk.marked),
-            Some(vec![expected(marked)])
+            kiosk(&[], &[]).sample(&DUCAT_KIOSK),
+            (None, ScreenScriptShape::Pending)
+        );
+        assert_eq!(
+            kiosk(&[LINK], &[]).shape(&DUCAT_KIOSK),
+            ScreenScriptShape::Intact
         );
     }
 
     #[test]
-    fn nothing_marked() {
-        let link = (LINK, "Akbolto Prime Link", 2, 45);
+    fn one_unpriced_item_fails_the_read() {
+        let unpriced = (LINK.0, LINK.1, LINK.2, None);
         assert_eq!(
-            read_with(&kiosk(&[link], &[]), DucatKiosk::read).map(|kiosk| kiosk.marked),
-            Some(Vec::new())
+            kiosk(&[STOCK, unpriced], &[]).sample(&DUCAT_KIOSK),
+            (None, ScreenScriptShape::Changed(PRICE))
         );
-    }
-
-    #[test]
-    fn empty_grid_is_not_read() {
-        assert_eq!(read_with(&kiosk(&[], &[]), DucatKiosk::read), None);
-    }
-
-    #[test]
-    fn kiosk_closed() {
-        let reader = Heap::with_scripts(|heap| vec![heap.table(&[])]);
-        assert_eq!(read_with(&reader, DucatKiosk::read), None);
     }
 }

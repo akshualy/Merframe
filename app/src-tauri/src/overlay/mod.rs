@@ -249,12 +249,9 @@ fn show_rewards<R: Runtime>(
     });
 }
 
-fn lua_read<T>(
-    state: &AppState,
-    screen: impl FnOnce(&dyn wf_mem::MemoryReader, &wf_scan::LuaState) -> Option<T>,
-) -> Option<T> {
-    let attached = match runtime::attached_game(state) {
-        Ok(attached) => attached,
+fn lua_read<T>(state: &AppState, screen: &wf_scan::GameScreen<T>) -> Option<T> {
+    let game = match runtime::attached_game(state) {
+        Ok(game) => game,
         Err(_) if read(&state.status).pid.is_none() => {
             debug!("Screen not read, the game is not running");
             return None;
@@ -265,7 +262,7 @@ fn lua_read<T>(
         }
     };
 
-    screen(attached.reader.as_ref(), &attached.lua)
+    game.reader.read(screen)
 }
 
 pub fn notify<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, title: String, body: String) {

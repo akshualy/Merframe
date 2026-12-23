@@ -9,7 +9,7 @@ use wf_worldstate::RelicTier;
 
 use super::screens::Game;
 use super::{Kind, RecommendationTrigger, enabled, lua_read, show, update_slots};
-use crate::runtime::{attach_or_warn, blocking, read_screen, ticks};
+use crate::runtime::{attach_or_warn, blocking, ticks};
 use crate::state::{AppState, lock, read};
 
 const VOID_TRACES_TICK: Duration = Duration::from_millis(250);
@@ -41,7 +41,7 @@ fn recommendation_for(game: &Game, screen: Option<RelicScreen>) -> Recommendatio
 }
 
 fn read_relic_screen(state: &AppState) -> Option<RelicSelectScreen> {
-    let screen = lua_read(state, RelicSelectScreen::read);
+    let screen = lua_read(state, &wf_scan::RELIC_SELECT);
     debug!(?screen, "Relic screen read");
     screen
 }
@@ -55,9 +55,7 @@ async fn follow_void_traces<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>,
     let mut tick = ticks(VOID_TRACES_TICK);
     loop {
         tick.tick().await;
-        let screen = read_screen("read void traces", &game, RelicSelectScreen::read)
-            .await
-            .flatten();
+        let screen = game.read_screen(&wf_scan::RELIC_SELECT).await;
         let open = lock(&state.overlays.screens).recommendation_pending(generation);
         if !open || read(&state.status).pid.is_none() {
             return;

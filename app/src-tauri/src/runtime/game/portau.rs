@@ -10,7 +10,7 @@ use wf_scan::{PortauMatch, PortauOutcome};
 
 use super::{opened, still_open, ticks};
 use crate::overlay::{self, PortauMatchView};
-use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
+use crate::runtime::attach_or_warn;
 use crate::state::{AppState, lock, read};
 
 const PORTAU_TICK: Duration = Duration::from_millis(250);
@@ -74,12 +74,6 @@ impl SettledPortauMatch {
     }
 }
 
-async fn read_match(game: &Attached) -> Option<PortauMatch> {
-    read_screen("read Portau match", game, PortauMatch::read)
-        .await
-        .flatten()
-}
-
 pub(crate) async fn portau_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) {
     let mut open = state.open_screens.portau.subscribe();
     while opened(&mut open).await {
@@ -101,7 +95,7 @@ async fn watch_portau<R: Runtime>(
     let mut matches = SettledPortauMatch::default();
     let mut tick = ticks(PORTAU_TICK);
     while still_open(open, &mut tick).await {
-        let game = read_match(&attached).await;
+        let game = attached.read_screen(&wf_scan::PORTAU_MATCH).await;
         if let Some(game) = &game {
             count_chips(state, game);
         }
@@ -119,7 +113,7 @@ async fn watch_portau<R: Runtime>(
             Some(turn) => portau_view(state, &game, turn).await,
             None => None,
         };
-        if read_match(&attached).await.as_ref() == Some(&game) {
+        if attached.read_screen(&wf_scan::PORTAU_MATCH).await.as_ref() == Some(&game) {
             let trigger = view.map(|view| overlay::portau_trigger(state, view));
             overlay::on_portau(app, state, trigger);
         } else {

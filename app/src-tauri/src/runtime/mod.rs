@@ -30,7 +30,7 @@ use game::{
 };
 use market_loop::{auto_close, last_trade_done, market_presence_task, market_task};
 
-pub(crate) use attach::{Attached, attach_or_warn, attached_game, read_screen};
+pub(crate) use attach::{AttachedGame, attach_or_warn, attached_game};
 pub use game::acquire;
 pub(crate) use game::{capture, scan_rewards, ticks, watch_relic_picker};
 pub(crate) use market_loop::trade_side;
