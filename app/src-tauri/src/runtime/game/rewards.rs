@@ -9,8 +9,7 @@ use tracing::{debug, warn};
 use wf_core::{ScannedRelicReward, ScannedRewards};
 use wf_scan::GameScreen;
 
-use super::{core_events, settled};
-use crate::runtime::{AttachedGame, attach_or_warn, blocking};
+use super::{AttachedGame, attach_or_warn, blocking, core_events, settled};
 use crate::state::{AppState, lock};
 
 const SCREEN_TICK: Duration = Duration::from_millis(100);

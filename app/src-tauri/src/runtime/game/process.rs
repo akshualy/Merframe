@@ -49,6 +49,7 @@ pub(crate) async fn process_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppSt
             }
 
             if found.is_some() {
+                state.open_screens.resume();
                 state.rescan.notify_one();
             }
         }

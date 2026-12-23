@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Instant;
 
 use tauri::{AppHandle, Runtime};
 use tokio::sync::watch;
@@ -87,7 +88,7 @@ pub fn on_log_event<R: Runtime>(
         }
         LogEvent::PortauMatch { visible: true } => {
             preload(app, state, Kind::Portau);
-            open.portau.send_replace(true);
+            opened(&open.portau);
         }
         LogEvent::PortauMatch { visible: false } => {
             close_screen(state, &open.portau, GameScreenId::PortauMatch);
@@ -107,19 +108,30 @@ pub fn on_log_event<R: Runtime>(
     }
 }
 
+fn opened(open: &watch::Sender<Option<Instant>>) {
+    open.send_if_modified(|since| {
+        if since.is_some() {
+            return false;
+        }
+
+        *since = Some(Instant::now());
+        true
+    });
+}
+
 fn open_screen<R: Runtime, T: 'static>(
     app: &AppHandle<R>,
     state: &Arc<AppState>,
-    open: &watch::Sender<bool>,
+    open: &watch::Sender<Option<Instant>>,
     screen: &'static GameScreen<T>,
 ) {
     check_screen_script(app, state, screen);
-    open.send_replace(true);
+    opened(open);
 }
 
-fn close_screen(state: &AppState, open: &watch::Sender<bool>, screen: GameScreenId) {
+fn close_screen(state: &AppState, open: &watch::Sender<Option<Instant>>, screen: GameScreenId) {
     state.overlays.screen_closed(screen);
-    open.send_replace(false);
+    open.send_replace(None);
 }
 
 fn close_if<R: Runtime>(
@@ -176,5 +188,28 @@ fn window_focus<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, focused: 
         follow_game_screen(app, state);
     } else {
         follow_game_window(app, state);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::OpenGameScreens;
+
+    #[test]
+    fn resume_after_late_game_detection() {
+        let screens = OpenGameScreens::default();
+        let mut trade = screens.trade.subscribe();
+        let kiosk = screens.kiosk.subscribe();
+
+        opened(&screens.trade);
+        let since = *trade.borrow_and_update();
+        opened(&screens.trade);
+        assert!(!trade.has_changed().unwrap());
+
+        screens.resume();
+        assert!(trade.has_changed().unwrap());
+        assert_eq!(*trade.borrow(), since);
+        assert!(!kiosk.has_changed().unwrap());
     }
 }

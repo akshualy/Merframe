@@ -164,15 +164,25 @@ pub type AppStateCell = SetOnce<Startup>;
 
 #[derive(Default)]
 pub struct OpenGameScreens {
-    pub trade: watch::Sender<bool>,
-    pub kiosk: watch::Sender<bool>,
-    pub portau: watch::Sender<bool>,
+    pub trade: watch::Sender<Option<Instant>>,
+    pub kiosk: watch::Sender<Option<Instant>>,
+    pub portau: watch::Sender<Option<Instant>>,
 }
 
 impl OpenGameScreens {
+    fn senders(&self) -> [&watch::Sender<Option<Instant>>; 3] {
+        [&self.trade, &self.kiosk, &self.portau]
+    }
+
+    pub fn resume(&self) {
+        for screen in self.senders() {
+            screen.send_if_modified(|open| open.is_some());
+        }
+    }
+
     pub fn close_all(&self) {
-        for screen in [&self.trade, &self.kiosk, &self.portau] {
-            screen.send_replace(false);
+        for screen in self.senders() {
+            screen.send_replace(None);
         }
     }
 }

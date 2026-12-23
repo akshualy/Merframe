@@ -3,13 +3,11 @@ use std::time::Duration;
 
 use chrono::Utc;
 use tauri::{AppHandle, Runtime};
-use tokio::sync::watch;
 use tracing::{debug, warn};
 use wf_core::{ScannedTrade, ScannedTradeItem};
 use wf_scan::TradeScreen;
 
-use super::{core_events, opened, still_open, ticks};
-use crate::runtime::{AttachedGame, attach_or_warn};
+use super::{ScreenWatch, core_events, ticks, watch_openings};
 use crate::state::AppState;
 
 const TRADE_TICK: Duration = Duration::from_millis(50);
@@ -35,41 +33,36 @@ fn scanned_trade(screen: TradeScreen) -> ScannedTrade {
 }
 
 pub(crate) async fn trade_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) {
-    let mut open = state.open_screens.trade.subscribe();
-    while opened(&mut open).await {
-        watch_trade(&app, &state, &mut open).await;
-    }
+    watch_openings(
+        &app,
+        &state,
+        &state.open_screens.trade,
+        "Trade screen not watched, the trade is not recorded",
+        &wf_scan::TRADE_SCREEN,
+        watch_trade,
+    )
+    .await;
 }
 
 async fn completed_trade<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &Arc<AppState>,
-    game: &Arc<AttachedGame>,
-    open: &mut watch::Receiver<bool>,
+    mut screen: ScreenWatch<'_, R, TradeScreen>,
 ) -> Option<ScannedTrade> {
     let mut tick = ticks(TRADE_TICK);
-    while still_open(open, &mut tick).await {
-        let trade = game.read_screen(app, state, &wf_scan::TRADE_SCREEN).await;
-        if let Some(trade) = trade.filter(|trade| trade.completed) {
+    while screen.next_tick(&mut tick).await {
+        if let Some(trade) = screen.read().await.filter(|trade| trade.completed) {
             debug!(?trade, "Trade screen read");
             return Some(scanned_trade(trade));
         }
     }
+
     None
 }
 
-async fn watch_trade<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &Arc<AppState>,
-    open: &mut watch::Receiver<bool>,
-) {
-    let Some(game) =
-        attach_or_warn(state, "Trade screen not watched, the trade is not recorded").await
-    else {
-        return;
-    };
+async fn watch_trade<R: Runtime>(screen: ScreenWatch<'_, R, TradeScreen>) {
+    let app = screen.app;
+    let state = screen.state;
 
-    let completed = completed_trade(app, state, &game, open);
+    let completed = completed_trade(screen);
     let screen = match tokio::time::timeout(TRADE_WATCH_LIFETIME, completed).await {
         Ok(Some(screen)) => screen,
         Ok(None) => {

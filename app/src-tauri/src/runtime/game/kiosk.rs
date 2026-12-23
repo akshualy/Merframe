@@ -4,14 +4,13 @@ use std::time::Duration;
 use chrono::Utc;
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_clipboard_manager::ClipboardExt;
-use tokio::sync::watch;
 use tracing::{debug, warn};
 use wf_core::{Ducatering, DucateringStep, ScannedKiosk, ScannedKioskItem};
 use wf_scan::DucatKiosk;
 
-use super::{opened, still_open, ticks};
+use super::{ScreenWatch, settled, ticks, watch_openings};
 use crate::overlay;
-use crate::runtime::{attach_or_warn, blocking};
+use crate::runtime::blocking;
 use crate::state::{AppState, lock, read};
 
 const KIOSK_TICK: Duration = Duration::from_millis(100);
@@ -64,31 +63,27 @@ fn step_ducatering<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, kiosk:
 }
 
 pub(crate) async fn kiosk_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) {
-    let mut open = state.open_screens.kiosk.subscribe();
-    while opened(&mut open).await {
-        watch_kiosk(&app, &state, &mut open).await;
-    }
+    watch_openings(
+        &app,
+        &state,
+        &state.open_screens.kiosk,
+        "Ducat Kiosk not watched, Ducatering does not advance",
+        &wf_scan::DUCAT_KIOSK,
+        watch_kiosk,
+    )
+    .await;
 }
 
-async fn watch_kiosk<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &Arc<AppState>,
-    open: &mut watch::Receiver<bool>,
-) {
-    let Some(game) = attach_or_warn(
-        state,
-        "Ducat Kiosk not watched, Ducatering does not advance",
-    )
-    .await
-    else {
-        return;
-    };
+async fn watch_kiosk<R: Runtime>(mut screen: ScreenWatch<'_, R, DucatKiosk>) {
+    let app = screen.app;
+    let state = screen.state;
 
     let filter = {
         let settings = read(&state.settings);
         if !overlay::enabled(&settings, overlay::Kind::Ducatering) {
             return;
         }
+
         settings.overlays.ducatering.filter()
     };
     let owned = Arc::clone(state);
@@ -97,18 +92,25 @@ async fn watch_kiosk<R: Runtime>(
     })
     .await
     .flatten();
+    if !screen.current() {
+        return;
+    }
+
     state.ducatering.send_replace(run);
+
     let mut tick = ticks(KIOSK_TICK);
     let mut last = None;
-    while still_open(open, &mut tick).await {
-        let kiosk = game.read_screen(app, state, &wf_scan::DUCAT_KIOSK).await;
-        if let Some(settled) = &kiosk
-            && last.as_ref() == Some(settled)
-        {
-            step_ducatering(app, state, &scanned_kiosk(settled));
+    while screen.next_tick(&mut tick).await {
+        let kiosk = screen.read().await;
+        if !screen.current() {
+            break;
         }
-        last = kiosk;
+
+        if let Some(kiosk) = settled(&mut last, kiosk) {
+            step_ducatering(app, state, &scanned_kiosk(kiosk));
+        }
     }
+
     state.ducatering.send_replace(None);
 }
 
