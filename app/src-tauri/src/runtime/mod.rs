@@ -178,6 +178,7 @@ async fn deliver<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, event: &
         CoreEvent::TradeCompleted { trade, .. } => {
             trade_completed(app, state, &settings, trade).await;
         }
+        CoreEvent::TradeNotRecorded => count_trade(app, state),
         CoreEvent::FissureAlert { fissure } => {
             let notice = Notice::fissure(fissure);
             world_alert(

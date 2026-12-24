@@ -33,5 +33,5 @@ pub use relic::{RELIC_SELECT, RelicScreen, RelicSelectScreen};
 pub use reward_pick::{PickedRelicReward, REWARD_PICK};
 pub use shape::{GameScreen, GameScreenId, ScreenReader, ScreenScriptShape};
 pub use station::{RIVEN_STATION, StationRiven};
-pub use trade::{TRADE_SCREEN, TradeScreen, TradeSlot};
+pub use trade::{TRADE_SCREEN, TradeContents, TradeScreen, TradeSlot};
 pub use upgrade::upgrade_fingerprint;

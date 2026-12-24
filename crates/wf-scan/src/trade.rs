@@ -25,15 +25,28 @@ pub struct TradeSlot {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TradeScreen {
+pub struct TradeContents {
     pub partner: Option<String>,
     pub offered: Vec<TradeSlot>,
     pub received: Vec<TradeSlot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TradeScreen {
     pub completed: bool,
+    pub contents: Option<TradeContents>,
 }
 
 fn trade(script: &mut ScreenScript<'_>) -> FieldResult<Option<TradeScreen>> {
-    let completed = script.partial(completion(script));
+    let completed = completion(script)?;
+    let contents = contents(script);
+    Ok(Some(TradeScreen {
+        completed,
+        contents: script.partial(contents),
+    }))
+}
+
+fn contents(script: &mut ScreenScript<'_>) -> FieldResult<Option<TradeContents>> {
     let mut partner = None;
     let mut sides = [None, None];
     let mut missing = ELEMENTS;
@@ -78,11 +91,10 @@ fn trade(script: &mut ScreenScript<'_>) -> FieldResult<Option<TradeScreen>> {
         return Ok(None);
     }
 
-    Ok(Some(TradeScreen {
+    Ok(Some(TradeContents {
         partner,
         offered,
         received,
-        completed,
     }))
 }
 
@@ -178,6 +190,13 @@ mod tests {
         .screens()
     }
 
+    fn unread(completed: bool) -> TradeScreen {
+        TradeScreen {
+            completed,
+            contents: None,
+        }
+    }
+
     #[test]
     fn arcanes_for_platinum() {
         let reader = screen(
@@ -200,34 +219,36 @@ mod tests {
         assert_eq!(
             reader.read(&TRADE_SCREEN),
             Some(TradeScreen {
-                partner: Some(String::from("TestSquadA\u{e000}")),
-                offered: vec![TradeSlot {
-                    name: String::from("Platinum"),
-                    item_type: None,
-                    count: 84,
-                    fingerprint: None,
-                }],
-                received: vec![
-                    TradeSlot {
-                        name: String::from("Theorem Contagion"),
-                        item_type: Some(ARCANE.to_owned()),
-                        count: 1,
-                        fingerprint: Some(String::from("{\"lvl\":3}")),
-                    },
-                    TradeSlot {
-                        name: String::from("Theorem Contagion"),
-                        item_type: Some(ARCANE.to_owned()),
-                        count: 1,
-                        fingerprint: None,
-                    },
-                ],
                 completed: true,
+                contents: Some(TradeContents {
+                    partner: Some(String::from("TestSquadA\u{e000}")),
+                    offered: vec![TradeSlot {
+                        name: String::from("Platinum"),
+                        item_type: None,
+                        count: 84,
+                        fingerprint: None,
+                    }],
+                    received: vec![
+                        TradeSlot {
+                            name: String::from("Theorem Contagion"),
+                            item_type: Some(ARCANE.to_owned()),
+                            count: 1,
+                            fingerprint: Some(String::from("{\"lvl\":3}")),
+                        },
+                        TradeSlot {
+                            name: String::from("Theorem Contagion"),
+                            item_type: Some(ARCANE.to_owned()),
+                            count: 1,
+                            fingerprint: None,
+                        },
+                    ],
+                }),
             })
         );
     }
 
     #[test]
-    fn riven_card_without_a_completion_flag() {
+    fn riven_card() {
         let roll = "{\"compat\":\"/Lotus/Weapons/Tenno/Pistol/HandCannon\",\"lvl\":8}";
         let reader = Heap::with_scripts(|heap| {
             let text = heap.blob(roll.as_bytes());
@@ -250,15 +271,13 @@ mod tests {
             let plat = heap.table(&plat);
             let grids = [heap.grid(ELEMENTS, &[riven]), heap.grid(ELEMENTS, &[plat])];
             let accept = heap.function_field(TRADE_SCREEN.function, &grids);
-            vec![heap.table(&[accept])]
+            let flag = heap.flag_function_field(COMPLETION, false);
+            vec![heap.table(&[accept, flag])]
         })
         .screens();
-        let (screen, shape) = reader.sample(&TRADE_SCREEN);
-        let screen = screen.unwrap();
-        assert_eq!(shape, ScreenScriptShape::Changed(COMPLETION));
-        assert!(!screen.completed);
+        let contents = reader.read(&TRADE_SCREEN).unwrap().contents.unwrap();
         assert_eq!(
-            screen.offered,
+            contents.offered,
             [TradeSlot {
                 name: String::from("Lex Riven Mod"),
                 item_type: Some(RIVEN.to_owned()),
@@ -266,7 +285,20 @@ mod tests {
                 fingerprint: Some(roll.to_owned()),
             }]
         );
-        assert_eq!(screen.received[0].fingerprint, None);
+        assert_eq!(contents.received[0].fingerprint, None);
+    }
+
+    #[test]
+    fn missing_completion_flag() {
+        let reader = Heap::with_scripts(|heap| {
+            let accept = heap.function_field(TRADE_SCREEN.function, &[]);
+            vec![heap.table(&[accept])]
+        })
+        .screens();
+        assert_eq!(
+            reader.sample(&TRADE_SCREEN),
+            (None, ScreenScriptShape::Changed(COMPLETION))
+        );
     }
 
     #[test]
@@ -294,8 +326,10 @@ mod tests {
         let trade = trade.unwrap();
         assert_eq!(shape, ScreenScriptShape::Intact);
         assert!(trade.completed);
-        assert_eq!(trade.offered, []);
-        assert_eq!(trade.received[0].count, 20);
+
+        let contents = trade.contents.unwrap();
+        assert_eq!(contents.offered, []);
+        assert_eq!(contents.received[0].count, 20);
     }
 
     #[test]
@@ -306,12 +340,12 @@ mod tests {
         assert!(!trade.unwrap().completed);
         assert_eq!(
             screen(&[EMPTY], &[EMPTY], false).sample(&TRADE_SCREEN),
-            (None, ScreenScriptShape::Pending)
+            (Some(unread(false)), ScreenScriptShape::Pending)
         );
     }
 
     #[test]
-    fn partial_trade_is_never_completed() {
+    fn partial_trade_has_no_contents() {
         let unnamed: Entry<'_> = ("", &[], 2.0);
         let uncounted: Entry<'_> = ("Platinum", &[], 0.0);
         let untyped: Entry<'_> = ("Theorem Contagion", &[(FINGERPRINT, "")], 1.0);
@@ -324,7 +358,7 @@ mod tests {
         ] {
             assert_eq!(
                 screen(&[("Platinum", &[], 12.0)], partner, true).sample(&TRADE_SCREEN),
-                (None, ScreenScriptShape::Changed(field))
+                (Some(unread(true)), ScreenScriptShape::Changed(field))
             );
         }
     }

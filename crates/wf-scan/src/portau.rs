@@ -171,8 +171,8 @@ fn bet(reader: &dyn MemoryReader, live: LuaTable) -> FieldResult<Option<u32>> {
         return Ok(None);
     };
 
-    let index = wager.record(reader).get::<u32>("index")?;
-    Ok((index == STANDARD_BET_INDEX).then_some(STANDARD_BET))
+    let index = wager.record(reader).optional::<u32>("index")?;
+    Ok((index == Some(STANDARD_BET_INDEX)).then_some(STANDARD_BET))
 }
 
 fn card(value: LuaValue) -> Option<u8> {
@@ -293,8 +293,12 @@ mod tests {
         heap.table(&fields)
     }
 
-    fn match_table(heap: &mut Heap) -> u64 {
-        let bet = [heap.number_field("index", 1.0)];
+    fn match_table(heap: &mut Heap, bet_placed: bool) -> u64 {
+        let mut bet = vec![heap.flag_field("starting", false)];
+        if bet_placed {
+            bet.push(heap.number_field("index", 1.0));
+        }
+
         let bet = heap.table(&bet);
         let fields = [heap.table_field("mWager", bet)];
         heap.table(&fields)
@@ -324,7 +328,7 @@ mod tests {
 
     fn open(table: &Table) -> ScreenReader {
         Heap::with_scripts(|heap| {
-            let game = match_table(heap);
+            let game = match_table(heap, table.outcome.is_none());
             publish(heap, game);
             vec![screen(heap, game, table)]
         })
@@ -361,10 +365,12 @@ mod tests {
             outcome: Some("LOSS"),
             ..TABLE
         };
-        let game = open(&table).read(&PORTAU_MATCH).unwrap();
+        let (game, shape) = open(&table).sample(&PORTAU_MATCH);
+        let game = game.unwrap();
+        assert_eq!(shape, ScreenScriptShape::Intact);
         assert_eq!(
-            (game.playing, game.outcome),
-            (false, Some(PortauOutcome::Lost))
+            (game.playing, game.outcome, game.bet),
+            (false, Some(PortauOutcome::Lost), None)
         );
     }
 
@@ -408,8 +414,8 @@ mod tests {
                 deck_size: 0,
                 ..TABLE
             };
-            let replaced = match_table(heap);
-            let live = match_table(heap);
+            let replaced = match_table(heap, true);
+            let live = match_table(heap, true);
             publish(heap, live);
             let previous = screen(heap, replaced, &emptied);
             vec![previous, screen(heap, live, &TABLE)]
@@ -422,7 +428,7 @@ mod tests {
     #[test]
     fn closed_screen() {
         let reader = Heap::with_scripts(|heap| {
-            let game = match_table(heap);
+            let game = match_table(heap, true);
             vec![screen(heap, game, &TABLE)]
         })
         .screens();

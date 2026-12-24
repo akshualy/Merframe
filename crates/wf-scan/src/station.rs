@@ -36,7 +36,7 @@ fn station(script: &mut ScreenScript<'_>) -> FieldResult<Option<StationRiven>> {
                 return Ok(Some(StationRiven {
                     item_id: choice.record(script.reader).get(ID)?,
                     shown,
-                    offered: script.partial(offered.transpose()),
+                    offered: offered.transpose()?,
                 }));
             }
             Some(Err(name)) => missing = name,
@@ -62,10 +62,11 @@ mod tests {
             let cards: Vec<u64> = cards
                 .iter()
                 .map(|(clip, fingerprint)| {
-                    let card = [
-                        heap.text_field(CARD_CLIP, clip),
-                        heap.text_field(FINGERPRINT, fingerprint),
-                    ];
+                    let mut card = vec![heap.text_field(CARD_CLIP, clip)];
+                    if !fingerprint.is_empty() {
+                        card.push(heap.text_field(FINGERPRINT, fingerprint));
+                    }
+
                     heap.table(&card)
                 })
                 .collect();
@@ -95,5 +96,6 @@ mod tests {
                 ..uncycled
             })
         );
+        assert_eq!(station(&[shown, ("Choice2", "")]), None);
     }
 }

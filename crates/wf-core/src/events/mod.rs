@@ -104,6 +104,7 @@ pub enum CoreEvent {
         partner: Option<String>,
         trade: Trade,
     },
+    TradeNotRecorded,
     NewConversation {
         channel: String,
         player: String,
@@ -141,6 +142,7 @@ impl CoreEvent {
             Self::InventoryUpdated(_) => "InventoryUpdated",
             Self::RelicRewardScreen { .. } => "RelicRewardScreen",
             Self::TradeCompleted { .. } => "TradeCompleted",
+            Self::TradeNotRecorded => "TradeNotRecorded",
             Self::NewConversation { .. } => "NewConversation",
             Self::FissureAlert { .. } => "FissureAlert",
             Self::WorldRewardAlert { .. } => "WorldRewardAlert",

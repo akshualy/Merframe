@@ -37,10 +37,13 @@ pub(crate) fn reward_elements<'a>(script: &ScreenScript<'a>) -> FieldResult<Vec<
 
 fn rewards(script: &mut ScreenScript<'_>) -> FieldResult<Option<Vec<RewardTile>>> {
     let mut tiles = Vec::new();
-    let mut waiting_for_clip = false;
+    let mut missing = None;
     for row in reward_elements(script)? {
         let Some(clip) = row.optional::<String>(CLIP)? else {
-            waiting_for_clip |= row.field(FULL_NAME).is_some();
+            if row.field(FULL_NAME).is_some() {
+                missing = Some(CLIP);
+            }
+
             continue;
         };
 
@@ -48,7 +51,14 @@ fn rewards(script: &mut ScreenScript<'_>) -> FieldResult<Option<Vec<RewardTile>>
             continue;
         };
 
-        let reward = PickedRelicReward::from_record(&row)?;
+        let reward = match PickedRelicReward::from_record(&row) {
+            Ok(reward) => reward,
+            Err(FULL_NAME) => {
+                missing = Some(FULL_NAME);
+                continue;
+            }
+            Err(name) => return Err(name),
+        };
 
         let Some(path) = reward.item_type.strip_prefix("/Lotus/") else {
             continue;
@@ -63,8 +73,8 @@ fn rewards(script: &mut ScreenScript<'_>) -> FieldResult<Option<Vec<RewardTile>>
     }
 
     if tiles.is_empty() {
-        if waiting_for_clip {
-            return Err(CLIP);
+        if let Some(name) = missing {
+            return Err(name);
         }
 
         script.pending();
@@ -90,7 +100,11 @@ mod tests {
             let elements: Vec<u64> = tiles
                 .iter()
                 .map(|(clip, path)| {
-                    let mut element = vec![heap.text_field(FULL_NAME, &format!("/Lotus/{path}"))];
+                    let mut element = Vec::new();
+                    if !path.is_empty() {
+                        element.push(heap.text_field(FULL_NAME, &format!("/Lotus/{path}")));
+                    }
+
                     if !clip.is_empty() {
                         element.push(heap.text_field(CLIP, clip));
                     }
@@ -127,6 +141,19 @@ mod tests {
         assert_eq!(
             tiles,
             Some(vec![reward(1, VELOX), reward(2, FORMA), reward(3, FORMA)])
+        );
+    }
+
+    #[test]
+    fn loading_tile_keeps_the_others() {
+        let loading = ("RewardList.Item2", "");
+        assert_eq!(
+            scan(&[("RewardList.Item", VELOX), loading]),
+            (Some(vec![reward(1, VELOX)]), ScreenScriptShape::Intact)
+        );
+        assert_eq!(
+            scan(&[loading]),
+            (None, ScreenScriptShape::Changed(FULL_NAME))
         );
     }
 
