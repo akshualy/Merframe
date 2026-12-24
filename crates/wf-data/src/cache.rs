@@ -10,8 +10,8 @@ use crate::dictionary::Dictionary;
 use crate::error::{DataError, Result};
 use crate::game_data::GameData;
 use crate::missing::{
-    MISSING_DICTIONARY_ENTRIES, MISSING_REGIONS, MISSING_SYNDICATES, missing_component_drops,
-    with_missing_entries,
+    MISSING_DICTIONARY_ENTRIES, MISSING_REGIONS, MISSING_SYNDICATES, MISSING_VENDORS,
+    NEWER_BOOSTER_PACKS, missing_component_drops, with_missing_entries, with_newer_entries,
 };
 use crate::nightwave::NightwaveActs;
 use crate::star_chart::StarChart;
@@ -160,7 +160,13 @@ pub async fn load_or_fetch(dir: &Path, client: &reqwest::Client) -> Result<GameD
     let vosfor_packs = parsed_or_default(
         [(BOOSTER_PACKS_FILE, booster_packs), (VENDORS_FILE, vendors)],
         &mut meta,
-        |[booster_packs, vendors]| parse_vosfor_packs(booster_packs, vendors, &dictionary),
+        |[booster_packs, vendors]| {
+            parse_vosfor_packs(
+                &with_newer_entries(booster_packs, NEWER_BOOSTER_PACKS)?,
+                &with_missing_entries(vendors, MISSING_VENDORS)?,
+                &dictionary,
+            )
+        },
     );
 
     let star_chart = parsed_or_default([(StarChart::EXPORT_FILE, regions)], &mut meta, |[body]| {
