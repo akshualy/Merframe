@@ -1,6 +1,9 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use wf_data::Refinement;
+use wf_inventory::{Inventory, ObjectId, Upgrade};
 
+use crate::account::change_stack;
 use crate::catalog::{Catalog, part_name};
 use crate::events::{ScannedTrade, ScannedTradeItem};
 use crate::identity::ItemTable;
@@ -83,6 +86,43 @@ impl TradeItem {
             name,
             count: item.count,
             rank: item_type.starts_with("/Lotus/Upgrades/").then_some(level),
+        }
+    }
+}
+
+pub(crate) fn apply_trade_to_inventory(
+    inventory: &mut Inventory,
+    items: &ItemTable,
+    screen: &ScannedTrade,
+    now: DateTime<Utc>,
+) {
+    inventory.trades_remaining = inventory.trades_remaining.saturating_sub(1);
+
+    for (slots, sign) in [(&screen.offered, -1), (&screen.received, 1)] {
+        for (slot, item) in slots.iter().enumerate() {
+            let change = sign * item.count;
+            let Some(item_type) = &item.item_type else {
+                inventory.premium_credits += change;
+                continue;
+            };
+
+            let Some(fingerprint) = &item.fingerprint else {
+                change_stack(inventory, items, item_type, change);
+                continue;
+            };
+
+            let ranked = Upgrade {
+                item_type: item_type.clone(),
+                item_id: ObjectId(format!("{:08x}{slot:016x}", now.timestamp())),
+                upgrade_fingerprint: Some(fingerprint.clone()),
+            };
+            if change > 0 {
+                inventory.upgrades.push(ranked);
+            } else if let Some(index) = inventory.upgrades.iter().position(|owned| {
+                owned.item_type == ranked.item_type && owned.fingerprint() == ranked.fingerprint()
+            }) {
+                inventory.upgrades.remove(index);
+            }
         }
     }
 }

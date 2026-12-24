@@ -248,6 +248,12 @@ async fn trade_completed<R: Runtime>(
     );
     count_trade(app, state);
     emit(app, AppEvent::TradesUpdated);
+    emit_with_reset_checklist(
+        app,
+        state,
+        AppEvent::InventoryUpdated(state.status_snapshot()),
+    );
+
     if settings.market.market_auto_close {
         auto_close(app, state, trade).await;
     }
