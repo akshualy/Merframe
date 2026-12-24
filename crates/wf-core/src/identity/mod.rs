@@ -269,11 +269,6 @@ impl ItemRecord {
             _ => None,
         }
     }
-
-    fn takes_market_slug(&self) -> bool {
-        matches!(self.kind, ItemKind::Upgrade { .. })
-            && unlisted_upgrade(&self.unique_name).is_none()
-    }
 }
 
 #[derive(Debug, Default)]
@@ -299,7 +294,7 @@ const INVASION_WEAPONS: [&str; 7] = [
     "TwinVipersWraith",
 ];
 
-pub(crate) const OPTICOR_VANDAL: &str = "/Lotus/Weapons/Corpus/LongGuns/CrpBFG/Vandal/VandalCrpBFG";
+const OPTICOR_VANDAL: &str = "/Lotus/Weapons/Corpus/LongGuns/CrpBFG/Vandal/VandalCrpBFG";
 
 pub(crate) fn is_reward_weapon(unique_name: &str) -> bool {
     unique_name.starts_with("/Lotus/Types/Recipes/Weapons/")
@@ -921,10 +916,6 @@ mod tests {
         );
 
         assert_eq!(table.index_market(&[]), 0);
-        assert_eq!(
-            slug_of(&table, ENERGIZE).as_deref(),
-            Some("arcane_energize")
-        );
         assert!(table.by_game_ref(unknown).is_none());
         assert!(table.by_market_id("arcane\u{2019}energize").is_none());
     }
@@ -954,7 +945,7 @@ mod tests {
         );
         assert_eq!(
             slug_of(&table, BRATON_PRIME_BARREL).as_deref(),
-            Some("braton_prime_barrel")
+            Some("barrel_listing")
         );
         assert_eq!(
             table.by_market_id("barrel_listing"),

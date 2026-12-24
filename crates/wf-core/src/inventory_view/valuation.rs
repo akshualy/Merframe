@@ -150,7 +150,8 @@ mod tests {
 
     #[test]
     fn pooled_volume() {
-        let fixture = Fixture::new(fixtures::misc_catalog(), fixtures::inventory());
+        let fixture = Fixture::new(fixtures::misc_catalog(), fixtures::inventory())
+            .with_market(&fixtures::misc_listings());
         let (mut rows, index) = fixture.rows(misc);
         let sah = |row: &MiscRow| {
             index[row.item].unique_name == "/Lotus/Types/Items/FusionTreasures/OroFusexA"

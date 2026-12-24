@@ -2,11 +2,11 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use wf_data::Refinement;
-use wf_inventory::{CountedItem, EquipmentItem, RivenFingerprint};
+use wf_inventory::{CountedItem, RivenFingerprint};
 
 use crate::catalog::{RECIPE_PREFIX, display_name_from_path, is_fish};
 use crate::identity::{ItemKind, ItemRecord, is_riven, traded_as};
-use crate::inventory_view::{UpgradeKind, held_parts, owned_sets, spare_weapons, upgrade_kind};
+use crate::inventory_view::{UpgradeKind, held_parts, market_stock, owned_sets, upgrade_kind};
 use crate::view::View;
 
 fn counted(items: &[CountedItem], unique_name: &str) -> i64 {
@@ -47,11 +47,25 @@ impl<'a> View<'a> {
             ItemKind::Imprint => entries(&self.account.inventory.kubrow_pet_prints, |print| {
                 print.dominant_traits.personality == unique_name
             }),
-            ItemKind::Part { .. } => self.account.part_copies(unique_name),
+            ItemKind::Part { .. } => self.part_owned(unique_name),
             ItemKind::Item { .. } | ItemKind::Other if unique_name.starts_with(RECIPE_PREFIX) => {
                 self.blueprints(unique_name)
             }
             ItemKind::Item { .. } | ItemKind::Other => self.misc(record, listed_name),
+        }
+    }
+
+    pub(crate) fn part_owned(&self, unique_name: &str) -> i64 {
+        let listed = |form: &str| self.items.by_game_ref(form).is_some();
+        if listed(unique_name) && !unique_name.ends_with("Blueprint") {
+            return self.held(unique_name);
+        }
+
+        let copies = self.account.part_copies(unique_name);
+        if listed(&format!("{unique_name}Blueprint")) {
+            copies - self.held(unique_name)
+        } else {
+            copies
         }
     }
 
@@ -164,25 +178,11 @@ impl<'a> View<'a> {
                 .map(|item| item.item_count)
                 .sum();
         }
-        let unranked = |owned: &&EquipmentItem| owned.item_type == unique_name && owned.xp == 0;
-        let spare_equipment = entries(spare_weapons(inventory), unranked);
-        let stacked: i64 = [
-            &inventory.misc_items,
-            &inventory.level_keys,
-            &inventory.fusion_treasures,
-            &inventory.raw_upgrades,
-        ]
-        .into_iter()
-        .map(|items| counted(items, unique_name))
-        .sum();
-        stacked
-            + spare_equipment
-            + entries(&inventory.weapon_skins, |skin| {
-                skin.item_type == unique_name
-            })
-            + entries(&inventory.flavour_items, |flavour| {
-                flavour.item_type == unique_name
-            })
+
+        market_stock(inventory)
+            .filter(|stock| stock.item_type == unique_name)
+            .map(|stock| stock.count)
+            .sum()
     }
 }
 
@@ -224,15 +224,12 @@ mod tests {
     }
 
     #[test]
-    fn part_counts_blueprint_stock() {
+    fn parts_count_owned_stocks() {
+        const GRENDEL_KEY: &str = "/Lotus/Types/Keys/GrendelKeyA";
         let inventory = fixtures::inventory_stocked(
             &[],
             &[
-                (
-                    "Recipes",
-                    "/Lotus/Types/Recipes/Weapons/WeaponParts/BratonPrimeBarrelBlueprint",
-                    3,
-                ),
+                ("MiscItems", BRATON_PRIME_BARREL, 3),
                 (
                     "MiscItems",
                     "/Lotus/Types/Recipes/Weapons/WeaponParts/TeshinGlaiveDisc",
@@ -253,11 +250,7 @@ mod tests {
                     "/Lotus/Types/Recipes/Weapons/WeaponParts/AmbassadorBarrelBlueprint",
                     4,
                 ),
-                (
-                    "Recipes",
-                    "/Lotus/Types/Recipes/Weapons/WeaponParts/StrunWraithReceiverBlueprint",
-                    3,
-                ),
+                ("LevelKeys", GRENDEL_KEY, 1),
             ],
         );
         let owned = holdings(
@@ -279,7 +272,7 @@ mod tests {
                 market_item(
                     "rhino_prime_chassis_blueprint",
                     "Rhino Prime Chassis Blueprint",
-                    "/Lotus/Types/Recipes/WarframeRecipes/RhinoPrimeChassisComponent",
+                    "/Lotus/Types/Recipes/WarframeRecipes/RhinoPrimeChassisBlueprint",
                     &["component", "blueprint"],
                 ),
                 market_item(
@@ -295,10 +288,10 @@ mod tests {
                     &["component"],
                 ),
                 market_item(
-                    "strun_wraith_receiver",
-                    "Strun Wraith Receiver",
-                    "/Lotus/Types/Recipes/Weapons/WeaponParts/StrunWraithReceiver",
-                    &["component", "weapon"],
+                    "grendel_neuroptics_locator",
+                    "Grendel Neuroptics Locator",
+                    GRENDEL_KEY,
+                    &["mod", "locator"],
                 ),
             ],
         );
@@ -307,7 +300,68 @@ mod tests {
         assert_eq!(owned("rhino_prime_chassis_blueprint", None, None), 2);
         assert_eq!(owned("kavasa_prime_band", None, None), 1);
         assert_eq!(owned("ambassador_barrel", None, None), 4);
-        assert_eq!(owned("strun_wraith_receiver", None, None), 3);
+        assert_eq!(owned("grendel_neuroptics_locator", None, None), 1);
+    }
+
+    #[test]
+    fn only_the_listed_form_counts() {
+        const VESPER_BARREL: &str =
+            "/Lotus/Types/Recipes/Weapons/WeaponParts/LasSilencedPistolBarrel";
+        const RIOT_STOCK: &str =
+            "/Lotus/Types/Recipes/Weapons/WeaponParts/1999EntHybridPistolStock";
+        let vesper_blueprint = format!("{VESPER_BARREL}Blueprint");
+        let riot_blueprint = format!("{RIOT_STOCK}Blueprint");
+        let catalog = Catalog::from_json(
+            &json!([
+                {
+                    "uniqueName": "/Lotus/Weapons/Lasria/LasSilencedPistol/LasSilencedPistolWeapon",
+                    "name": "Vesper 77", "category": "Secondary", "type": "Pistol", "tradable": false,
+                    "components": [{ "uniqueName": VESPER_BARREL, "itemCount": 1 }]
+                },
+                {
+                    "uniqueName": "/Lotus/Weapons/Tenno/Pistol/Riot848",
+                    "name": "Riot-848", "category": "Secondary", "type": "Pistol", "tradable": false,
+                    "components": [{ "uniqueName": RIOT_STOCK, "itemCount": 1 }]
+                }
+            ])
+            .to_string(),
+            fixtures::RELICS,
+            &json!([
+                { "uniqueName": VESPER_BARREL, "name": "Barrel", "tradable": false },
+                { "uniqueName": RIOT_STOCK, "name": "Stock", "tradable": false }
+            ])
+            .to_string(),
+        )
+        .unwrap();
+        let inventory = fixtures::inventory_stocked(
+            &[],
+            &[
+                ("MiscItems", VESPER_BARREL, 2),
+                ("Recipes", &vesper_blueprint, 5),
+                ("MiscItems", RIOT_STOCK, 1),
+                ("Recipes", &riot_blueprint, 3),
+            ],
+        );
+        let owned = holdings(
+            catalog,
+            inventory,
+            &[
+                market_item(
+                    "vesper_77_barrel",
+                    "Vesper 77 Barrel",
+                    VESPER_BARREL,
+                    &["component"],
+                ),
+                market_item(
+                    "riot_848_stock_blueprint",
+                    "Riot-848 Stock Blueprint",
+                    &riot_blueprint,
+                    &["component", "blueprint"],
+                ),
+            ],
+        );
+        assert_eq!(owned("vesper_77_barrel", None, None), 2);
+        assert_eq!(owned("riot_848_stock_blueprint", None, None), 3);
     }
 
     #[test]

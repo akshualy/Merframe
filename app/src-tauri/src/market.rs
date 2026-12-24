@@ -134,6 +134,8 @@ impl MarketPresence {
     }
 }
 
+const MARKET_ITEMS_KEY: &str = "market_items";
+
 pub struct MarketItems {
     items: Vec<Item>,
     by_id: HashMap<String, usize>,
@@ -158,6 +160,10 @@ impl MarketItems {
         now.signed_duration_since(self.fetched_at) > Duration::hours(12)
     }
 
+    pub(crate) fn fetched_at(&self) -> DateTime<Utc> {
+        self.fetched_at
+    }
+
     pub fn items(&self) -> &[Item] {
         &self.items
     }
@@ -169,6 +175,23 @@ impl MarketItems {
     pub fn listed(&self, table: &ItemTable, dialog_name: &str) -> Option<&Item> {
         self.get(table.listing_id(dialog_name)?)
     }
+}
+
+#[derive(Serialize, Deserialize)]
+struct StoredMarketItems {
+    items: Vec<Item>,
+    fetched_at: DateTime<Utc>,
+}
+
+pub(crate) fn stored_market_items(core: &mut Core) -> Option<Arc<MarketItems>> {
+    let stored = core
+        .store()
+        .setting::<StoredMarketItems>(MARKET_ITEMS_KEY)
+        .inspect_err(|error| tracing::warn!(%error, "Stored market item list is unreadable"))
+        .ok()??;
+    core.index_market(&stored.items);
+
+    Some(Arc::new(MarketItems::new(stored.items, stored.fetched_at)))
 }
 
 pub async fn market_items(state: &Arc<AppState>) -> Option<Arc<MarketItems>> {
@@ -184,9 +207,20 @@ pub async fn market_items(state: &Arc<AppState>) -> Option<Arc<MarketItems>> {
 
     match state.market().items().await {
         Ok(items) => {
-            let indexed = lock(&state.core).index_market(&items);
+            let stored = StoredMarketItems {
+                items,
+                fetched_at: now,
+            };
+            let mut core = lock(&state.core);
+            if let Err(error) = core.store().set_setting(MARKET_ITEMS_KEY, &stored) {
+                tracing::warn!(%error, "Market item list store write failed");
+            }
+
+            let indexed = core.index_market(&stored.items);
+            drop(core);
             tracing::debug!(indexed, "Market slugs indexed by game reference");
-            let items = Arc::new(MarketItems::new(items, now));
+
+            let items = Arc::new(MarketItems::new(stored.items, now));
             *cache = Some(Arc::clone(&items));
             Some(items)
         }

@@ -194,7 +194,7 @@ fn fewest_sets<'s>(
 
 fn recipes<'a>(view: &View<'a>) -> impl Iterator<Item = &'a Item> {
     view.catalog
-        .items()
+        .set_items()
         .filter(|item| item.components.is_some())
 }
 

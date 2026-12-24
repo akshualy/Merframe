@@ -4,19 +4,26 @@ use wf_data::Refinement;
 
 use super::{
     ItemKind, ItemRecord, ItemRef, ItemTable, LEGENDARY_CORE, OUBLIETTE_KEY, Variant,
-    ambassador_blueprint, blueprint_of, market_slug,
+    ambassador_blueprint, blueprint_of,
 };
 use crate::catalog::{RECIPE_PREFIX, RELIC_PREFIX};
 use crate::trade::name_key;
 
-static LISTINGS_OF_ANOTHER_ITEM: [(&str, &str); 3] = [
+static LISTINGS_OF_ANOTHER_ITEM: [(&str, &str); 4] = [
     ("Nihil's Oubliette (Key)", OUBLIETTE_KEY),
     ("Legendary Fusion Core", LEGENDARY_CORE),
     (
         "Scan Aquatic Lifeforms",
         "/Lotus/Types/Sentinels/SentinelPrecepts/LocateCreatures",
     ),
+    (
+        "Hinta Stabilizer",
+        "/Lotus/Types/Recipes/ZanukaPetParts/ZanukaPetPartTailBBlueprint",
+    ),
 ];
+
+const UNTRADABLE_DUVIRI_FISH: &str = "/Lotus/Types/Gameplay/Duviri/Resource/Fish/";
+const TRADABLE_DUVIRI_FISH: &str = "/Lotus/Types/Items/Fish/Duviri/";
 
 static DIALOG_NAMES: [(&str, &str); 3] = [
     ("Enter Nihil's Oubliette", "Nihil's Oubliette (Key)"),
@@ -38,12 +45,18 @@ fn listed_game_ref(item: &wf_market::Item) -> Cow<'_, str> {
     {
         return Cow::Borrowed(unique_name);
     }
+
     let game_ref = item.game_ref.as_str();
+    if let Some(fish) = game_ref.strip_prefix(UNTRADABLE_DUVIRI_FISH) {
+        return Cow::Owned(format!("{TRADABLE_DUVIRI_FISH}{fish}"));
+    }
+
     if game_ref.starts_with(RECIPE_PREFIX)
         && let Some(blueprint) = ambassador_blueprint(game_ref)
     {
         return Cow::Owned(blueprint);
     }
+
     Cow::Borrowed(game_ref)
 }
 
@@ -52,23 +65,30 @@ fn tagged(item: &wf_market::Item, tag: &str) -> bool {
 }
 
 fn listed_kind(item: &wf_market::Item) -> ItemKind {
-    if tagged(item, "component") || tagged(item, "blueprint") {
+    if ["component", "blueprint", "locator"]
+        .iter()
+        .any(|tag| tagged(item, tag))
+    {
         return ItemKind::Other;
     }
+
     if tagged(item, "imprint") {
         return ItemKind::Imprint;
     }
+
     if tagged(item, "relic") {
         return ItemKind::Relic {
             refinement: Refinement::Intact,
         };
     }
+
     if tagged(item, "mod") || tagged(item, "arcane") || tagged(item, "arcane_enhancement") {
         return ItemKind::Upgrade {
             rarity: None,
             max_rank: item.max_rank,
         };
     }
+
     ItemKind::Other
 }
 
@@ -86,11 +106,6 @@ impl ItemTable {
         self.by_market_id.clear();
         self.by_game_ref.clear();
         self.listing_by_name.clear();
-        for record in &mut self.records {
-            if record.takes_market_slug() {
-                record.market_slug = Some(market_slug(&record.name));
-            }
-        }
         for item in items {
             let game_ref = listed_game_ref(item);
             let target = match self.catalog_match(&game_ref, item) {
@@ -106,9 +121,14 @@ impl ItemTable {
                 ),
             };
             let record = &mut self.records[target.0];
-            if record.takes_market_slug() {
+            if tagged(item, "set") == matches!(record.kind, ItemKind::Set { .. }) {
                 record.market_slug = Some(item.slug.clone());
             }
+
+            if record.image_name.is_none() {
+                record.image_name = item.i18n.get("en").map(|english| english.icon.clone());
+            }
+
             self.by_market_id.insert(item.id.clone(), target);
             if !game_ref.is_empty() {
                 self.by_game_ref.insert(game_ref.into_owned(), target);
@@ -269,15 +289,21 @@ mod tests {
     #[test]
     fn market_icon_of_a_listing() {
         let mut table = ItemTable::build(&fixtures::catalog());
-        let core = market_item("legendary_fusion_core", "Legendary Fusion Core", "", &[]);
-        let set = market_item("braton_prime_set", "Braton Prime Set", "", &["set"]);
+        let mut core = market_item("legendary_fusion_core", "Legendary Fusion Core", "", &[]);
+        let mut set = market_item("braton_prime_set", "Braton Prime Set", "", &["set"]);
+        for item in [&mut core, &mut set] {
+            item.i18n.get_mut("en").unwrap().icon = format!("items/images/en/{}.png", item.slug);
+        }
         table.index_market(&[core.clone(), set.clone()]);
 
         assert_eq!(
             table.market_icon(&core).as_deref(),
             Some("game/legendary-core.png")
         );
-        assert_eq!(table.market_icon(&set), None);
+        assert_eq!(
+            table.market_icon(&set).as_deref(),
+            Some("items/images/en/braton_prime_set.png")
+        );
     }
 
     #[test]

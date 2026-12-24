@@ -70,6 +70,13 @@ impl Catalog {
         self.data.items().iter().filter(|item| item.is_skin())
     }
 
+    pub(crate) fn set_items(&self) -> impl Iterator<Item = &Item> {
+        self.items().chain(
+            self.skins()
+                .filter(|skin| skin.unique_name.contains("/Kubrows/Collars/")),
+        )
+    }
+
     pub fn relics(&self) -> impl Iterator<Item = &Relic> {
         self.data.relics().iter()
     }
@@ -354,6 +361,25 @@ pub mod fixtures {
         catalog_from(items_json, RELICS, "[]")
     }
 
+    pub const HINTA: &str =
+        "/Lotus/Types/Friendly/Pets/ZanukaPets/ZanukaPetParts/ZanukaPetPartTailB";
+    pub const HINTA_BLUEPRINT: &str =
+        "/Lotus/Types/Recipes/ZanukaPetParts/ZanukaPetPartTailBBlueprint";
+
+    pub fn hound_catalog() -> Catalog {
+        catalog_from(
+            &json!([{
+                "uniqueName": HINTA, "name": "Hinta Stabilizer", "category": "Pets",
+                "type": "Pet Resource", "tradable": false,
+                "components": [{ "uniqueName": HINTA_BLUEPRINT, "itemCount": 1 }]
+            }])
+            .to_string(),
+            RELICS,
+            &json!([{ "uniqueName": HINTA_BLUEPRINT, "name": "Blueprint", "tradable": false }])
+                .to_string(),
+        )
+    }
+
     pub fn landing_craft_catalog() -> Catalog {
         catalog_from(
             r#"[
@@ -448,6 +474,41 @@ pub mod fixtures {
             "i18n": {"en": {"name": name, "icon": "", "thumb": ""}},
         }))
         .unwrap()
+    }
+
+    pub fn misc_listings() -> Vec<wf_market::Item> {
+        [
+            (
+                "ayatan_sah_sculpture",
+                "/Lotus/Types/Items/FusionTreasures/OroFusexA",
+            ),
+            (
+                "ayatan_cyan_star",
+                "/Lotus/Types/Items/FusionTreasures/OroFusexOrnamentA",
+            ),
+            (
+                "mortus_lungfish",
+                "/Lotus/Types/Items/Fish/Eidolon/DayUncommonFishBItem",
+            ),
+            (
+                "aquapulmo",
+                "/Lotus/Types/Items/Fish/Deimos/HybridRareAFishItem",
+            ),
+            (
+                "amniophysi",
+                "/Lotus/Types/Items/Fish/Deimos/InfestedCommonDFishItem",
+            ),
+            (
+                "tromyzon",
+                "/Lotus/Types/Items/Fish/Solaris/OrokinCoolRareFishAItem",
+            ),
+            (
+                "inaak",
+                "/Lotus/Types/Gameplay/Duviri/Resource/Fish/DuviriFishAItem",
+            ),
+        ]
+        .map(|(slug, game_ref)| market_item(slug, slug, game_ref, &[]))
+        .to_vec()
     }
 
     pub fn inventory() -> Inventory {
