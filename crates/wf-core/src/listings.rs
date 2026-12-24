@@ -109,7 +109,7 @@ mod tests {
         let mut items = ItemTable::build(&fixtures::catalog());
         let listed = [
             market_item(
-                "trinity_prime_systems",
+                "trinity_prime_systems_blueprint",
                 "Trinity Prime Systems Blueprint",
                 fixtures::TRINITY_PRIME_SYSTEMS_BLUEPRINT,
                 &["component", "blueprint"],
@@ -129,7 +129,7 @@ mod tests {
         ];
         items.index_market(&listed);
         let listings = MarketListings::new(&[]).with_orders([
-            ("trinity_prime_systems", OrderType::Sell, 1),
+            ("trinity_prime_systems_blueprint", OrderType::Sell, 1),
             ("braton_prime_set", OrderType::Buy, 1),
             ("braton_prime_barrel", OrderType::Sell, 1),
             ("braton_prime_barrel", OrderType::Buy, 1),

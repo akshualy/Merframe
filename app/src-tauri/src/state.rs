@@ -20,7 +20,7 @@ use wf_market::{Client, Platform, PriceTable};
 use crate::auctions::AuctionCache;
 use crate::focus::GameFocus;
 use crate::images::ImageCache;
-use crate::market::{Listings, MarketItems, MarketPresence};
+use crate::market::{self, Listings, MarketItems, MarketPresence};
 use crate::market_bulk::MarketBulkRunState;
 use crate::overlay::{OverlaySupport, Overlays};
 use crate::runtime::AttachedGame;
@@ -302,8 +302,9 @@ impl AppState {
         let prices = Arc::new(SharedPrices::default());
 
         let price_source = Arc::clone(&prices) as Arc<dyn PriceSource + Send + Sync>;
-        let core = Core::new(store, catalog, price_source, settings.alerts.clone())
+        let mut core = Core::new(store, catalog, price_source, settings.alerts.clone())
             .context("Reading the local store")?;
+        let market_items = market::stored_market_items(&mut core);
 
         let mut market = anonymous_client(&http);
         if let Some(token) = settings::token(app)? {
@@ -320,7 +321,7 @@ impl AppState {
         Ok(Self {
             core: Mutex::new(core),
             market: RwLock::new(Arc::new(market)),
-            market_items: AsyncMutex::new(None),
+            market_items: AsyncMutex::new(market_items),
             market_activity: Mutex::new(None),
             market_presence: RwLock::new(MarketPresence {
                 choice: settings::presence(app)?,

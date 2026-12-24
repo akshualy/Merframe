@@ -252,13 +252,14 @@ pub(super) async fn price_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppStat
         rivens = rivens.with_etag(stored.etag);
     }
 
+    let mut announced_list = None;
     let mut checked_at: Option<Instant> = None;
     let mut rivens_checked_at: Option<Instant> = None;
     loop {
         let mut wait = PRICE_INTERVAL;
 
         if checked_at.is_none_or(|at| at.elapsed() >= PRICE_INTERVAL) {
-            match load_price_table(&app, &state, &mut client).await {
+            match load_price_table(&app, &state, &mut client, &mut announced_list).await {
                 Ok(_) => checked_at = Some(Instant::now()),
                 Err(error) => {
                     checked_at = None;
@@ -352,8 +353,15 @@ async fn load_price_table<R: Runtime>(
     app: &AppHandle<R>,
     state: &Arc<AppState>,
     client: &mut Etagged<PriceTable>,
+    announced_list: &mut Option<DateTime<Utc>>,
 ) -> wf_market::Result<usize> {
-    market::market_items(state).await;
+    let fetched_at = market::market_items(state)
+        .await
+        .map(|items| items.fetched_at());
+    if *announced_list != fetched_at {
+        *announced_list = fetched_at;
+        emit(app, AppEvent::PricesUpdated);
+    }
 
     let now = Utc::now();
     let Some(table) = client.fetch().await? else {

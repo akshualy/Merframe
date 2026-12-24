@@ -26,7 +26,7 @@ pub use arcane_collection::{
     VosforPackNeededArcane, VosforPackRow,
 };
 use arcane_collection::{arcane_collection, vosfor_packs};
-pub(crate) use misc::{misc, spare_weapons};
+pub(crate) use misc::{market_stock, misc};
 pub(crate) use parts::{
     complete_sets, held_part_counts, held_parts, is_part_stock, owned_sets, parts, sets,
 };
@@ -380,7 +380,8 @@ mod tests {
 
     #[test]
     fn one_entry_per_item() {
-        let fixture = priced(fixtures::catalog(), fixtures::inventory());
+        let fixture = priced(fixtures::catalog(), fixtures::inventory())
+            .with_market(&fixtures::misc_listings());
         let tab = tab(&fixture.view(), SaleSafetyRule::default());
         assert!(!tab.misc.is_empty());
         let distinct: std::collections::HashSet<&ItemSummary> = tab.items.iter().collect();
@@ -452,7 +453,7 @@ mod tests {
 
     #[test]
     fn favourites_across_tab() {
-        let mut fixture = holding(&PRIME_PARTS);
+        let mut fixture = holding(&PRIME_PARTS).with_market(&fixtures::misc_listings());
         let plain = tab(&fixture.view(), SaleSafetyRule::default());
         assert!(!plain.mods.is_empty());
         assert!(!plain.arcanes.is_empty());

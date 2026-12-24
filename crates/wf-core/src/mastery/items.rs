@@ -9,7 +9,7 @@ use super::{
 };
 use crate::account::Account;
 use crate::catalog::{Catalog, Stock, names_a_prime, part_name};
-use crate::identity::{ItemTable, market_slug, part_identity};
+use crate::identity::{ItemTable, part_identity};
 use crate::prices::PriceSource;
 use crate::view::View;
 
@@ -86,11 +86,16 @@ pub(crate) fn masterable(catalog: &Catalog, include_founders: bool) -> impl Iter
         })
 }
 
-fn market_cost(missing: &[&MasteryComponent], prices: &dyn PriceSource) -> (u64, bool) {
+fn market_cost(
+    missing: &[&MasteryComponent],
+    items: &ItemTable,
+    prices: &dyn PriceSource,
+) -> (u64, bool) {
     let quoted: Vec<(&MasteryComponent, u32)> = missing
         .iter()
         .filter_map(|component| {
-            let plat = prices.plat(&market_slug(&component.name))?;
+            let slug = items.get(&component.unique_name)?.market_slug.as_deref()?;
+            let plat = prices.plat(slug)?;
             (plat > 0).then_some((*component, plat))
         })
         .collect();
@@ -207,7 +212,7 @@ pub(super) fn items(view: &View, options: MasteryOptions) -> Vec<MasteryItem> {
             .iter()
             .filter(|component| !component.enough)
             .collect();
-        let (plat_cost, purchasable) = market_cost(&missing, prices);
+        let (plat_cost, purchasable) = market_cost(&missing, items, prices);
         MasteryItem {
             unique_name: item.unique_name.clone(),
             name: item.name.clone(),
@@ -402,5 +407,17 @@ mod tests {
                 .iter()
                 .any(|item| item.name.starts_with("Kavasa Prime"))
         );
+    }
+
+    #[test]
+    fn warframe_part_costs_its_blueprint_price() {
+        let fixture =
+            Fixture::new(fixtures::catalog(), fixtures::inventory()).with_prices(prices());
+        let rows = items(&fixture.view(), MasteryOptions::default());
+        let trinity = rows
+            .iter()
+            .find(|item| item.name == "Trinity Prime")
+            .unwrap();
+        assert_eq!(trinity.acquisition.plat_cost, 14);
     }
 }

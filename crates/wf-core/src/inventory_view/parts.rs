@@ -41,7 +41,13 @@ pub(crate) fn is_part_stock(item_type: &str) -> bool {
     if assembly && item_type.to_lowercase().contains("blueprint") {
         return true;
     }
-    is_weapon_part(item_type) || item_type.contains("/Archwing/Primary/")
+    is_weapon_part(item_type)
+        || item_type.contains("/Archwing/Primary/")
+        || item_type.contains("/Recipes/Kubrow/Collars/")
+}
+
+pub(super) fn is_parts_tab_item(record: &ItemRecord, held_as: &str) -> bool {
+    record.tradable() && is_part_stock(held_as)
 }
 
 struct HeldPartForm<'a> {
@@ -103,7 +109,7 @@ pub(crate) fn parts(view: &View, index: &mut ItemIndex) -> Vec<PartRow> {
     } = *view;
     let mut rows: Vec<PartRow> = held_part_forms(&account.inventory, items)
         .into_iter()
-        .filter(|form| is_part_stock(form.held_as) && form.record.tradable())
+        .filter(|form| is_parts_tab_item(form.record, form.held_as))
         .filter_map(
             |HeldPartForm {
                  record,
@@ -215,7 +221,7 @@ pub(crate) fn sets(view: &View, index: &mut ItemIndex) -> Vec<SetRow> {
         ..
     } = *view;
     let mut rows: Vec<SetRow> = catalog
-        .items()
+        .set_items()
         .filter_map(|item| {
             let parts = held_parts(items, item, account);
             let owned_parts = parts.iter().filter(|part| part.enough()).count();
@@ -435,6 +441,40 @@ mod tests {
     }
 
     #[test]
+    fn kavasa_prime_is_a_set() {
+        const BAND: &str = "/Lotus/Types/Recipes/Kubrow/Collars/PrimeKubrowCollarABandComponent";
+        const BUCKLE: &str =
+            "/Lotus/Types/Recipes/Kubrow/Collars/PrimeKubrowCollarABuckleComponent";
+        let catalog = Catalog::from_json(
+            &json!([{
+                "uniqueName": "/Lotus/Upgrades/Skins/Kubrows/Collars/PrimeKubrowCollarA",
+                "name": "Kavasa Prime Kubrow Collar", "category": "Skins", "type": "Skin",
+                "tradable": false,
+                "components": [
+                    { "uniqueName": BAND, "itemCount": 1 },
+                    { "uniqueName": BUCKLE, "itemCount": 1 }
+                ]
+            }])
+            .to_string(),
+            fixtures::RELICS,
+            &json!([
+                { "uniqueName": BAND, "name": "Band", "tradable": true },
+                { "uniqueName": BUCKLE, "name": "Buckle", "tradable": true }
+            ])
+            .to_string(),
+        )
+        .unwrap();
+        let stocked = priced(
+            catalog,
+            fixtures::inventory_owning(&[(BAND, 1), (BUCKLE, 1)]),
+        );
+        assert_eq!(stocked.rows(parts).0.len(), 2);
+        let (sets, _) = stocked.rows(sets);
+        assert_eq!(sets.len(), 1);
+        assert!(sets[0].complete);
+    }
+
+    #[test]
     fn partial_braton_set() {
         let stocked_inventory =
             fixtures::inventory_owning(&[(BRATON_PRIME_BARREL, 3), (BRATON_PRIME_STOCK, 1)]);
@@ -561,7 +601,7 @@ mod tests {
         let mut fixture = Fixture {
             listings: MarketListings::new(&[]).with_orders([
                 ("braton_prime_barrel", OrderType::Sell, 1),
-                ("trinity_prime_systems", OrderType::Buy, 1),
+                ("trinity_prime_systems_blueprint", OrderType::Buy, 1),
             ]),
             ..holding(&[
                 (BRATON_PRIME_BARREL, 3),
@@ -576,7 +616,7 @@ mod tests {
                 &["component"],
             ),
             fixtures::market_item(
-                "trinity_prime_systems",
+                "trinity_prime_systems_blueprint",
                 "Trinity Prime Systems Blueprint",
                 TRINITY_PRIME_SYSTEMS_BLUEPRINT,
                 &["component", "blueprint"],
