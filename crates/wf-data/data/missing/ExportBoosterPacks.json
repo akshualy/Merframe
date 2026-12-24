@@ -1,0 +1,122 @@
+{
+ "/Lotus/Types/BoosterPacks/EntratiLabsArcanePackAlbrechtsLaboratories": {
+  "name": "/Lotus/Language/Entrati/EntratiLabsArcanePackAlbrechtsLabs",
+  "icon": "/Lotus/Interface/Icons/StoreIcons/Arcanes/ArcaneDistillationPacks/EntratiPackIcon.png",
+  "components": [
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/HeavyCritOnRegularMelee",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/PermaComboOnFinisher",
+    "Rarity": "LEGENDARY"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/ReplayLightCritHits",
+    "Rarity": "LEGENDARY"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/CorrosiveMeleePerAbilityCast",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/ArmorOnMeleeKill",
+    "Rarity": "UNCOMMON"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/MeleeProcsSpread",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/MeleeDamageForActiveShields",
+    "Rarity": "UNCOMMON"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/PullEnemiesOnMeleeKill",
+    "Rarity": "RARE"
+   }
+  ],
+  "rarityWeightsPerRoll": [
+   {
+    "COMMON": 0,
+    "UNCOMMON": 0.45,
+    "RARE": 0.5,
+    "LEGENDARY": 0.05
+   },
+   {
+    "COMMON": 0,
+    "UNCOMMON": 0.45,
+    "RARE": 0.5,
+    "LEGENDARY": 0.05
+   },
+   {
+    "COMMON": 0,
+    "UNCOMMON": 0.45,
+    "RARE": 0.5,
+    "LEGENDARY": 0.05
+   }
+  ]
+ },
+ "/Lotus/Types/BoosterPacks/EntratiLabsArcanePackJadeShadows": {
+  "name": "/Lotus/Language/Entrati/EntratiLabsArcanePackJadeShadows",
+  "icon": "/Lotus/Interface/Icons/StoreIcons/Arcanes/ArcaneDistillationPacks/JadeShadowsPackIcon.png",
+  "components": [
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/AbilityPowerOnFreeze",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/MaxEnergyForArmor",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/BonusDamageNextShotForCurEnergy",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/OverguardSteal",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/DuplicateStatusOnKnock",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Utility/ConvergeRadialAttackOnAim",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Utility/AbilityEfficiencyOnAbilityObjectCreation",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/SecondaryColdOnPuncture",
+    "Rarity": "RARE"
+   },
+   {
+    "Item": "/Lotus/Upgrades/CosmeticEnhancers/Offensive/HeavyAttackDamageAndShieldOnShieldBreak",
+    "Rarity": "RARE"
+   }
+  ],
+  "rarityWeightsPerRoll": [
+   {
+    "COMMON": 0,
+    "UNCOMMON": 0,
+    "RARE": 1,
+    "LEGENDARY": 0
+   },
+   {
+    "COMMON": 0,
+    "UNCOMMON": 0,
+    "RARE": 1,
+    "LEGENDARY": 0
+   },
+   {
+    "COMMON": 0,
+    "UNCOMMON": 0,
+    "RARE": 1,
+    "LEGENDARY": 0
+   }
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "/Lotus/Types/Game/VendorManifests/EntratiLabs/EntratiLabsArcaneShopManifestJadeShadows": {
+  "items": [
+   {
+    "storeItem": "/Lotus/StoreItems/Types/BoosterPacks/EntratiLabsArcanePackJadeShadows",
+    "itemPrices": [
+     {
+      "ItemCount": 200,
+      "ItemType": "/Lotus/Types/Items/MiscItems/DistillPoints"
+     }
+    ]
+   }
+  ]
+ }
+}
