@@ -1,37 +1,92 @@
 use wf_mem::MemoryReader;
 
-use crate::lua::{LuaState, LuaTable, LuaValue};
-use crate::shape::ScreenScript;
+use crate::lua::record::{FieldResult, LuaRecord};
+use crate::lua::{LuaTable, LuaValue};
+use crate::shape::{GameScreen, GameScreenId, ScreenScript};
 
-const MATCH_SCRIPT: &str = "IsCardPlacementAnimating";
-const LIVE_MATCH: &str = "mMatch";
+const MATCH: &str = "mMatch";
 const BOARD: &str = "board";
 const PLAYERS: &str = "players";
-const DECK: &str = "deck";
-const DISCARD: &str = "discard";
-const CORE: [&str; 4] = [BOARD, PLAYERS, DECK, DISCARD];
-const HAND: &str = "hand";
-const SCORE: &str = "score";
-const CARDS_DRAWN: &str = "cardsDrawn";
-const STATE: &str = "state";
-const YOUR_TURN: &str = "myTurn";
-const PLAY_MODE: &str = "playMode";
-const OUTCOME: &str = "outcome";
-const BET: &str = "mWager";
-const BET_INDEX: &str = "index";
-const STANDARD_BET_INDEX: u32 = 1;
-const DEFAULTS: &str = "mDefaults";
-const CUSTOM: &str = "mCustom";
 const HAND_FACE_DOWN: &str = "mOpponentHandFaceDown";
+const STANDARD_BET_INDEX: u32 = 1;
 const PLAYING: u32 = 1;
 const CARDS: usize = 56;
 const STANDARD_BET: u32 = 10_000;
 const BOARD_SLOTS: usize = 13;
-pub const PORTAU_MATCH_SCRIPT: ScreenScript = ScreenScript {
-    function: MATCH_SCRIPT,
-    locals: &[&CORE],
-    global: Some(LIVE_MATCH),
+
+pub static PORTAU_MATCH: GameScreen<PortauMatch> = GameScreen {
+    id: GameScreenId::PortauMatch,
+    function: "IsCardPlacementAnimating",
+    decode: portau,
 };
+
+struct PortauCore {
+    board: LuaTable,
+    players: LuaTable,
+    deck: LuaTable,
+    discard: LuaTable,
+    your_turn: bool,
+    state: u32,
+}
+
+struct PortauPlayer {
+    hand: LuaTable,
+    score: u32,
+}
+
+impl PortauPlayer {
+    fn from_record(player: &LuaRecord<'_>) -> FieldResult<Self> {
+        Ok(Self {
+            hand: player.get("hand")?,
+            score: player.get("score")?,
+        })
+    }
+}
+
+fn match_core<'a>(
+    reader: &'a dyn MemoryReader,
+    locals: &[LuaTable],
+) -> FieldResult<(PortauCore, LuaRecord<'a>)> {
+    let mut missing = BOARD;
+    for local in locals {
+        let record = local.record(reader);
+        match PortauCore::from_record(&record) {
+            Ok(core) => return Ok((core, record)),
+            Err(name) if name != BOARD => missing = name,
+            Err(_) => {}
+        }
+    }
+
+    Err(missing)
+}
+
+impl PortauCore {
+    fn from_record(core: &LuaRecord<'_>) -> FieldResult<Self> {
+        Ok(Self {
+            board: core.get(BOARD)?,
+            players: core.get(PLAYERS)?,
+            deck: core.get("deck")?,
+            discard: core.get("discard")?,
+            your_turn: core.get("myTurn")?,
+            state: core.get("state")?,
+        })
+    }
+
+    fn players(
+        &self,
+        reader: &dyn MemoryReader,
+    ) -> FieldResult<(PortauPlayer, PortauPlayer, usize)> {
+        let [you, opponent] = self.players.tables(reader)[..] else {
+            return Err(PLAYERS);
+        };
+
+        let player = you.record(reader);
+        let you = PortauPlayer::from_record(&player)?;
+        let opponent = PortauPlayer::from_record(&opponent.record(reader))?;
+        let drawn = player.get("cardsDrawn")?;
+        Ok((you, opponent, drawn))
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortauOutcome {
@@ -51,12 +106,6 @@ impl PortauOutcome {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct PortauMatchLookups {
-    shared: Option<LuaTable>,
-    script: Option<LuaTable>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortauMatch {
     pub board: [Option<u8>; BOARD_SLOTS],
@@ -73,42 +122,42 @@ pub struct PortauMatch {
     pub bet: Option<u32>,
 }
 
+fn portau(script: &mut ScreenScript<'_>) -> FieldResult<Option<PortauMatch>> {
+    let reader = script.reader;
+    let (live, locals) = script.shared_local(MATCH)?;
+    let (core, fields) = match_core(reader, &locals)?;
+    let (you, opponent, drawn) = core.players(reader)?;
+
+    let (Some(board), Some(hand), Some(opponent_hand), Some(discard_pile)) = (
+        board(reader, core.board),
+        cards(reader, you.hand),
+        cards(reader, opponent.hand),
+        cards(reader, core.discard),
+    ) else {
+        return Ok(None);
+    };
+
+    let opponent_cards = opponent_hand.len();
+    let shown = script.partial(opponent_hand_shown(reader, &fields, &locals));
+    let outcome = script.partial(fields.optional::<String>("outcome"));
+    let game = PortauMatch {
+        board,
+        hand,
+        opponent_hand: shown.then_some(opponent_hand),
+        score: you.score,
+        opponent_score: opponent.score,
+        discard_pile,
+        deck_size: core.deck.items(reader).len(),
+        your_turn: core.your_turn,
+        trades_this_turn: drawn,
+        playing: core.state == PLAYING,
+        outcome: outcome.as_deref().and_then(PortauOutcome::from_text),
+        bet: script.partial(bet(reader, live)),
+    };
+    Ok(game.adds_up(opponent_cards).then_some(game))
+}
+
 impl PortauMatch {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
-        state: &LuaState,
-        lookups: &mut PortauMatchLookups,
-    ) -> Option<Self> {
-        let (live, locals) = live_match(reader, state, lookups)?;
-        let core = locals
-            .iter()
-            .copied()
-            .find(|local| CORE.iter().all(|key| local.field(reader, key).is_some()))?;
-        let [you, opponent] = core.field(reader, PLAYERS)?.table()?.tables(reader)[..] else {
-            return None;
-        };
-
-        let opponent_hand = cards(reader, opponent, HAND)?;
-        let opponent_cards = opponent_hand.len();
-        let game = Self {
-            board: board(reader, core)?,
-            hand: cards(reader, you, HAND)?,
-            opponent_hand: opponent_hand_shown(reader, core, &locals).then_some(opponent_hand),
-            score: you.field(reader, SCORE)?.whole()?,
-            opponent_score: opponent.field(reader, SCORE)?.whole()?,
-            discard_pile: cards(reader, core, DISCARD)?,
-            deck_size: core.field(reader, DECK)?.table()?.items(reader).len(),
-            your_turn: core.field(reader, YOUR_TURN)?.boolean()?,
-            trades_this_turn: usize::try_from(you.field(reader, CARDS_DRAWN)?.whole()?).ok()?,
-            playing: core.field(reader, STATE)?.whole()? == PLAYING,
-            outcome: core
-                .text(reader, OUTCOME)
-                .and_then(|outcome| PortauOutcome::from_text(&outcome)),
-            bet: bet(reader, live),
-        };
-        game.adds_up(opponent_cards).then_some(game)
-    }
-
     fn adds_up(&self, opponent_cards: usize) -> bool {
         let placed = self.board.iter().flatten().count();
         !self.playing
@@ -117,44 +166,13 @@ impl PortauMatch {
     }
 }
 
-fn live_match<R: MemoryReader + ?Sized>(
-    reader: &R,
-    state: &LuaState,
-    lookups: &mut PortauMatchLookups,
-) -> Option<(LuaTable, Vec<LuaTable>)> {
-    let live = state
-        .cached_global_table(reader, LIVE_MATCH, &mut lookups.shared)?
-        .field(reader, LIVE_MATCH)?
-        .table()?;
-    let holds_live = |script: LuaTable| {
-        let locals = script.locals(reader);
-        locals.contains(&live).then_some((live, locals))
+fn bet(reader: &dyn MemoryReader, live: LuaTable) -> FieldResult<Option<u32>> {
+    let Some(wager) = live.record(reader).optional::<LuaTable>("mWager")? else {
+        return Ok(None);
     };
 
-    let scripts = state.scripts(reader);
-    let cached = lookups
-        .script
-        .filter(|script| scripts.contains(script))
-        .and_then(holds_live);
-    if cached.is_some() {
-        return cached;
-    }
-
-    let (script, found) = scripts
-        .into_iter()
-        .filter(|script| script.field(reader, MATCH_SCRIPT).is_some())
-        .find_map(|script| Some((script, holds_live(script)?)))?;
-    lookups.script = Some(script);
-    Some(found)
-}
-
-fn bet<R: MemoryReader + ?Sized>(reader: &R, live: LuaTable) -> Option<u32> {
-    let index = live
-        .field(reader, BET)?
-        .table()?
-        .field(reader, BET_INDEX)?
-        .whole()?;
-    (index == STANDARD_BET_INDEX).then_some(STANDARD_BET)
+    let index = wager.record(reader).optional::<u32>("index")?;
+    Ok((index == Some(STANDARD_BET_INDEX)).then_some(STANDARD_BET))
 }
 
 fn card(value: LuaValue) -> Option<u8> {
@@ -163,21 +181,12 @@ fn card(value: LuaValue) -> Option<u8> {
         .filter(|id| (1..=CARDS).contains(&usize::from(*id)))
 }
 
-fn cards<R: MemoryReader + ?Sized>(reader: &R, table: LuaTable, key: &str) -> Option<Vec<u8>> {
-    table
-        .field(reader, key)?
-        .table()?
-        .items(reader)
-        .into_iter()
-        .map(card)
-        .collect()
+fn cards(reader: &dyn MemoryReader, table: LuaTable) -> Option<Vec<u8>> {
+    table.items(reader).into_iter().map(card).collect()
 }
 
-fn board<R: MemoryReader + ?Sized>(
-    reader: &R,
-    core: LuaTable,
-) -> Option<[Option<u8>; BOARD_SLOTS]> {
-    let slots = core.field(reader, BOARD)?.table()?.items(reader);
+fn board(reader: &dyn MemoryReader, table: LuaTable) -> Option<[Option<u8>; BOARD_SLOTS]> {
+    let slots = table.items(reader);
     if slots.len() != BOARD_SLOTS {
         return None;
     }
@@ -192,31 +201,38 @@ fn board<R: MemoryReader + ?Sized>(
     Some(board)
 }
 
-fn opponent_hand_shown<R: MemoryReader + ?Sized>(
-    reader: &R,
-    core: LuaTable,
+fn opponent_hand_shown(
+    reader: &dyn MemoryReader,
+    core: &LuaRecord<'_>,
     locals: &[LuaTable],
-) -> bool {
-    locals
-        .iter()
-        .find_map(|local| {
-            let defaults = local.field(reader, DEFAULTS)?.table()?;
-            let custom = local
-                .field(reader, CUSTOM)
-                .and_then(LuaValue::table)
-                .and_then(|custom| custom.field(reader, HAND_FACE_DOWN))
-                .and_then(LuaValue::boolean);
-            custom.or_else(|| defaults.field(reader, HAND_FACE_DOWN)?.boolean())
-        })
-        .is_some_and(|face_down| !face_down)
-        && core.field(reader, PLAY_MODE).and_then(LuaValue::whole) == Some(1)
+) -> FieldResult<bool> {
+    if core.get::<u32>("playMode")? != 1 {
+        return Ok(false);
+    }
+
+    for local in locals {
+        let settings = local.record(reader);
+        let Ok(defaults) = settings.nested("mDefaults") else {
+            continue;
+        };
+
+        if let Some(custom) = settings.optional::<LuaTable>("mCustom")?
+            && let Some(hidden) = custom.record(reader).optional::<bool>(HAND_FACE_DOWN)?
+        {
+            return Ok(!hidden);
+        }
+
+        return Ok(!defaults.get::<bool>(HAND_FACE_DOWN)?);
+    }
+
+    Err("mDefaults")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::FakeReader;
-    use crate::lua::tests::{Heap, located};
+    use crate::lua::tests::Heap;
+    use crate::{ScreenReader, ScreenScriptShape};
 
     const EMPTY: f32 = -1.0;
     const BOARD_CARDS: [f32; BOARD_SLOTS] = [
@@ -246,9 +262,9 @@ mod tests {
     fn player(heap: &mut Heap, hand: &[f32], score: f32, drawn: f32) -> u64 {
         let hand = heap.number_list(hand);
         let fields = [
-            heap.table_field(HAND, hand),
-            heap.number_field(SCORE, score),
-            heap.number_field(CARDS_DRAWN, drawn),
+            heap.table_field("hand", hand),
+            heap.number_field("score", score),
+            heap.number_field("cardsDrawn", drawn),
         ];
         heap.table(&fields)
     }
@@ -263,23 +279,28 @@ mod tests {
         let mut fields = vec![
             heap.table_field(BOARD, board),
             heap.table_field(PLAYERS, players),
-            heap.table_field(DECK, deck),
-            heap.table_field(DISCARD, discard),
-            heap.number_field(STATE, if table.outcome.is_some() { 4.0 } else { 1.0 }),
-            heap.flag_field(YOUR_TURN, true),
-            heap.number_field(PLAY_MODE, table.play_mode),
+            heap.table_field("deck", deck),
+            heap.table_field("discard", discard),
+            heap.number_field("state", if table.outcome.is_some() { 4.0 } else { 1.0 }),
+            heap.flag_field("myTurn", true),
+            heap.number_field("playMode", table.play_mode),
         ];
+
         if let Some(outcome) = table.outcome {
-            fields.push(heap.text_field(OUTCOME, outcome));
+            fields.push(heap.text_field("outcome", outcome));
         }
 
         heap.table(&fields)
     }
 
-    fn match_table(heap: &mut Heap) -> u64 {
-        let bet = [heap.number_field(BET_INDEX, 1.0)];
+    fn match_table(heap: &mut Heap, bet_placed: bool) -> u64 {
+        let mut bet = vec![heap.flag_field("starting", false)];
+        if bet_placed {
+            bet.push(heap.number_field("index", 1.0));
+        }
+
         let bet = heap.table(&bet);
-        let fields = [heap.table_field(BET, bet)];
+        let fields = [heap.table_field("mWager", bet)];
         heap.table(&fields)
     }
 
@@ -287,33 +308,31 @@ mod tests {
         let core = core(heap, table);
         let defaults = [heap.flag_field(HAND_FACE_DOWN, table.face_down)];
         let defaults = heap.table(&defaults);
-        let mut settings = vec![heap.table_field(DEFAULTS, defaults)];
+        let mut settings = vec![heap.table_field("mDefaults", defaults)];
+
         if let Some(face_down) = table.custom_face_down {
             let custom = [heap.flag_field(HAND_FACE_DOWN, face_down)];
             let custom = heap.table(&custom);
-            settings.push(heap.table_field(CUSTOM, custom));
+            settings.push(heap.table_field("mCustom", custom));
         }
 
         let settings = heap.table(&settings);
-        let owner = heap.function_field(MATCH_SCRIPT, &[game, core, settings]);
+        let owner = heap.function_field(PORTAU_MATCH.function, &[game, core, settings]);
         heap.table(&[owner])
     }
 
     fn publish(heap: &mut Heap, game: u64) {
-        let live = heap.table_field(LIVE_MATCH, game);
+        let live = heap.table_field(MATCH, game);
         heap.shared.push(live);
     }
 
-    fn open(table: &Table) -> FakeReader {
+    fn open(table: &Table) -> ScreenReader {
         Heap::with_scripts(|heap| {
-            let game = match_table(heap);
+            let game = match_table(heap, table.outcome.is_none());
             publish(heap, game);
             vec![screen(heap, game, table)]
         })
-    }
-
-    fn read(reader: &FakeReader) -> Option<PortauMatch> {
-        PortauMatch::read(reader, &located(reader), &mut PortauMatchLookups::default())
+        .screens()
     }
 
     #[test]
@@ -322,7 +341,7 @@ mod tests {
         board[4] = Some(5);
         board[11] = Some(25);
         assert_eq!(
-            read(&open(&TABLE)),
+            open(&TABLE).read(&PORTAU_MATCH),
             Some(PortauMatch {
                 board,
                 hand: vec![1, 20, 53, 40],
@@ -346,10 +365,12 @@ mod tests {
             outcome: Some("LOSS"),
             ..TABLE
         };
-        let game = read(&open(&table)).unwrap();
+        let (game, shape) = open(&table).sample(&PORTAU_MATCH);
+        let game = game.unwrap();
+        assert_eq!(shape, ScreenScriptShape::Intact);
         assert_eq!(
-            (game.playing, game.outcome),
-            (false, Some(PortauOutcome::Lost))
+            (game.playing, game.outcome, game.bet),
+            (false, Some(PortauOutcome::Lost), None)
         );
     }
 
@@ -366,7 +387,7 @@ mod tests {
                 custom_face_down,
                 ..TABLE
             };
-            let game = read(&open(&table)).unwrap();
+            let game = open(&table).read(&PORTAU_MATCH).unwrap();
             assert_eq!(
                 game.opponent_hand, None,
                 "{play_mode} {face_down} {custom_face_down:?}"
@@ -380,40 +401,40 @@ mod tests {
             deck_size: DECK_LEFT - 1,
             ..TABLE
         };
-        assert_eq!(read(&open(&table)), None);
+        assert_eq!(
+            open(&table).sample(&PORTAU_MATCH),
+            (None, ScreenScriptShape::Intact)
+        );
     }
 
     #[test]
     fn previous_instance_after_a_replay() {
-        let mut previous = 0;
         let reader = Heap::with_scripts(|heap| {
             let emptied = Table {
                 deck_size: 0,
                 ..TABLE
             };
-            let replaced = match_table(heap);
-            let live = match_table(heap);
+            let replaced = match_table(heap, true);
+            let live = match_table(heap, true);
             publish(heap, live);
-            previous = screen(heap, replaced, &emptied);
+            let previous = screen(heap, replaced, &emptied);
             vec![previous, screen(heap, live, &TABLE)]
-        });
-        let lua = located(&reader);
-
-        let mut lookups = PortauMatchLookups {
-            shared: None,
-            script: Some(LuaTable::at(previous)),
-        };
-        let game = PortauMatch::read(&reader, &lua, &mut lookups);
-        assert_eq!(game.map(|game| game.deck_size), Some(DECK_LEFT));
-        assert_eq!(lookups.script, Some(lua.scripts(&reader)[1]));
+        })
+        .screens();
+        assert_eq!(reader.read(&PORTAU_MATCH).unwrap().deck_size, DECK_LEFT);
+        assert_eq!(reader.shape(&PORTAU_MATCH), ScreenScriptShape::Intact);
     }
 
     #[test]
     fn closed_screen() {
         let reader = Heap::with_scripts(|heap| {
-            let game = match_table(heap);
+            let game = match_table(heap, true);
             vec![screen(heap, game, &TABLE)]
-        });
-        assert_eq!(read(&reader), None);
+        })
+        .screens();
+        assert_eq!(
+            reader.sample(&PORTAU_MATCH),
+            (None, ScreenScriptShape::Changed(MATCH))
+        );
     }
 }

@@ -8,8 +8,6 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
 use tracing::{debug, info, warn};
 use wf_core::{DucateringProgress, RewardScreen};
-use wf_log::{DialogButtons, Event as LogEvent};
-use wf_worldstate::RelicTier;
 
 use crate::runtime::{self, AppEvent, emit};
 use crate::settings::{OverlayPlacement, Settings};
@@ -18,6 +16,7 @@ use crate::state::{AppState, lock, read};
 mod arbitration;
 mod broken;
 mod game_screen;
+mod log;
 mod portau;
 mod preview;
 mod relic;
@@ -30,8 +29,9 @@ mod window;
 pub use arbitration::{
     on_arbitration_run_recorded, on_arbitration_run_updated, show_arbitration_run,
 };
-use broken::{BrokenScreens, OverlayGameScreen, check_screen_script};
+use broken::BrokenScreens;
 pub use game_screen::OverlayMonitor;
+pub use log::on_log_event;
 pub use portau::{advise_portau, on_portau, portau_trigger};
 pub use preview::toggle_preview;
 pub use riven::riven_item_type;
@@ -43,8 +43,6 @@ use session::uses_windows;
 pub use session::{OverlaySupport, probe};
 
 use game_screen::{ScaledBounds, current_screen};
-use relic::scan_recommendation;
-use riven::{arm_station_answer, on_dialog_answer, show_linked_riven, show_station_selection};
 use screens::Screens;
 pub use state::{
     NotificationTrigger, OverlayDisplay, OverlayState, PortauMatchView, PortauTrigger,
@@ -188,9 +186,6 @@ fn placement_of(settings: &Settings, kind: Kind) -> OverlayPlacement {
 
 #[derive(Default)]
 pub struct Overlays {
-    station_script: Mutex<Option<wf_scan::LuaTable>>,
-    station_shared: Mutex<Option<wf_scan::LuaTable>>,
-    dialog_script: Mutex<Option<wf_scan::LuaTable>>,
     state: Mutex<OverlayState>,
     screens: Mutex<Screens>,
     broken_screens: Mutex<BrokenScreens>,
@@ -211,6 +206,19 @@ struct WindowLife {
 impl Overlays {
     pub fn snapshot(&self) -> OverlayState {
         lock(&self.state).clone()
+    }
+}
+
+pub(crate) fn game_closed<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
+    let overlays = &state.overlays;
+    lock(&overlays.screens).game_closed();
+    lock(&overlays.broken_screens).close_all();
+
+    let preview = lock(&overlays.state).preview;
+    for kind in [Kind::RelicReward, Kind::RelicRecommendation, Kind::Riven] {
+        if preview != Some(kind) {
+            hide(app, state, kind);
+        }
     }
 }
 
@@ -243,108 +251,9 @@ fn show_rewards<R: Runtime>(
     });
 }
 
-pub fn on_log_event<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &Arc<AppState>,
-    event: &LogEvent,
-    at: f64,
-) {
-    match event {
-        LogEvent::SquadRewardInfoComplete | LogEvent::RelicRewardsShown => {
-            lock(&state.overlays.screens).reward.tiles_shown(at);
-            check_screen_script(app, state, OverlayGameScreen::RelicRewards);
-        }
-        LogEvent::ConsoleOpened => {
-            lock(&state.overlays.screens).game.console_opened(at);
-            preload(app, state, Kind::Riven);
-        }
-        LogEvent::StarChartOpened => preload(app, state, Kind::RelicRecommendation),
-        LogEvent::RelicRewardScreenOpened => {
-            preload(app, state, Kind::RelicReward);
-            preload(app, state, Kind::RelicRecommendation);
-        }
-        LogEvent::MissionCleared => lock(&state.overlays.screens).game.set_mission(None),
-        LogEvent::MissionSet { void_tier, .. } => lock(&state.overlays.screens)
-            .game
-            .set_mission(void_tier.as_deref().and_then(RelicTier::from_modifier)),
-        LogEvent::RelicSelectScreenLoaded => {
-            check_screen_script(app, state, OverlayGameScreen::RelicSelect);
-            let opened = lock(&state.overlays.screens).relic_select_loaded(at);
-            if let Some(generation) = opened {
-                scan_recommendation(app, state, generation);
-            }
-        }
-        LogEvent::RelicRewardScreenClosed => {
-            let closed = lock(&state.overlays.screens).reward.screen_closed();
-            if closed {
-                hide(app, state, Kind::RelicReward);
-            }
-        }
-        LogEvent::InputMappingReset => {
-            let closed = lock(&state.overlays.screens).recommendation.input_reset(at);
-            if closed {
-                hide(app, state, Kind::RelicRecommendation);
-            }
-        }
-        LogEvent::PurchaseDialogHudVisibility { count } => {
-            let closed = lock(&state.overlays.screens).chat_link_layers(*count, at);
-            if closed {
-                hide(app, state, Kind::Riven);
-            }
-        }
-        LogEvent::RivenDialog { item_path } => {
-            let Some(item_type) = riven_item_type(item_path) else {
-                return;
-            };
-
-            check_screen_script(app, state, OverlayGameScreen::RivenDialog);
-            let shown = lock(&state.overlays.screens).riven_line(at);
-            if let Some(generation) = shown {
-                show_linked_riven(app, state, item_type, generation);
-            }
-        }
-        LogEvent::RivenRerollScreenLoaded => {
-            lock(&state.overlays.screens).cycling.screen_loaded(at);
-            preload(app, state, Kind::RivenOfferedRoll);
-            check_screen_script(app, state, OverlayGameScreen::RivenStation);
-            show_station_selection(app, state);
-        }
-        LogEvent::ConfirmDialog {
-            buttons: DialogButtons::YesNo,
-        } => {
-            if lock(&state.overlays.screens).cycling.is_open() {
-                arm_station_answer(state, at);
-            }
-        }
-        LogEvent::DucatKiosk { visible: true } => {
-            check_screen_script(app, state, OverlayGameScreen::DucatKiosk);
-        }
-        LogEvent::PortauMatch { visible: true } => preload(app, state, Kind::Portau),
-        LogEvent::PortauMove => {
-            check_screen_script(app, state, OverlayGameScreen::PortauMatch);
-        }
-        LogEvent::WindowFocus { focused: true } => follow_game_screen(app, state),
-        LogEvent::WindowFocus { focused: false } => follow_game_window(app, state),
-        LogEvent::DialogAnswered { accepted: true } => on_dialog_answer(app, state, at),
-        LogEvent::DialogAnswered { accepted: false } => {
-            lock(&state.overlays.screens).cycling.reject_answer();
-        }
-        LogEvent::SceneTornDown => {
-            let closed = lock(&state.overlays.screens).cycling.scene_torn_down(at);
-            if closed {
-                hide(app, state, Kind::Riven);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn lua_read<T>(
-    state: &Arc<AppState>,
-    screen: impl FnOnce(&(dyn wf_mem::MemoryReader + 'static), &wf_scan::LuaState) -> Option<T>,
-) -> Option<T> {
-    let attached = match runtime::attached_game(state) {
-        Ok(attached) => attached,
+fn lua_read<T>(state: &AppState, screen: &wf_scan::GameScreen<T>) -> Option<T> {
+    let game = match runtime::attached_game(state) {
+        Ok(game) => game,
         Err(_) if read(&state.status).pid.is_none() => {
             debug!("Screen not read, the game is not running");
             return None;
@@ -355,7 +264,7 @@ fn lua_read<T>(
         }
     };
 
-    screen(attached.reader.as_ref(), &attached.lua)
+    game.reader.read(screen)
 }
 
 pub fn notify<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, title: String, body: String) {

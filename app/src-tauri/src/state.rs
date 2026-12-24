@@ -15,7 +15,6 @@ use wf_core::{
     Store, Turnover,
 };
 use wf_data::load_or_fetch;
-use wf_log::Event as LogEvent;
 use wf_market::{Client, Platform, PriceTable};
 
 use crate::auctions::AuctionCache;
@@ -24,7 +23,7 @@ use crate::images::ImageCache;
 use crate::market::{Listings, MarketItems, MarketPresence};
 use crate::market_bulk::MarketBulkRunState;
 use crate::overlay::{OverlaySupport, Overlays};
-use crate::runtime::Attached;
+use crate::runtime::AttachedGame;
 use crate::settings::{self, MarketAccount, Settings};
 
 pub const DATA_DIR: &str = "Merframe";
@@ -165,26 +164,25 @@ pub type AppStateCell = SetOnce<Startup>;
 
 #[derive(Default)]
 pub struct OpenGameScreens {
-    pub trade: watch::Sender<bool>,
-    pub kiosk: watch::Sender<bool>,
-    pub portau: watch::Sender<bool>,
+    pub trade: watch::Sender<Option<Instant>>,
+    pub kiosk: watch::Sender<Option<Instant>>,
+    pub portau: watch::Sender<Option<Instant>>,
 }
 
 impl OpenGameScreens {
-    pub fn follow(&self, event: &LogEvent) {
-        let (screen, visible) = match event {
-            LogEvent::TradeScreen { visible } => (&self.trade, *visible),
-            LogEvent::DucatKiosk { visible } => (&self.kiosk, *visible),
-            LogEvent::PortauMatch { visible } => (&self.portau, *visible),
-            LogEvent::PortauMove => (&self.portau, true),
-            _ => return,
-        };
-        screen.send_replace(visible);
+    fn senders(&self) -> [&watch::Sender<Option<Instant>>; 3] {
+        [&self.trade, &self.kiosk, &self.portau]
+    }
+
+    pub fn resume(&self) {
+        for screen in self.senders() {
+            screen.send_if_modified(|open| open.is_some());
+        }
     }
 
     pub fn close_all(&self) {
-        for screen in [&self.trade, &self.kiosk, &self.portau] {
-            screen.send_replace(false);
+        for screen in self.senders() {
+            screen.send_replace(None);
         }
     }
 }
@@ -203,11 +201,9 @@ pub struct AppState {
     pub focus: GameFocus,
     pub settings: RwLock<Settings>,
     pub rescan: Notify,
-    pub(crate) game: Mutex<Option<Attached>>,
+    pub(crate) game: Mutex<Option<Arc<AttachedGame>>>,
     pub http_clients: Mutex<Option<QueueSession>>,
     pub capturing: AtomicBool,
-    pub relic_picks: Mutex<HashMap<u64, String>>,
-    pub watching_picker: AtomicBool,
     pub open_screens: OpenGameScreens,
     pub portau_session: Mutex<PortauSession>,
     pub ducatering: watch::Sender<Option<Ducatering>>,
@@ -341,8 +337,6 @@ impl AppState {
             game: Mutex::new(None),
             http_clients: Mutex::new(None),
             capturing: AtomicBool::new(false),
-            relic_picks: Mutex::new(HashMap::new()),
-            watching_picker: AtomicBool::new(false),
             open_screens: OpenGameScreens::default(),
             portau_session: Mutex::default(),
             ducatering: watch::Sender::new(None),

@@ -27,7 +27,7 @@ pub(crate) async fn inventory_task<R: Runtime>(app: AppHandle<R>, state: Arc<App
     }
 }
 
-pub(super) fn capture<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
+pub(crate) fn capture<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
     if state.capturing.swap(true, Ordering::SeqCst) {
         return;
     }

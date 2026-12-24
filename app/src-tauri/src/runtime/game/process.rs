@@ -6,6 +6,7 @@ use tracing::{debug, warn};
 use wf_core::PortauSession;
 use wf_mem::{GAME_PROCESS, MemError};
 
+use crate::overlay;
 use crate::runtime::{blocking, emit_status};
 use crate::state::{AppState, lock, write};
 
@@ -25,14 +26,14 @@ pub(crate) async fn process_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppSt
                 None
             }
         };
-        let changed = {
+        let previous = {
             let mut status = write(&state.status);
-            let changed = status.game_detected != found.is_some() || status.pid != found;
+            let previous = status.pid;
             status.game_detected = found.is_some();
             status.pid = found;
-            changed
+            previous
         };
-        if changed {
+        if previous != found {
             debug!(
                 pid = found,
                 detected = found.is_some(),
@@ -40,13 +41,19 @@ pub(crate) async fn process_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppSt
             );
             emit_status(&app, &state);
             *lock(&state.portau_session) = PortauSession::default();
-            if found.is_some() {
-                state.rescan.notify_one();
-            } else {
+            if previous.is_some() {
                 state.focus.forget();
                 state.open_screens.close_all();
+                overlay::game_closed(&app, &state);
+                *lock(&state.game) = None;
+            }
+
+            if found.is_some() {
+                state.open_screens.resume();
+                state.rescan.notify_one();
             }
         }
+
         tokio::time::sleep(PROCESS_POLL).await;
     }
 }

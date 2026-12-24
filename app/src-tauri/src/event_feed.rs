@@ -212,7 +212,9 @@ impl FeedEvent {
                 ends_at: *ends_at,
                 remaining_secs: *remaining_secs,
             }),
-            CoreEvent::NewConversation { .. } | CoreEvent::MissionWon => None,
+            CoreEvent::NewConversation { .. }
+            | CoreEvent::TradeNotRecorded
+            | CoreEvent::MissionWon => None,
         }
     }
 }

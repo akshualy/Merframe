@@ -1,18 +1,12 @@
-use wf_mem::MemoryReader;
+use crate::lua::LuaTable;
+use crate::lua::record::{FieldResult, LuaRecord};
+use crate::reward_pick::PickedRelicReward;
+use crate::shape::{CLIP, ELEMENTS, FULL_NAME, GameScreen, GameScreenId, ScreenScript};
 
-use crate::lua::{LuaState, LuaTable, LuaValue};
-use crate::shape::ScreenScript;
-
-pub(crate) const REWARD_SCRIPT: &str = "OnVoidRewards";
-pub(crate) const ELEMENTS: &str = "mElements";
-const CLIP: &str = "mClipName";
-const CLIP_NAME: &str = "RewardList.Item";
-pub(crate) const FULL_NAME: &str = "FullName";
-pub(crate) const QUANTITY: &str = "QuantityMultiplier";
-pub const RELIC_REWARDS_SCRIPT: ScreenScript = ScreenScript {
-    function: REWARD_SCRIPT,
-    locals: &[&[ELEMENTS]],
-    global: None,
+pub static RELIC_REWARDS: GameScreen<Vec<RewardTile>> = GameScreen {
+    id: GameScreenId::RelicRewards,
+    function: "OnVoidRewards",
+    decode: rewards,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -24,84 +18,106 @@ pub struct RewardTile {
 }
 
 fn clip_slot(clip: &str) -> Option<u8> {
-    match clip.strip_prefix(CLIP_NAME)?.as_bytes() {
+    match clip.strip_prefix("RewardList.Item")?.as_bytes() {
         [] => Some(1),
         [digit] if digit.is_ascii_digit() => Some(digit - b'0'),
         _ => None,
     }
 }
 
-fn tile<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> Option<RewardTile> {
-    let slot = clip_slot(&element.text(reader, CLIP)?)?;
-    let item_type = element.text(reader, FULL_NAME)?;
-    let store_item = format!("/Lotus/StoreItems/{}", item_type.strip_prefix("/Lotus/")?);
-    Some(RewardTile {
-        slot,
-        item_type,
-        store_item,
-        count: reward_count(reader, element),
-    })
+pub(crate) fn reward_elements<'a>(script: &ScreenScript<'a>) -> FieldResult<Vec<LuaRecord<'a>>> {
+    let mut lists = script
+        .records()
+        .filter_map(|row| row.get::<LuaTable>(ELEMENTS).ok())
+        .peekable();
+    lists.peek().ok_or(ELEMENTS)?;
+
+    Ok(lists.flat_map(|list| list.records(script.reader)).collect())
 }
 
-pub(crate) fn reward_count<R: MemoryReader + ?Sized>(reader: &R, element: LuaTable) -> u32 {
-    element
-        .field(reader, QUANTITY)
-        .and_then(LuaValue::whole)
-        .unwrap_or(1)
-}
+fn rewards(script: &mut ScreenScript<'_>) -> FieldResult<Option<Vec<RewardTile>>> {
+    let mut tiles = Vec::new();
+    let mut missing = None;
+    for row in reward_elements(script)? {
+        let Some(clip) = row.optional::<String>(CLIP)? else {
+            if row.field(FULL_NAME).is_some() {
+                missing = Some(CLIP);
+            }
 
-pub(crate) fn reward_elements<R: MemoryReader + ?Sized>(
-    reader: &R,
-    state: &LuaState,
-    script: &mut Option<LuaTable>,
-) -> Vec<LuaTable> {
-    let Some(script) = state.cached_script(reader, REWARD_SCRIPT, script) else {
-        return Vec::new();
-    };
-    script
-        .locals(reader)
-        .into_iter()
-        .filter_map(|local| local.field(reader, ELEMENTS)?.table())
-        .flat_map(|elements| elements.tables(reader))
-        .collect()
-}
+            continue;
+        };
 
-pub fn reward_screen<R: MemoryReader + ?Sized>(
-    reader: &R,
-    state: &LuaState,
-    script: &mut Option<LuaTable>,
-) -> Vec<RewardTile> {
-    let mut tiles: Vec<RewardTile> = reward_elements(reader, state, script)
-        .into_iter()
-        .filter_map(|element| tile(reader, element))
-        .collect();
+        let Some(slot) = clip_slot(&clip) else {
+            continue;
+        };
+
+        let reward = match PickedRelicReward::from_record(&row) {
+            Ok(reward) => reward,
+            Err(FULL_NAME) => {
+                missing = Some(FULL_NAME);
+                continue;
+            }
+            Err(name) => return Err(name),
+        };
+
+        let Some(path) = reward.item_type.strip_prefix("/Lotus/") else {
+            continue;
+        };
+
+        tiles.push(RewardTile {
+            slot,
+            store_item: format!("/Lotus/StoreItems/{path}"),
+            item_type: reward.item_type,
+            count: reward.count,
+        });
+    }
+
+    if tiles.is_empty() {
+        if let Some(name) = missing {
+            return Err(name);
+        }
+
+        script.pending();
+        return Ok(None);
+    }
+
     tiles.sort_unstable();
     tiles.dedup();
-    tiles
+    Ok(Some(tiles))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lua::tests::{Heap, read_with};
+    use crate::ScreenScriptShape;
+    use crate::lua::tests::Heap;
 
-    fn scan(tiles: &[(&str, &str)]) -> Vec<RewardTile> {
-        let reader = Heap::with_scripts(|heap| {
+    const FORMA: &str = "Types/Recipes/Components/FormaBlueprint";
+    const VELOX: &str = "Types/Recipes/Weapons/VeloxPrimeBlueprint";
+
+    fn scan(tiles: &[(&str, &str)]) -> (Option<Vec<RewardTile>>, ScreenScriptShape) {
+        Heap::with_scripts(|heap| {
             let elements: Vec<u64> = tiles
                 .iter()
                 .map(|(clip, path)| {
-                    let element = [
-                        heap.text_field(CLIP, clip),
-                        heap.text_field(FULL_NAME, path),
-                    ];
+                    let mut element = Vec::new();
+                    if !path.is_empty() {
+                        element.push(heap.text_field(FULL_NAME, &format!("/Lotus/{path}")));
+                    }
+
+                    if !clip.is_empty() {
+                        element.push(heap.text_field(CLIP, clip));
+                    }
+
                     heap.table(&element)
                 })
                 .collect();
             let grid = heap.grid(ELEMENTS, &elements);
-            let rewards = heap.function_field(REWARD_SCRIPT, &[grid]);
+            let rewards = heap.function_field(RELIC_REWARDS.function, &[grid]);
             vec![heap.table(&[rewards])]
-        });
-        read_with(&reader, reward_screen)
+        })
+        .screens()
+        .sample(&RELIC_REWARDS)
     }
 
     fn reward(slot: u8, path: &str) -> RewardTile {
@@ -114,74 +130,39 @@ mod tests {
     }
 
     #[test]
-    fn four_tiles_in_screen_order() {
-        let tiles = scan(&[
-            (
-                "RewardList.Item3",
-                "/Lotus/Types/Recipes/Components/FormaBlueprint",
-            ),
-            (
-                "RewardList.Item1",
-                "/Lotus/Types/Recipes/Weapons/VeloxPrimeBlueprint",
-            ),
-            (
-                "RewardList.Item4",
-                "/Lotus/Types/Recipes/Components/FormaBlueprint",
-            ),
-            (
-                "RewardList.Item2",
-                "/Lotus/Types/Recipes/WarframeRecipes/VorunaPrimeHelmetBlueprint",
-            ),
+    fn tiles_in_screen_order() {
+        let (tiles, _) = scan(&[
+            ("RewardList.Item3", FORMA),
+            ("InventoryGrid.Item4", FORMA),
+            ("RewardList.Item", VELOX),
+            ("RewardList.Item12", FORMA),
+            ("RewardList.Item2", FORMA),
         ]);
         assert_eq!(
             tiles,
-            vec![
-                reward(1, "Types/Recipes/Weapons/VeloxPrimeBlueprint"),
-                reward(
-                    2,
-                    "Types/Recipes/WarframeRecipes/VorunaPrimeHelmetBlueprint"
-                ),
-                reward(3, "Types/Recipes/Components/FormaBlueprint"),
-                reward(4, "Types/Recipes/Components/FormaBlueprint"),
-            ]
+            Some(vec![reward(1, VELOX), reward(2, FORMA), reward(3, FORMA)])
         );
     }
 
     #[test]
-    fn solo_screen() {
+    fn loading_tile_keeps_the_others() {
+        let loading = ("RewardList.Item2", "");
         assert_eq!(
-            scan(&[(
-                "RewardList.Item",
-                "/Lotus/Types/Recipes/Components/FormaBlueprint"
-            )]),
-            vec![reward(1, "Types/Recipes/Components/FormaBlueprint")]
+            scan(&[("RewardList.Item", VELOX), loading]),
+            (Some(vec![reward(1, VELOX)]), ScreenScriptShape::Intact)
         );
-    }
-
-    #[test]
-    fn element_of_another_list() {
         assert_eq!(
-            scan(&[(
-                "InventoryGrid.Item2",
-                "/Lotus/Types/Recipes/Components/FormaBlueprint"
-            )]),
-            Vec::new()
+            scan(&[loading]),
+            (None, ScreenScriptShape::Changed(FULL_NAME))
         );
     }
 
     #[test]
-    fn longer_clip_name() {
+    fn no_tiles_yet() {
+        assert_eq!(scan(&[]), (None, ScreenScriptShape::Pending));
         assert_eq!(
-            scan(&[(
-                "RewardList.Item12",
-                "/Lotus/Types/Recipes/Components/FormaBlueprint"
-            )]),
-            Vec::new()
+            scan(&[("", FORMA)]),
+            (None, ScreenScriptShape::Changed(CLIP))
         );
-    }
-
-    #[test]
-    fn screen_closed() {
-        assert_eq!(scan(&[]), Vec::new());
     }
 }

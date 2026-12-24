@@ -1,14 +1,13 @@
 use memchr::memmem;
-use wf_mem::{MemoryReader, Region, read_u64_le};
+use wf_mem::{MemoryReader, read_u64_le};
 
 use crate::Result;
-use crate::chunks::{Step, read_region, scan_regions};
+use crate::roots::image_data;
 
 pub const PATH_ANCHOR: &[u8] = b"\\EE.log\0";
 pub const CURSOR_FIELD: usize = 8;
 const SIZES: [usize; 5] = [0x1000, 0x2000, 0x4000, 0x8000, 0x1_0000];
 const MIN_LINE_HEADS: usize = 3;
-const MIN_REGION_SIZE: u64 = 0x1_0000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LogBuffer {
@@ -103,38 +102,21 @@ pub fn locate(data: &[u8]) -> Option<LogBuffer> {
     text_runs(data).find_map(|(start, end)| buffer_at(data, start, end))
 }
 
-fn anchor_region<R: MemoryReader + ?Sized>(reader: &R) -> Result<Option<Region>> {
-    let mut anchored = None;
-    scan_regions(
-        reader,
-        MIN_REGION_SIZE,
-        PATH_ANCHOR.len(),
-        |region, _, data| {
-            if memmem::find(data, PATH_ANCHOR).is_none() {
-                return Ok(Step::Continue);
-            }
-            anchored = Some(region.clone());
-            Ok(Step::Stop)
-        },
-    )?;
-    Ok(anchored)
+pub fn find_log_buffer(reader: &dyn MemoryReader) -> Result<Option<LogBuffer>> {
+    let image = image_data(reader, &reader.regions()?)?;
+    Ok(image
+        .iter()
+        .find(|region| memmem::find(&region.data, PATH_ANCHOR).is_some())
+        .and_then(|region| {
+            let found = locate(&region.data)?;
+            Some(LogBuffer {
+                base: region.start + found.base,
+                size: found.size,
+            })
+        }))
 }
 
-pub fn find_log_buffer<R: MemoryReader + ?Sized>(reader: &R) -> Result<Option<LogBuffer>> {
-    let Some(region) = anchor_region(reader)? else {
-        return Ok(None);
-    };
-    let data = read_region(reader, &region)?;
-    Ok(locate(&data).map(|found| LogBuffer {
-        base: region.range.start + found.base,
-        size: found.size,
-    }))
-}
-
-pub fn read_pending<R: MemoryReader + ?Sized>(
-    reader: &R,
-    buffer: LogBuffer,
-) -> Result<Option<Vec<u8>>> {
+pub fn read_pending(reader: &dyn MemoryReader, buffer: LogBuffer) -> Result<Option<Vec<u8>>> {
     let mut bytes = vec![0u8; buffer.size + CURSOR_FIELD];
     reader.read_exact(buffer.base, &mut bytes)?;
     let Some(cursor) = cursor_at(&bytes, buffer.size).filter(|c| *c <= buffer.size) else {
@@ -248,9 +230,8 @@ mod tests {
         region.resize(0x200, 0);
         let base = u64::try_from(region.len()).unwrap();
         region.extend_from_slice(&buffer_region(0x800, SIZE, 0));
-        region.resize(0x2_0000, 0);
 
-        let reader = FakeReader::new(vec![(0x40_0000, region)]);
+        let reader = FakeReader::with_image((0x40_0000, region), Vec::new());
         let found = find_log_buffer(&reader).unwrap().unwrap();
         assert_eq!(found.base, 0x40_0000 + base);
         assert_eq!(found.size, SIZE);
@@ -262,9 +243,8 @@ mod tests {
 
     #[test]
     fn region_without_log_path() {
-        let mut region = buffer_region(0x800, SIZE, 0x40);
-        region.resize(0x2_0000, 0);
-        let reader = FakeReader::new(vec![(0x40_0000, region)]);
+        let region = buffer_region(0x800, SIZE, 0x40);
+        let reader = FakeReader::with_image((0x40_0000, region), Vec::new());
         assert_eq!(find_log_buffer(&reader).unwrap(), None);
     }
 

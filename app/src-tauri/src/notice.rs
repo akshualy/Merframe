@@ -37,6 +37,7 @@ impl Notice {
             CoreEvent::TradeCompleted { trade, partner, .. } => {
                 Some(Self::trade(trade.plat, partner.as_deref()))
             }
+            CoreEvent::TradeNotRecorded => Some(Self::trade_not_recorded()),
             CoreEvent::NewConversation { player, .. } => Some(Self::conversation(player)),
             CoreEvent::FissureAlert { fissure } => Some(Self::fissure(fissure)),
             CoreEvent::WorldRewardAlert { reward } => Some(Self::reward(reward)),
@@ -71,6 +72,15 @@ impl Notice {
             title: String::from("Trade completed"),
             body: format!("{plat} plat with {}", partner.unwrap_or("an unknown Tenno")),
             tone: Tone::Success,
+            in_game: Some(InGameToast::Trade),
+        }
+    }
+
+    fn trade_not_recorded() -> Self {
+        Self {
+            title: String::from("Trade not recorded"),
+            body: String::from("Some of the traded items couldn't be read"),
+            tone: Tone::Warning,
             in_game: Some(InGameToast::Trade),
         }
     }

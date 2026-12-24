@@ -34,6 +34,7 @@ fn kind(event: &CoreEvent) -> &'static str {
         CoreEvent::InventoryUpdated(_) => "inventory-updated",
         CoreEvent::RelicRewardScreen { .. } => "relic-reward-screen",
         CoreEvent::TradeCompleted { .. } => "trade-completed",
+        CoreEvent::TradeNotRecorded => "trade-not-recorded",
         CoreEvent::NewConversation { .. } => "new-conversation",
         CoreEvent::FissureAlert { .. } => "fissure-alert",
         CoreEvent::WorldRewardAlert { .. } => "world-reward-alert",

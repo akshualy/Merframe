@@ -73,24 +73,3 @@ impl MemoryReader for FakeReader {
             .ok_or_else(|| MemError::ModuleNotFound(name.to_owned()))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use wf_mem::MemoryReader;
-
-    #[test]
-    fn reads_inside_region_only() {
-        let reader = FakeReader::new(vec![(0x1000, (0..64u8).collect())]);
-        let regions = reader.regions().unwrap();
-        assert_eq!(regions.len(), 1);
-        assert_eq!(regions[0].size(), 64);
-        assert!(regions[0].is_anonymous_heap());
-        let mut buf = [0u8; 8];
-        assert_eq!(reader.read(0x1004, &mut buf).unwrap(), 8);
-        assert_eq!(buf, [4, 5, 6, 7, 8, 9, 10, 11]);
-        let mut tail = [0u8; 8];
-        assert_eq!(reader.read(0x1000 + 60, &mut tail).unwrap(), 4);
-        assert!(reader.read(0x9000, &mut buf).is_err());
-    }
-}

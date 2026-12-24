@@ -3,14 +3,12 @@ use std::time::Duration;
 
 use chrono::Utc;
 use tauri::{AppHandle, Runtime};
-use tokio::sync::watch;
 use wf_core::PortauResult;
 use wf_portau::{PortauCard, PortauPosition, PortauSuit};
-use wf_scan::{PortauMatch, PortauMatchLookups, PortauOutcome};
+use wf_scan::{PortauMatch, PortauOutcome};
 
-use super::{opened, still_open, ticks};
+use super::{ScreenWatch, settled, ticks, watch_openings};
 use crate::overlay::{self, PortauMatchView};
-use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
 use crate::state::{AppState, lock, read};
 
 const PORTAU_TICK: Duration = Duration::from_millis(250);
@@ -60,65 +58,41 @@ struct SettledPortauMatch {
 }
 
 impl SettledPortauMatch {
-    fn next(&mut self, game: Option<PortauMatch>) -> Option<PortauMatch> {
-        let settled = game
-            .clone()
-            .filter(|_| game == self.last && game != self.shown);
-        self.last = game;
-
-        if settled.is_some() {
-            self.shown.clone_from(&settled);
+    fn next(&mut self, game: Option<PortauMatch>) -> Option<&PortauMatch> {
+        let game = settled(&mut self.last, game)?;
+        if self.shown.as_ref() == Some(game) {
+            return None;
         }
 
-        settled
-    }
-}
-
-struct PortauMatchReader {
-    attached: Attached,
-    lookups: PortauMatchLookups,
-}
-
-impl PortauMatchReader {
-    async fn read(&mut self) -> Option<PortauMatch> {
-        read_screen(
-            "read Portau match",
-            &self.attached.reader,
-            self.attached.lua,
-            &mut self.lookups,
-            PortauMatch::read,
-        )
-        .await
-        .flatten()
+        self.shown = Some(game.clone());
+        Some(game)
     }
 }
 
 pub(crate) async fn portau_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) {
-    let mut open = state.open_screens.portau.subscribe();
-    while opened(&mut open).await {
-        watch_portau(&app, &state, &mut open).await;
-    }
+    watch_openings(
+        &app,
+        &state,
+        &state.open_screens.portau,
+        "Portau match not watched, no move is advised",
+        &wf_scan::PORTAU_MATCH,
+        watch_portau,
+    )
+    .await;
 }
 
-async fn watch_portau<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &Arc<AppState>,
-    open: &mut watch::Receiver<bool>,
-) {
-    let Some(attached) =
-        attach_or_warn(state, "Portau match not watched, no move is advised").await
-    else {
-        return;
-    };
+async fn watch_portau<R: Runtime>(mut screen: ScreenWatch<'_, R, PortauMatch>) {
+    let app = screen.app;
+    let state = screen.state;
 
-    let mut reader = PortauMatchReader {
-        attached,
-        lookups: PortauMatchLookups::default(),
-    };
-    let mut matches = SettledPortauMatch::default();
     let mut tick = ticks(PORTAU_TICK);
-    while still_open(open, &mut tick).await {
-        let game = reader.read().await;
+    let mut matches = SettledPortauMatch::default();
+    while screen.next_tick(&mut tick).await {
+        let game = screen.read().await;
+        if !screen.current() {
+            break;
+        }
+
         if let Some(game) = &game {
             count_chips(state, game);
         }
@@ -132,11 +106,12 @@ async fn watch_portau<R: Runtime>(
             continue;
         };
 
-        let view = match portau_turn(&game) {
-            Some(turn) => portau_view(state, &game, turn).await,
+        let view = match portau_turn(game) {
+            Some(turn) => portau_view(state, game, turn).await,
             None => None,
         };
-        if reader.read().await.as_ref() == Some(&game) {
+        let unchanged = screen.read().await.as_ref() == Some(game);
+        if unchanged && screen.current() {
             let trigger = view.map(|view| overlay::portau_trigger(state, view));
             overlay::on_portau(app, state, trigger);
         } else {
@@ -238,7 +213,7 @@ mod tests {
             (Some(&moved), None),
             (Some(&moved), Some(&moved)),
         ] {
-            assert_eq!(matches.next(read.cloned()).as_ref(), settled);
+            assert_eq!(matches.next(read.cloned()), settled);
         }
     }
 

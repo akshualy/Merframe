@@ -1,12 +1,12 @@
-use wf_mem::MemoryReader;
+use crate::bundle::{RELIC_REWARDS, reward_elements};
+use crate::lua::record::{FieldResult, LuaRecord};
+use crate::shape::{FULL_NAME, GameScreen, GameScreenId, ID, ScreenScript};
 
-use crate::bundle::{FULL_NAME, reward_count, reward_elements};
-use crate::lua::{LuaState, LuaTable, LuaValue};
-
-const PLAYER: &str = "mPlayerInfo";
-const PLAYER_ID: &str = "Id";
-const PLAYER_IS_LOCAL: &str = "IsLocal";
-const PLAYER_CHOSEN_OWNER: &str = "ChosenRewardOwner";
+pub static REWARD_PICK: GameScreen<PickedRelicReward> = GameScreen {
+    id: GameScreenId::RewardPick,
+    function: RELIC_REWARDS.function,
+    decode: picked_reward,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PickedRelicReward {
@@ -14,38 +14,57 @@ pub struct PickedRelicReward {
     pub count: u32,
 }
 
-pub fn picked_relic_reward<R: MemoryReader + ?Sized>(
-    reader: &R,
-    state: &LuaState,
-    script: &mut Option<LuaTable>,
-) -> Option<PickedRelicReward> {
-    let players: Vec<(LuaTable, LuaTable)> = reward_elements(reader, state, script)
-        .into_iter()
-        .filter_map(|element| Some((element, element.field(reader, PLAYER)?.table()?)))
-        .collect();
-    let (own_element, local_player) = players.iter().find(|(_, player)| {
-        player.field(reader, PLAYER_IS_LOCAL) == Some(LuaValue::Boolean(true))
-    })?;
-    let element = local_player
-        .userdata_contents(reader, PLAYER_CHOSEN_OWNER)
-        .and_then(|owner| {
-            players.iter().find(|(_, player)| {
-                player.userdata_contents(reader, PLAYER_ID).as_ref() == Some(&owner)
-            })
+impl PickedRelicReward {
+    pub(crate) fn from_record(row: &LuaRecord<'_>) -> FieldResult<Self> {
+        Ok(Self {
+            item_type: row.get(FULL_NAME)?,
+            count: row.optional("QuantityMultiplier")?.unwrap_or(1),
         })
-        .map_or(own_element, |(element, _)| element);
+    }
+}
 
-    Some(PickedRelicReward {
-        item_type: element.text(reader, FULL_NAME)?,
-        count: reward_count(reader, *element),
-    })
+fn picked_reward(script: &mut ScreenScript<'_>) -> FieldResult<Option<PickedRelicReward>> {
+    let rows = reward_elements(script)?;
+    let players: Vec<_> = rows
+        .iter()
+        .filter_map(|row| Some((row, row.nested("mPlayerInfo").ok()?)))
+        .collect();
+
+    if !rows.is_empty() && players.is_empty() {
+        return Err("mPlayerInfo");
+    }
+
+    let mut local = None;
+    for (row, player) in &players {
+        if player.optional("IsLocal")? == Some(true) {
+            local = Some((row, player));
+            break;
+        }
+    }
+
+    let Some((own, player)) = local else {
+        script.pending();
+        return Ok(None);
+    };
+
+    let chosen = player.userdata("ChosenRewardOwner")?;
+    let mut reward = own;
+    for (row, player) in &players {
+        if player.userdata(ID)? == chosen {
+            reward = row;
+            break;
+        }
+    }
+
+    PickedRelicReward::from_record(reward).map(Some)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bundle::{ELEMENTS, QUANTITY, REWARD_SCRIPT};
-    use crate::lua::tests::{Heap, read_with};
+    use crate::ScreenScriptShape;
+    use crate::lua::tests::Heap;
+    use crate::shape::ELEMENTS;
 
     const FORMA: &str = "/Lotus/Types/Recipes/Components/FormaBlueprint";
     const VELOX: &str = "/Lotus/Types/Recipes/Weapons/VeloxPrimeBlueprint";
@@ -56,36 +75,42 @@ mod tests {
         heap.userdata(&data)
     }
 
-    fn pick(own_choice: u8, forma_count: Option<f32>) -> Option<PickedRelicReward> {
+    fn pick(
+        own_choice: Option<u8>,
+        forma_count: Option<f32>,
+    ) -> (Option<PickedRelicReward>, ScreenScriptShape) {
         let reader = Heap::with_scripts(|heap| {
             let players = [(1, true, VELOX, None), (2, false, FORMA, forma_count)];
             let elements: Vec<u64> = players
                 .into_iter()
                 .map(|(id, local, path, count)| {
                     let player_id = mongo_id(heap, id);
-                    let mut player = vec![
-                        heap.userdata_field(PLAYER_ID, player_id),
-                        heap.flag_field(PLAYER_IS_LOCAL, local),
-                    ];
+                    let mut player = vec![heap.userdata_field(ID, player_id)];
+
                     if local {
-                        let chosen = mongo_id(heap, own_choice);
-                        player.push(heap.userdata_field(PLAYER_CHOSEN_OWNER, chosen));
+                        player.push(heap.flag_field("IsLocal", true));
+                        if let Some(owner) = own_choice {
+                            let chosen = mongo_id(heap, owner);
+                            player.push(heap.userdata_field("ChosenRewardOwner", chosen));
+                        }
                     }
 
                     let player = heap.table(&player);
                     let mut element = vec![
-                        heap.table_field(PLAYER, player),
+                        heap.table_field("mPlayerInfo", player),
                         heap.text_field(FULL_NAME, path),
                     ];
-                    element.extend(count.map(|count| heap.number_field(QUANTITY, count)));
+                    element
+                        .extend(count.map(|count| heap.number_field("QuantityMultiplier", count)));
                     heap.table(&element)
                 })
                 .collect();
             let grid = heap.grid(ELEMENTS, &elements);
-            let rewards = heap.function_field(REWARD_SCRIPT, &[grid]);
+            let rewards = heap.function_field(RELIC_REWARDS.function, &[grid]);
             vec![heap.table(&[rewards])]
-        });
-        read_with(&reader, picked_relic_reward)
+        })
+        .screens();
+        reader.sample(&REWARD_PICK)
     }
 
     #[test]
@@ -96,8 +121,12 @@ mod tests {
                 count,
             })
         };
-        assert_eq!(pick(0, None), picked(VELOX, 1));
-        assert_eq!(pick(2, None), picked(FORMA, 1));
-        assert_eq!(pick(2, Some(2.0)), picked(FORMA, 2));
+        assert_eq!(pick(Some(0), None).0, picked(VELOX, 1));
+        assert_eq!(pick(Some(2), None).0, picked(FORMA, 1));
+        assert_eq!(pick(Some(2), Some(2.0)).0, picked(FORMA, 2));
+        assert_eq!(
+            pick(None, None),
+            (None, ScreenScriptShape::Changed("ChosenRewardOwner"))
+        );
     }
 }

@@ -1,19 +1,13 @@
-use wf_mem::MemoryReader;
+use crate::lua::record::FieldResult;
+use crate::shape::{FINGERPRINT, GameScreen, GameScreenId, ID, ScreenScript};
 
-use crate::lua::{LuaState, LuaTable};
-use crate::shape::ScreenScript;
-
+const CARD_CLIP: &str = "ClipName";
 const CHOICE: &str = "OmegaRerollChoice";
-const ITEM_ID: &str = "Id";
-const FINGERPRINT: &str = "Fingerprint";
-const STATION_SCRIPT: &str = "OnOmegaRerollCommitted";
-const CLIP: &str = "ClipName";
-const SHOWN_CLIP: &str = "Choice1";
-const OFFERED_CLIP: &str = "Choice2";
-pub const RIVEN_STATION_SCRIPT: ScreenScript = ScreenScript {
-    function: STATION_SCRIPT,
-    locals: &[],
-    global: Some(CHOICE),
+
+pub static RIVEN_STATION: GameScreen<StationRiven> = GameScreen {
+    id: GameScreenId::RivenStation,
+    function: "OnOmegaRerollCommitted",
+    decode: station,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,132 +17,85 @@ pub struct StationRiven {
     pub offered: Option<String>,
 }
 
-fn clip<R: MemoryReader + ?Sized>(reader: &R, cards: &[LuaTable], name: &str) -> Option<String> {
-    let card = cards
-        .iter()
-        .find(|card| card.text(reader, CLIP).as_deref() == Some(name))?;
-    card.text(reader, FINGERPRINT)
-}
+fn station(script: &mut ScreenScript<'_>) -> FieldResult<Option<StationRiven>> {
+    let mut missing = CARD_CLIP;
+    for local in script.locals() {
+        let mut shown = None;
+        let mut offered = None;
+        for card in local.records(script.reader) {
+            match card.get::<String>(CARD_CLIP).as_deref() {
+                Ok("Choice1") => shown = Some(card.get(FINGERPRINT)),
+                Ok("Choice2") => offered = Some(card.get(FINGERPRINT)),
+                _ => {}
+            }
+        }
 
-fn cards<R: MemoryReader + ?Sized>(
-    reader: &R,
-    state: &LuaState,
-    script: &mut Option<LuaTable>,
-) -> Option<(String, Option<String>)> {
-    state
-        .cached_script(reader, STATION_SCRIPT, script)?
-        .locals(reader)
-        .into_iter()
-        .find_map(|cards| {
-            let cards = cards.tables(reader);
-            Some((
-                clip(reader, &cards, SHOWN_CLIP)?,
-                clip(reader, &cards, OFFERED_CLIP),
-            ))
-        })
-}
-
-impl StationRiven {
-    pub fn read<R: MemoryReader + ?Sized>(
-        reader: &R,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-        shared: &mut Option<LuaTable>,
-    ) -> Option<Self> {
-        let (shown, offered) = cards(reader, state, script)?;
-        let choice = state
-            .cached_global_table(reader, CHOICE, shared)?
-            .field(reader, CHOICE)?
-            .table()?;
-        Some(Self {
-            item_id: choice.text(reader, ITEM_ID)?,
-            shown,
-            offered,
-        })
+        match shown {
+            Some(Ok(shown)) => {
+                let choice = script.shared(CHOICE)?;
+                return Ok(Some(StationRiven {
+                    item_id: choice.record(script.reader).get(ID)?,
+                    shown,
+                    offered: offered.transpose()?,
+                }));
+            }
+            Some(Err(name)) => missing = name,
+            None => {}
+        }
     }
+
+    Err(missing)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::FakeReader;
-    use crate::lua::tests::{Heap, read_with};
+    use crate::lua::tests::Heap;
 
-    fn read(
-        reader: &FakeReader,
-        state: &LuaState,
-        script: &mut Option<LuaTable>,
-    ) -> Option<StationRiven> {
-        StationRiven::read(reader, state, script, &mut None)
-    }
-
-    fn choice(heap: &mut Heap) {
-        let choice = [
-            heap.text_field(ITEM_ID, "67b8145f6fae460f420380bd"),
-            heap.text_field(FINGERPRINT, "{\"rerolls\":1}"),
-        ];
-        let choice = heap.table(&choice);
-        let choice = heap.table_field(CHOICE, choice);
-        heap.shared.push(choice);
-    }
-
-    fn station_script(heap: &mut Heap, cards: &[(&str, &str)]) -> u64 {
-        let cards: Vec<u64> = cards
-            .iter()
-            .map(|(clip, fingerprint)| {
-                let card = [
-                    heap.text_field(CLIP, clip),
-                    heap.text_field(FINGERPRINT, fingerprint),
-                ];
-                heap.table(&card)
-            })
-            .collect();
-        let cards = heap.list(&cards);
-        let other = heap.table(&[]);
-        let committed = heap.function_field(STATION_SCRIPT, &[other, cards]);
-        heap.table(&[committed])
-    }
-
-    fn station(cards: &[(&str, &str)]) -> FakeReader {
+    fn station(cards: &[(&str, &str)]) -> Option<StationRiven> {
         Heap::with_scripts(|heap| {
-            choice(heap);
-            vec![station_script(heap, cards)]
-        })
-    }
-
-    #[test]
-    fn cycled_riven_with_both_rolls() {
-        let reader = station(&[
-            ("Choice1", "{\"rerolls\":3}"),
-            ("Choice2", "{\"rerolls\":3,\"buffs\":[]}"),
-        ]);
-        assert_eq!(
-            read_with(&reader, read),
-            Some(StationRiven {
-                item_id: "67b8145f6fae460f420380bd".to_owned(),
-                shown: "{\"rerolls\":3}".to_owned(),
-                offered: Some("{\"rerolls\":3,\"buffs\":[]}".to_owned()),
-            })
-        );
-    }
-
-    #[test]
-    fn selected_riven_uncycled() {
-        let reader = station(&[("Choice1", "{\"rerolls\":2}")]);
-        let riven = read_with(&reader, read).unwrap();
-        assert_eq!(riven.shown, "{\"rerolls\":2}");
-        assert_eq!(riven.offered, None);
-    }
-
-    #[test]
-    fn closed_station_stale_choice() {
-        let reader = Heap::with_scripts(|heap| {
-            let choice = [heap.text_field(ITEM_ID, "67b8145f6fae460f420380bd")];
+            let choice = [heap.text_field(ID, "67b8145f6fae460f420380bd")];
             let choice = heap.table(&choice);
             let choice = heap.table_field(CHOICE, choice);
             heap.shared.push(choice);
-            vec![heap.table(&[])]
-        });
-        assert_eq!(read_with(&reader, read), None);
+
+            let cards: Vec<u64> = cards
+                .iter()
+                .map(|(clip, fingerprint)| {
+                    let mut card = vec![heap.text_field(CARD_CLIP, clip)];
+                    if !fingerprint.is_empty() {
+                        card.push(heap.text_field(FINGERPRINT, fingerprint));
+                    }
+
+                    heap.table(&card)
+                })
+                .collect();
+            let cards = heap.list(&cards);
+            let other = heap.table(&[]);
+            let committed = heap.function_field(RIVEN_STATION.function, &[other, cards]);
+            vec![heap.table(&[committed])]
+        })
+        .screens()
+        .read(&RIVEN_STATION)
+    }
+
+    #[test]
+    fn shown_and_offered_rolls() {
+        let uncycled = StationRiven {
+            item_id: "67b8145f6fae460f420380bd".to_owned(),
+            shown: "{\"rerolls\":3}".to_owned(),
+            offered: None,
+        };
+        let shown = ("Choice1", "{\"rerolls\":3}");
+        let offered = ("Choice2", "{\"rerolls\":3,\"buffs\":[]}");
+        assert_eq!(station(&[shown]), Some(uncycled.clone()));
+        assert_eq!(
+            station(&[shown, offered]),
+            Some(StationRiven {
+                offered: Some(offered.1.to_owned()),
+                ..uncycled
+            })
+        );
+        assert_eq!(station(&[shown, ("Choice2", "")]), None);
     }
 }

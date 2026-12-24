@@ -22,34 +22,19 @@ pub fn riven_item_type(item_path: &str) -> Option<String> {
     Some(item_path.replacen("/Lotus/StoreItems/", "/Lotus/", 1))
 }
 
-fn station_read(state: &Arc<AppState>) -> Option<wf_scan::StationRiven> {
-    lua_read(state, |reader, lua| {
-        wf_scan::StationRiven::read(
-            reader,
-            lua,
-            &mut lock(&state.overlays.station_script),
-            &mut lock(&state.overlays.station_shared),
-        )
-    })
-}
-
-fn dialog_read(state: &Arc<AppState>) -> Option<wf_scan::DialogRiven> {
-    lua_read(state, |reader, lua| {
-        wf_scan::DialogRiven::read(reader, lua, &mut lock(&state.overlays.dialog_script))
-    })
-}
-
-fn cycled_roll(state: &Arc<AppState>, row: &RivenRow) -> Option<RivenRow> {
-    let station = station_read(state)?;
+fn cycled_roll(state: &AppState, row: &RivenRow) -> Option<RivenRow> {
+    let station = lua_read(state, &wf_scan::RIVEN_STATION)?;
     if station.item_id != row.item_id {
         return None;
     }
+
     let offered = station.offered.as_deref()?;
     let mut core = lock(&state.core);
     let cycled = core.riven_cycled(row, &station.shown, offered)?;
     if cycled.rerolls <= row.rerolls {
         return None;
     }
+
     core.apply_reroll(&station.item_id, &station.shown, offered);
     Some(cycled)
 }
@@ -147,7 +132,11 @@ fn settle_choice<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, kept: &s
 
 async fn station_selection(state: &Arc<AppState>) -> Option<(wf_scan::StationRiven, RivenRow)> {
     let reading = Arc::clone(state);
-    let station = blocking("read reroll station", move || station_read(&reading)).await??;
+    let station = blocking("read reroll station", move || {
+        lua_read(&reading, &wf_scan::RIVEN_STATION)
+    })
+    .await??;
+
     let row = lock(&state.core).riven_at_station(
         &station.item_id,
         &station.shown,
@@ -166,6 +155,7 @@ async fn station_selection(state: &Arc<AppState>) -> Option<(wf_scan::StationRiv
             "Riven at the station grades into no roll"
         );
     }
+
     Some((station, row?))
 }
 
@@ -176,15 +166,22 @@ fn riven_scans(state: &Arc<AppState>) -> bool {
 async fn linked_dialog(state: &Arc<AppState>, generation: u64) -> Option<wf_scan::DialogRiven> {
     for _ in 0..DIALOG_TICKS {
         let reading = Arc::clone(state);
-        let found = blocking("read the riven dialog", move || dialog_read(&reading)).await?;
+        let found = blocking("read the riven dialog", move || {
+            lua_read(&reading, &wf_scan::RIVEN_DIALOG)
+        })
+        .await?;
+
         if !lock(&state.overlays.screens).chat_link_pending(generation) {
             return None;
         }
+
         if found.is_some() {
             return found;
         }
+
         tokio::time::sleep(DIALOG_TICK).await;
     }
+
     None
 }
 

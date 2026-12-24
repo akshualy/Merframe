@@ -3,20 +3,17 @@ use std::time::Duration;
 
 use chrono::Utc;
 use tauri::{AppHandle, Runtime};
-use tokio::sync::watch;
 use tracing::{debug, warn};
-use wf_core::{ScannedTrade, ScannedTradeItem};
-use wf_mem::MemoryReader;
-use wf_scan::{LuaState, TradeScreen};
+use wf_core::{CoreEvent, ScannedTrade, ScannedTradeItem};
+use wf_scan::{TradeContents, TradeScreen};
 
-use super::{core_events, opened, still_open, ticks};
-use crate::runtime::attach::{Attached, attach_or_warn, read_screen};
+use super::{ScreenWatch, core_events, dispatch, ticks, watch_openings};
 use crate::state::AppState;
 
 const TRADE_TICK: Duration = Duration::from_millis(50);
 const TRADE_WATCH_LIFETIME: Duration = Duration::from_secs(600);
 
-fn scanned_trade(screen: TradeScreen) -> ScannedTrade {
+fn scanned_trade(trade: TradeContents) -> ScannedTrade {
     let items = |slots: Vec<wf_scan::TradeSlot>| {
         slots
             .into_iter()
@@ -29,58 +26,58 @@ fn scanned_trade(screen: TradeScreen) -> ScannedTrade {
             .collect()
     };
     ScannedTrade {
-        partner: screen.partner,
-        offered: items(screen.offered),
-        received: items(screen.received),
+        partner: trade.partner,
+        offered: items(trade.offered),
+        received: items(trade.received),
     }
 }
 
 pub(crate) async fn trade_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) {
-    let mut open = state.open_screens.trade.subscribe();
-    while opened(&mut open).await {
-        watch_trade(&app, &state, &mut open).await;
-    }
+    watch_openings(
+        &app,
+        &state,
+        &state.open_screens.trade,
+        "Trade screen not watched, the trade is not recorded",
+        &wf_scan::TRADE_SCREEN,
+        watch_trade,
+    )
+    .await;
 }
 
-async fn completed_trade(
-    reader: &Arc<dyn MemoryReader>,
-    lua: LuaState,
-    open: &mut watch::Receiver<bool>,
+async fn completed_trade<R: Runtime>(
+    mut screen: ScreenWatch<'_, R, TradeScreen>,
+    unreadable: &mut bool,
 ) -> Option<ScannedTrade> {
     let mut tick = ticks(TRADE_TICK);
-    let mut script = None;
-    while still_open(open, &mut tick).await {
-        let trade = read_screen(
-            "read trade screen",
-            reader,
-            lua,
-            &mut script,
-            TradeScreen::read,
-        )
-        .await
-        .flatten();
-        if let Some(trade) = trade.filter(|trade| trade.completed) {
-            debug!(?trade, "Trade screen read");
-            return Some(scanned_trade(trade));
+    while screen.next_tick(&mut tick).await {
+        let Some(trade) = screen.read().await.filter(|trade| trade.completed) else {
+            continue;
+        };
+
+        if let Some(contents) = trade.contents {
+            debug!(?contents, "Trade screen read");
+            return Some(scanned_trade(contents));
         }
+
+        *unreadable = true;
     }
+
     None
 }
 
-async fn watch_trade<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &Arc<AppState>,
-    open: &mut watch::Receiver<bool>,
-) {
-    let Some(Attached { reader, lua }) =
-        attach_or_warn(state, "Trade screen not watched, the trade is not recorded").await
-    else {
-        return;
-    };
+async fn watch_trade<R: Runtime>(screen: ScreenWatch<'_, R, TradeScreen>) {
+    let app = screen.app;
+    let state = screen.state;
 
-    let completed = completed_trade(&reader, lua, open);
+    let mut unreadable = false;
+    let completed = completed_trade(screen, &mut unreadable);
     let screen = match tokio::time::timeout(TRADE_WATCH_LIFETIME, completed).await {
         Ok(Some(screen)) => screen,
+        _ if unreadable => {
+            warn!("Completed trade could not be read, not recorded");
+            dispatch(app, state, vec![CoreEvent::TradeNotRecorded]).await;
+            return;
+        }
         Ok(None) => {
             debug!("Trade screen closed without a completed trade");
             return;
