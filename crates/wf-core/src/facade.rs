@@ -10,7 +10,7 @@ use wf_log::Event as LogEvent;
 use wf_market::{RivenData, WeaponAuctions};
 use wf_worldstate::{ArbitrationForecast, ArbitrationTiers, WorldState};
 
-use crate::account::{Account, WorldOfferOwnership};
+use crate::account::{Account, WorldOfferOwnership, change_stack};
 use crate::arbitration_runs::{
     ArbitrationRun, ArbitrationRunRecorder, ArbitrationRunReward, ArbitrationRunSource,
     ArbitrationRunUpdate, MissionEndReward, VITUS_ESSENCE,
@@ -46,7 +46,7 @@ use crate::sale_safety::{SaleSafetyCheck, SaleSafetyRule};
 use crate::stats::{self, DailyCount, DeltaRow, OpeningRow, StatsItemHistory, StatsSummary};
 use crate::store::{Snapshot, StatPoint, Store, TimeRange};
 use crate::syndicates::{self, SyndicatesTab};
-use crate::trade::{Trade, player_name};
+use crate::trade::{Trade, apply_trade_to_inventory, player_name};
 use crate::view::View;
 
 const CHIPS: &str = "/Lotus/Types/Gameplay/TauFornax/Resources/TauFornaxResourceChips";
@@ -541,6 +541,10 @@ impl Core {
             trade: Trade::from_screen(screen, &self.catalog, &self.items),
         }];
         self.record(&events, now)?;
+
+        self.change_inventory(|inventory, items| {
+            apply_trade_to_inventory(inventory, items, screen, now);
+        });
         Ok(events)
     }
 
@@ -612,15 +616,21 @@ impl Core {
             return;
         };
 
+        self.change_inventory(|inventory, items| {
+            change_stack(inventory, items, &pick.item_type, i64::from(pick.count));
+            if let Some(relic_type) = relic_type {
+                inventory.change_count(&relic_type, -1);
+            }
+        });
+    }
+
+    fn change_inventory(&mut self, change: impl FnOnce(&mut Inventory, &ItemTable)) {
         let Some(account) = self.account.take() else {
             return;
         };
 
         let mut inventory = account.inventory;
-        inventory.add_relic_reward(&pick.item_type, i64::from(pick.count));
-        if let Some(relic_type) = relic_type {
-            inventory.spend_relic(&relic_type);
-        }
+        change(&mut inventory, &self.items);
         self.adopt_inventory(inventory);
     }
 
@@ -1535,6 +1545,67 @@ mod tests {
         assert_eq!(events.len(), 1);
 
         assert!(core.relic_openings(TimeRange::all()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn trade_moves_items_before_the_next_sync() {
+        const RELIC: &str = "/Lotus/Types/Game/Projections/T1VoidProjectionSevagothPrimeDBronze";
+        const SYSTEMS: &str = "/Lotus/Types/Recipes/WarframeRecipes/TrinityPrimeSystemsBlueprint";
+        const ARCANE: &str = "/Lotus/Upgrades/CosmeticEnhancers/Utility/TestArcane";
+        const REDIRECTION: &str = "/Lotus/Upgrades/Mods/Warframe/AvatarShieldMaxMod";
+        let slot = |item_type: Option<&str>, count| ScannedTradeItem {
+            name: String::new(),
+            item_type: item_type.map(str::to_owned),
+            count,
+            fingerprint: None,
+        };
+        let ranked = ScannedTradeItem {
+            fingerprint: Some(String::from("{\"lvl\":5}")),
+            ..slot(Some(ARCANE), 1)
+        };
+        let mut core = ingested();
+        let before = core.inventory().unwrap().clone();
+
+        core.handle_trade_screen(
+            &ScannedTrade {
+                partner: None,
+                offered: vec![
+                    slot(Some(RELIC), 1),
+                    slot(None, 40),
+                    ScannedTradeItem {
+                        fingerprint: Some(String::from("{\"lvl\":10}")),
+                        ..slot(Some(REDIRECTION), 1)
+                    },
+                ],
+                received: vec![
+                    slot(Some(SYSTEMS), 1),
+                    slot(Some(SYSTEMS), 1),
+                    ranked.clone(),
+                    ranked,
+                ],
+            },
+            at(2_000_000),
+        )
+        .unwrap();
+
+        let after = core.inventory().unwrap();
+        assert_eq!(after.counted(RELIC), before.counted(RELIC) - 1);
+        assert_eq!(after.counted(SYSTEMS), before.counted(SYSTEMS) + 2);
+        assert!(
+            after
+                .upgrades
+                .iter()
+                .all(|upgrade| upgrade.item_type != REDIRECTION)
+        );
+        assert_eq!(after.premium_credits, before.premium_credits - 40);
+        assert_eq!(after.trades_remaining, before.trades_remaining - 1);
+
+        let [.., first, second] = after.upgrades.as_slice() else {
+            panic!("two ranked arcanes, got {:?}", after.upgrades);
+        };
+
+        assert_eq!([&first.item_type, &second.item_type], [ARCANE, ARCANE]);
+        assert_ne!(first.item_id, second.item_id);
     }
 
     #[test]

@@ -2,11 +2,11 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 use wf_data::Item;
-use wf_inventory::Inventory;
+use wf_inventory::{CountedItem, Inventory};
 
 use crate::catalog::{Catalog, Stock, own_blueprint};
 use crate::foundry::FoundryStock;
-use crate::identity::ItemTable;
+use crate::identity::{ItemKind, ItemTable};
 use crate::inventory_view::{ItemStatus, held_part_counts};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -136,6 +136,28 @@ impl Account {
     }
 }
 
+pub(crate) fn change_stack(
+    inventory: &mut Inventory,
+    items: &ItemTable,
+    item_type: &str,
+    change: i64,
+) {
+    if inventory.change_count(item_type, change) || change < 0 {
+        return;
+    }
+
+    let list = match items.resolve(item_type).kind {
+        _ if item_type.ends_with("Blueprint") => &mut inventory.recipes,
+        ItemKind::Upgrade { .. } | ItemKind::Riven => &mut inventory.raw_upgrades,
+        _ => &mut inventory.misc_items,
+    };
+    list.push(CountedItem {
+        item_type: item_type.to_owned(),
+        item_count: change,
+        sockets: None,
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,6 +247,38 @@ mod tests {
                 }));
             }),
             WorldOfferOwnership::InFoundry
+        );
+    }
+
+    #[test]
+    fn new_item_joins_its_list() {
+        const PET_MOD: &str = "/Lotus/Types/Friendly/Pets/CreaturePets/CreaturePrecepts/InfestedKavatViralQuillsPrecept";
+        const VEILED: &str = "/Lotus/Upgrades/Mods/Randomized/LotusArchgunRandomModRare";
+        const BARREL: &str = "/Lotus/Types/Recipes/Weapons/WeaponParts/AmbassadorBarrelBlueprint";
+        const NEW_PRIME_PART: &str = "/Lotus/Types/Recipes/Weapons/WeaponParts/TestPrimeBarrel";
+        let items = ItemTable::build(&fixtures::upgrade_catalog());
+        let mut inventory = fixtures::inventory();
+        inventory.raw_upgrades.clear();
+        inventory.recipes.clear();
+        inventory.misc_items.clear();
+
+        for item_type in [PET_MOD, VEILED, BARREL, NEW_PRIME_PART, NEW_PRIME_PART] {
+            change_stack(&mut inventory, &items, item_type, 1);
+        }
+
+        let held = |list: &[CountedItem]| -> Vec<(String, i64)> {
+            list.iter()
+                .map(|stack| (stack.item_type.clone(), stack.item_count))
+                .collect()
+        };
+        assert_eq!(
+            held(&inventory.raw_upgrades),
+            [(PET_MOD.to_owned(), 1), (VEILED.to_owned(), 1)]
+        );
+        assert_eq!(held(&inventory.recipes), [(BARREL.to_owned(), 1)]);
+        assert_eq!(
+            held(&inventory.misc_items),
+            [(NEW_PRIME_PART.to_owned(), 2)]
         );
     }
 }
