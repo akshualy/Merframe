@@ -38,7 +38,7 @@ use crate::prices::PriceSource;
 use crate::relic_planner::{self, MissingPart, RelicPlan, RelicSource, RewardScreen};
 use crate::reset_checklist::{
     self, MISSION_WON_SETTING, ResetChecklistContext, ResetChecklistManualRowId,
-    ResetChecklistStored, ResetChecklistTab, ResetChecklistWorld,
+    ResetChecklistStored, ResetChecklistTab, ResetChecklistWorld, ScannedVendorOffer,
 };
 use crate::resources::{self, ResourceQuery, ResourcesTab};
 use crate::rivens::{Grader, RivenRow, RivensTab};
@@ -278,7 +278,6 @@ impl Core {
                 let cached = Inventory::parse(&cached)?;
                 let deltas = delta::compute(&cached, &inventory);
                 self.store.record_deltas(previous.id, id, &deltas)?;
-                reset_checklist::record_kuva_bought(&self.store, &cached, &inventory, now)?;
                 changes = deltas.len();
                 self.synced_vitus = synced_vitus(&deltas);
             }
@@ -750,6 +749,14 @@ impl Core {
         now: DateTime<Utc>,
     ) -> Result<()> {
         reset_checklist::set_checked(&self.store, id, checked, now)
+    }
+
+    pub fn remember_vendor_offers(
+        &self,
+        scanned: Vec<ScannedVendorOffer>,
+        now: DateTime<Utc>,
+    ) -> Result<bool> {
+        reset_checklist::remember_vendor_offers(&self.store, scanned, now)
     }
 
     pub fn relic_planner_tab(
@@ -1355,26 +1362,22 @@ mod tests {
     }
 
     #[test]
-    fn kuva_bought_recorded_on_sync() {
-        let mut core = core();
+    fn kuva_counted_once_the_shop_was_opened() {
+        let core = ingested();
         let now = at(1_788_800_000_000);
-        core.ingest_inventory(fixtures::INVENTORY, now).unwrap();
-        let bought = synced("6a9eeb1f000000000000c002")
-            .replacen(
-                r#""NumPurchased":2,"ItemId":"6a9a2f60000000000000f201""#,
-                r#""NumPurchased":5,"ItemId":"6a9a2f60000000000000f201""#,
-                1,
-            )
-            .replacen(
-                r#""MiscItems":["#,
-                r#""MiscItems":[{"ItemCount":30000,"ItemType":"/Lotus/Types/Items/MiscItems/Kuva"},"#,
-                1,
-            );
+        let kuva_bought = || core.reset_checklist_tab(now).unwrap().unwrap().kuva.bought;
+        let before = kuva_bought();
 
-        core.ingest_inventory(&bought, now).unwrap();
+        core.remember_vendor_offers(
+            vec![ScannedVendorOffer {
+                offer_id: "6a9a2f60000000000000f201".to_owned(),
+                description: "/Lotus/Language/Items/KuvaDesc".to_owned(),
+            }],
+            now,
+        )
+        .unwrap();
 
-        let kuva = core.reset_checklist_tab(now).unwrap().unwrap().kuva;
-        assert_eq!(kuva.estimated, 30_000);
+        assert_eq!(kuva_bought(), before + 20_000);
     }
 
     #[test]

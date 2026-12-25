@@ -1,19 +1,18 @@
 mod cadence;
 mod context;
 mod definitions;
-mod kuva_purchases;
 mod nightwave;
 mod standing;
 mod syndicate_missions;
 mod trackers;
 mod unlocks;
+mod vendor_shop;
 mod vendors;
 
 use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use wf_inventory::Inventory;
 use wf_worldstate::ResetWindow;
 
 use cadence::ResetCadence;
@@ -23,14 +22,12 @@ pub(crate) use context::fixtures;
 pub(crate) use context::{ResetChecklistContext, ResetChecklistStored, ResetChecklistWorld};
 use definitions::{RESET_CHECKLIST_ROWS, ResetChecklistRowDefinition};
 pub use definitions::{ResetChecklistManualRowId, ResetChecklistRowId};
-pub(crate) use kuva_purchases::VendorKuvaBought;
 pub(crate) use standing::DailyStanding;
 pub use trackers::ResetChecklistProgress;
 use trackers::Tracker;
-pub use vendors::{
-    ArchonShardColour, KuvaWeeklySummary, ResetChecklistVendor, VendorKuvaCertainty,
-    VendorWeeklyOffer,
-};
+pub use vendor_shop::ScannedVendorOffer;
+pub(crate) use vendor_shop::remember_vendor_offers;
+pub use vendors::{ArchonShardColour, KuvaWeeklySummary, ResetChecklistVendor, VendorWeeklyOffer};
 
 use crate::error::Result;
 use crate::store::Store;
@@ -161,25 +158,9 @@ impl ResetChecklistStored {
         Ok(Self {
             last_mission_won: store.setting(MISSION_WON_SETTING)?,
             checked: checked_manual_rows(store, now)?,
-            kuva_bought: store.reset_checklist_kuva_purchases(week_start(now))?,
+            vendor_offers: vendor_shop::known_vendor_offers(store, now)?,
         })
     }
-}
-
-pub(crate) fn record_kuva_bought(
-    store: &Store,
-    previous: &Inventory,
-    next: &Inventory,
-    now: DateTime<Utc>,
-) -> Result<()> {
-    store.add_reset_checklist_kuva_purchases(
-        week_start(now),
-        &kuva_purchases::kuva_bought_between(previous, next, now),
-    )
-}
-
-fn week_start(now: DateTime<Utc>) -> DateTime<Utc> {
-    ResetCadence::Weekly.window(now).activation
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ use wf_core::Ducatering;
 use wf_log::{DialogButtons, Event as LogEvent};
 use wf_scan::{
     DUCAT_KIOSK, GameScreen, GameScreenId, PORTAU_MATCH, RELIC_REWARDS, RELIC_SELECT, RIVEN_DIALOG,
-    RIVEN_STATION, TRADE_SCREEN,
+    RIVEN_STATION, TRADE_SCREEN, VENDOR_SHOP,
 };
 use wf_worldstate::RelicTier;
 
@@ -74,17 +74,14 @@ pub fn on_log_event<R: Runtime>(
         LogEvent::ConfirmDialog {
             buttons: DialogButtons::YesNo,
         } if lock(screens).cycling.is_open() => arm_station_answer(state, at),
-        LogEvent::TradeScreen { visible: true } => {
-            open_screen(app, state, &open.trade, &TRADE_SCREEN);
+        LogEvent::TradeScreen { visible } => {
+            set_screen_open(app, state, &open.trade, &TRADE_SCREEN, *visible);
         }
-        LogEvent::TradeScreen { visible: false } => {
-            close_screen(state, &open.trade, GameScreenId::Trade);
+        LogEvent::DucatKiosk { visible } => {
+            set_screen_open(app, state, &open.kiosk, &DUCAT_KIOSK, *visible);
         }
-        LogEvent::DucatKiosk { visible: true } => {
-            open_screen(app, state, &open.kiosk, &DUCAT_KIOSK);
-        }
-        LogEvent::DucatKiosk { visible: false } => {
-            close_screen(state, &open.kiosk, GameScreenId::DucatKiosk);
+        LogEvent::VendorShop { visible } => {
+            set_screen_open(app, state, &open.vendor_shop, &VENDOR_SHOP, *visible);
         }
         LogEvent::PortauMatch { visible: true } => {
             preload(app, state, Kind::Portau);
@@ -127,6 +124,20 @@ fn open_screen<R: Runtime, T: 'static>(
 ) {
     check_screen_script(app, state, screen);
     opened(open);
+}
+
+fn set_screen_open<R: Runtime, T: 'static>(
+    app: &AppHandle<R>,
+    state: &Arc<AppState>,
+    open: &watch::Sender<Option<Instant>>,
+    screen: &'static GameScreen<T>,
+    visible: bool,
+) {
+    if visible {
+        open_screen(app, state, open, screen);
+    } else {
+        close_screen(state, open, screen.id);
+    }
 }
 
 fn close_screen(state: &AppState, open: &watch::Sender<Option<Instant>>, screen: GameScreenId) {

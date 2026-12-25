@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 use wf_inventory::Inventory;
@@ -11,6 +11,7 @@ use crate::catalog::Catalog;
 use crate::identity::ItemTable;
 use crate::reset_checklist::cadence::ResetCadence;
 use crate::reset_checklist::definitions::ResetChecklistManualRowId;
+use crate::reset_checklist::vendor_shop::VendorOfferItems;
 
 pub(crate) struct ResetChecklistWorld {
     pub(crate) sortie: Option<Sortie>,
@@ -57,7 +58,7 @@ pub(crate) fn left_today(synced_today: bool, left: u32, cap: u32) -> u32 {
 pub(crate) struct ResetChecklistStored {
     pub(crate) last_mission_won: Option<DateTime<Utc>>,
     pub(crate) checked: HashSet<ResetChecklistManualRowId>,
-    pub(crate) kuva_bought: HashMap<String, u32>,
+    pub(crate) vendor_offers: VendorOfferItems,
 }
 
 pub(crate) struct ResetChecklistContext<'a> {

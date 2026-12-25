@@ -43,6 +43,9 @@ pub enum Event {
         visible: bool,
     },
     DucatSale,
+    VendorShop {
+        visible: bool,
+    },
     PortauMatch {
         visible: bool,
     },
@@ -155,6 +158,7 @@ impl Event {
             Self::TradeScreen { .. } => "TradeScreen",
             Self::DucatKiosk { .. } => "DucatKiosk",
             Self::DucatSale => "DucatSale",
+            Self::VendorShop { .. } => "VendorShop",
             Self::PortauMatch { .. } => "PortauMatch",
             Self::PortauMove => "PortauMove",
             Self::ConfirmDialog { .. } => "ConfirmDialog",
@@ -379,6 +383,17 @@ fn purchase_dialog(message: &str) -> Option<Event> {
     None
 }
 
+fn hud_visible(message: &str, script: &str) -> Option<bool> {
+    match message
+        .strip_prefix(script)?
+        .strip_prefix(": DBG: HudVis ")?
+    {
+        "0" => Some(false),
+        "1" => Some(true),
+        _ => None,
+    }
+}
+
 pub fn classify(line: &LogLine) -> Option<Event> {
     let message = line.message.as_str();
 
@@ -405,10 +420,8 @@ pub fn classify(line: &LogLine) -> Option<Event> {
     if message.ends_with("OmegaRerollSelection.lua: Diorama setup") {
         return Some(Event::RivenRerollScreenLoaded);
     }
-    match message.strip_prefix("Trade.lua: DBG: HudVis ") {
-        Some("0") => return Some(Event::TradeScreen { visible: false }),
-        Some("1") => return Some(Event::TradeScreen { visible: true }),
-        _ => {}
+    if let Some(visible) = hud_visible(message, "Trade.lua") {
+        return Some(Event::TradeScreen { visible });
     }
     if message == "InventoryTest.lua: InventoryTest - CurrMode: Selling Prime Parts" {
         return Some(Event::DucatKiosk { visible: true });
@@ -418,6 +431,9 @@ pub fn classify(line: &LogLine) -> Option<Event> {
     }
     if message == "InventoryTest.lua: DBG: HudVis 0" {
         return Some(Event::DucatKiosk { visible: false });
+    }
+    if let Some(visible) = hud_visible(message, "GenericVendor.lua") {
+        return Some(Event::VendorShop { visible });
     }
     if let Some(event) = portau_match(message) {
         return Some(event);
@@ -644,6 +660,16 @@ mod tests {
             )),
             None
         );
+    }
+
+    #[test]
+    fn vendor_shop_visibility() {
+        for (value, visible) in [(0, false), (1, true)] {
+            assert_eq!(
+                classify(&line(&format!("GenericVendor.lua: DBG: HudVis {value}"))),
+                Some(Event::VendorShop { visible })
+            );
+        }
     }
 
     #[test]

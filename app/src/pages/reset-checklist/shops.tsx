@@ -17,19 +17,16 @@ function VendorWeeklyOfferLine({ offer }: { offer: VendorWeeklyOffer }) {
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="flex min-w-0 items-center gap-1.5">
-        {offer.kind === "kuva" ? (
-          <>
-            {num(offer.amount)} Kuva
-            {offer.certainty === "estimated" && (
-              <Hint as="span">estimated</Hint>
-            )}
-          </>
-        ) : (
+        {offer.kind === "archon_shard" ? (
           <>
             <ItemImage imageName={offer.image_name} size={20} />
             <span className="truncate">
               {capitalize(offer.colour)} Archon Shard
             </span>
+          </>
+        ) : (
+          <>
+            {num(offer.amount)} {capitalize(offer.kind)}
           </>
         )}
       </span>
@@ -53,9 +50,11 @@ function ResetChecklistVendorTile({
   vendor: ResetChecklistVendor;
   showLocked: boolean;
 }) {
-  const offer = vendor.weekly_offer;
-  const offerHidden =
-    vendor.locked || (offer?.kind === "kuva" && offer.locked && !showLocked);
+  const offers = vendor.locked
+    ? []
+    : vendor.weekly_offers.filter(
+        (offer) => showLocked || !(offer.kind === "kuva" && offer.locked),
+      );
   const status = vendor.locked
     ? "Locked"
     : `${counted(vendor.offers_bought, "offer")} bought`;
@@ -68,7 +67,9 @@ function ResetChecklistVendorTile({
         {vendor.name}
       </span>
       <Hint as="span">{[vendor.place, status].filter(Boolean).join(", ")}</Hint>
-      {offer && !offerHidden && <VendorWeeklyOfferLine offer={offer} />}
+      {offers.map((offer) => (
+        <VendorWeeklyOfferLine key={offer.kind} offer={offer} />
+      ))}
     </ResetChecklistTile>
   );
 }
@@ -89,14 +90,13 @@ export function ResetChecklistVendorPurchases({
   return (
     <Section
       title="Shops"
-      description={`${num(kuva.confirmed + kuva.estimated)}/${num(kuva.available)} Kuva bought (${num(kuva.confirmed)} confirmed, ${num(kuva.estimated)} estimated).`}
+      description={`${num(kuva.bought)}/${num(kuva.available)} Kuva bought.`}
       action={<ResetChecklistCountdown window={reset} now={now} />}
     >
       <Hint className="mb-3">
-        &quot;Confirmed&quot; means Kuva from vendors that sell nothing else
-        that has a weekly limit. &quot;Estimated&quot; means Kuva from all other
-        vendors, where we try to match purchases by Kuva increasing between
-        inventory syncs. This can only be tracked while Merframe is running.
+        If you've bought from a shop while Merframe was closed and it isn't
+        tracked yet, you can visit that shop again to have Merframe refresh
+        itself. No purchase needed.
       </Hint>
       <ResetChecklistTileGrid>
         {vendors

@@ -65,6 +65,10 @@ impl SyndicateRank {
         tag: "NightcapJournalSyndicate",
         rank: 3,
     };
+    pub(crate) const FORNAX_ALLIANCE_5: Self = Self {
+        tag: "TauFornaxSyndicate",
+        rank: 5,
+    };
 
     fn reached(self, inventory: &Inventory) -> bool {
         inventory

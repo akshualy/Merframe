@@ -17,6 +17,7 @@ mod portau;
 mod process;
 mod rewards;
 mod trade;
+mod vendor_shop;
 
 pub use inventory::acquire;
 pub(crate) use inventory::capture;
@@ -27,6 +28,7 @@ pub(super) use portau::portau_task;
 pub(super) use process::process_task;
 pub(crate) use rewards::{scan_rewards, watch_relic_picker};
 pub(super) use trade::trade_task;
+pub(super) use vendor_shop::vendor_shop_task;
 
 async fn core_events<R, F>(
     app: &AppHandle<R>,
