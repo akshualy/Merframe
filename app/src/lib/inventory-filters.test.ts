@@ -42,6 +42,9 @@ const filters: TabFilters = {
   preferHighest: true,
   yesNo: {},
   minPlat: null,
+  maxPlat: null,
+  minDucats: null,
+  maxDucats: null,
   refinement: null,
 };
 
@@ -100,7 +103,7 @@ function set(name: string, owned: number, total: number): InventoryEntry {
       status: { built: false, mastered: false },
       prices: { sell: null, buy: null },
       liquidation_value: null,
-      ducats: 0,
+      ducats: null,
       components: [],
       sale: null,
       listable_value: null,
@@ -296,8 +299,27 @@ describe("keeps", () => {
     const unordered = { ...filters, yesNo: { orderPlaced: "no" as const } };
     expect(keeps(barrel, unordered, flags)).toBe(false);
     expect(keeps(serration, unordered, flags)).toBe(true);
-    expect(keeps(barrel, { ...filters, minPlat: 5 }, flags)).toBe(true);
-    expect(keeps(barrel, { ...filters, minPlat: 10 }, flags)).toBe(false);
+  });
+
+  it("bounds are inclusive on the price the card shows", () => {
+    const barrel = part("Braton Prime Barrel", { plat: 9.6, ducats: 45 });
+    const kept = (bounds: Partial<TabFilters>) =>
+      keeps(barrel, { ...filters, ...bounds }, flags);
+
+    expect(kept({ minPlat: 10, maxPlat: 10 })).toBe(true);
+    expect(kept({ minPlat: 11 })).toBe(false);
+    expect(kept({ maxPlat: 9 })).toBe(false);
+    expect(kept({ minDucats: 45, maxDucats: 45 })).toBe(true);
+    expect(kept({ minPlat: 10, maxDucats: 44 })).toBe(false);
+  });
+
+  it("a bound drops items without a price or Ducats", () => {
+    const unpriced = part("Forma Blueprint");
+    const noDucats = set("Braton Set", 1, 2);
+
+    expect(keeps(unpriced, filters, flags)).toBe(true);
+    expect(keeps(unpriced, { ...filters, maxPlat: 10 }, flags)).toBe(false);
+    expect(keeps(noDucats, { ...filters, maxDucats: 50 }, flags)).toBe(false);
   });
 
   it("filters crafted parts and full sets", () => {

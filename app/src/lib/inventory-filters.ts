@@ -1,4 +1,10 @@
-import { collator, matchesText, passesYesNo, type YesNo } from "@/lib/filters";
+import {
+  collator,
+  matchesText,
+  passesYesNo,
+  withinRange,
+  type YesNo,
+} from "@/lib/filters";
 import {
   completion,
   crafted,
@@ -132,6 +138,18 @@ export function yesNoFiltersFor(tab: InventoryTabKey): YesNoGroup[] {
   return YES_NO_FILTERS.filter((group) => group.tabs.includes(tab));
 }
 
+export function hasDucatFilter(tab: InventoryTabKey): boolean {
+  return SET_TABS.includes(tab);
+}
+
+const PART_DUCATS: readonly number[] = [15, 25, 45, 65, 100];
+
+export function ducatChoicesFor(
+  tab: InventoryTabKey,
+): readonly number[] | undefined {
+  return tab === "parts" ? PART_DUCATS : undefined;
+}
+
 const REFINEMENT_TABS: readonly InventoryTabKey[] = ["relics"];
 const REFINEMENT_ORDER: readonly string[] = REFINEMENTS;
 
@@ -148,17 +166,34 @@ export interface TabFilters {
   preferHighest: boolean;
   yesNo: YesNoFilters;
   minPlat: number | null;
+  maxPlat: number | null;
+  minDucats: number | null;
+  maxDucats: number | null;
   refinement: string | null;
 }
 
+const CLEARED_VALUES = {
+  minPlat: null,
+  maxPlat: null,
+  minDucats: null,
+  maxDucats: null,
+  refinement: null,
+} satisfies Partial<TabFilters>;
+
+export const CLEARED_FILTERS = { ...CLEARED_VALUES, yesNo: {} };
+
 const DEFAULT_FILTERS: TabFilters = {
+  ...CLEARED_FILTERS,
   search: "",
   ordering: "name",
   preferHighest: true,
-  yesNo: {},
-  minPlat: null,
-  refinement: null,
 };
+
+export function activeFilterCount(filters: TabFilters): number {
+  const keys = Object.keys(CLEARED_VALUES) as (keyof typeof CLEARED_VALUES)[];
+  const active = keys.filter((key) => filters[key] !== null);
+  return Object.keys(filters.yesNo).length + active.length;
+}
 
 const UNPRICED_PLAT = 0.0001;
 
@@ -237,6 +272,11 @@ function matchesSearch(entry: InventoryEntry, search: string): boolean {
   );
 }
 
+function shownPlat(entry: InventoryEntry): number | null {
+  const plat = sellPlat(entry);
+  return plat === null ? null : Math.round(plat);
+}
+
 export function keeps(
   entry: InventoryEntry,
   filters: TabFilters,
@@ -245,13 +285,19 @@ export function keeps(
   if (!matchesSearch(entry, filters.search)) {
     return false;
   }
+
   if (filters.refinement !== null && refinement(entry) !== filters.refinement) {
     return false;
   }
+
   if (!passesYesNo(filters.yesNo, (key) => TRAITS[key](entry, flags))) {
     return false;
   }
-  return filters.minPlat === null || (sellPlat(entry) ?? 0) >= filters.minPlat;
+
+  return (
+    withinRange(shownPlat(entry), filters.minPlat, filters.maxPlat) &&
+    withinRange(ducats(entry), filters.minDucats, filters.maxDucats)
+  );
 }
 
 function orderValue(

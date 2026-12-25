@@ -42,6 +42,22 @@ export function withYesNo<K extends string>(
   return next;
 }
 
+export function withinRange(
+  value: number | null,
+  min: number | null,
+  max: number | null,
+): boolean {
+  if (min === null && max === null) {
+    return true;
+  }
+
+  return (
+    value !== null &&
+    (min === null || value >= min) &&
+    (max === null || value <= max)
+  );
+}
+
 export function toggled<T>(
   list: readonly T[],
   value: T,

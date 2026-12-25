@@ -199,7 +199,7 @@ pub(crate) fn owned_sets(parts: &[HeldPart]) -> i64 {
     complete_sets(parts.iter().map(|part| (part.owned, part.required)))
 }
 
-fn set_ducats(parts: &[HeldPart]) -> u32 {
+fn set_ducats(parts: &[HeldPart]) -> Option<u32> {
     parts
         .iter()
         .filter_map(|part| {
@@ -208,7 +208,7 @@ fn set_ducats(parts: &[HeldPart]) -> u32 {
                 .ok()
                 .map(|required| ducats * required)
         })
-        .sum()
+        .reduce(|total, ducats| total + ducats)
 }
 
 pub(crate) fn sets(view: &View, index: &mut ItemIndex) -> Vec<SetRow> {
@@ -516,7 +516,7 @@ mod tests {
     fn set_ducats() {
         let stocked = holding(&[(BRATON_PRIME_BARREL, 3), (BRATON_PRIME_STOCK, 1)]);
         let (rows, _) = stocked.rows(sets);
-        assert_eq!(rows[0].ducats, 110);
+        assert_eq!(rows[0].ducats, Some(110));
     }
 
     #[test]

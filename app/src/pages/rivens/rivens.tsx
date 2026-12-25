@@ -2,12 +2,12 @@ import { Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DataTable } from "@/components/data-table";
 import { FilterField, FilterGrid } from "@/components/filter-grid";
+import { FilterNumberInput } from "@/components/filter-number";
 import { FilterSelect } from "@/components/filter-select";
 import { GoodRollAttribution } from "@/components/good-roll";
 import { prefetchImages } from "@/components/item-image";
 import { OptionTabsList } from "@/components/option-tabs";
 import { EmptyPanel, Page, Section } from "@/components/page";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { useFilters } from "@/hooks/use-filters";
@@ -31,7 +31,7 @@ interface RivenStashFilters {
   weaponClass: string | null;
   listed: YesNo | null;
   rerolled: YesNo | null;
-  trashPriceUnder: string | null;
+  trashPriceUnder: number | null;
 }
 
 const NO_STASH_FILTERS: RivenStashFilters = {
@@ -86,8 +86,7 @@ export function RivensPage() {
           (listed === null || !failsYesNo(listed, row.listed_in_wfm)) &&
           (rerolled === null || !failsYesNo(rerolled, row.rerolls > 0)) &&
           (trashPriceUnder === null ||
-            (row.trash_price !== null &&
-              row.trash_price < Number(trashPriceUnder))),
+            (row.trash_price !== null && row.trash_price < trashPriceUnder)),
       ),
     [data?.unveiled, weaponClass, listed, rerolled, trashPriceUnder],
   );
@@ -166,19 +165,14 @@ export function RivensPage() {
                     onChange={(value) => filters.set("rerolled", value)}
                   />
                   <FilterField label="Trash price under">
-                    <Input
-                      type="number"
-                      min={1}
-                      aria-label="Trash price under, in Platinum"
+                    <FilterNumberInput
+                      label="Trash price under, in Platinum"
                       placeholder="Any"
-                      value={trashPriceUnder ?? ""}
-                      onChange={(event) =>
-                        filters.set(
-                          "trashPriceUnder",
-                          event.target.value || null,
-                        )
+                      min={1}
+                      value={trashPriceUnder}
+                      onChange={(value) =>
+                        filters.set("trashPriceUnder", value)
                       }
-                      className="h-8 text-xs md:text-xs"
                     />
                   </FilterField>
                 </FilterGrid>
