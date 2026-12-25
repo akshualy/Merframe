@@ -220,7 +220,7 @@ pub struct SetRow {
     pub status: ItemStatus,
     pub prices: Prices,
     pub liquidation_value: Option<f64>,
-    pub ducats: u32,
+    pub ducats: Option<u32>,
     pub components: Vec<SetComponent>,
     pub sale: Option<SaleSafety>,
     pub listable_value: Option<f64>,

@@ -4,4 +4,4 @@ import type { Prices } from "./Prices";
 import type { SaleSafety } from "./SaleSafety";
 import type { SetComponent } from "./SetComponent";
 
-export type SetRow = { item: number, owned_parts: number, total_parts: number, count: number, complete: boolean, status: ItemStatus, prices: Prices, liquidation_value: number | null, ducats: number, components: Array<SetComponent>, sale: SaleSafety | null, listable_value: number | null, };
+export type SetRow = { item: number, owned_parts: number, total_parts: number, count: number, complete: boolean, status: ItemStatus, prices: Prices, liquidation_value: number | null, ducats: number | null, components: Array<SetComponent>, sale: SaleSafety | null, listable_value: number | null, };

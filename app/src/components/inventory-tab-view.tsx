@@ -1,6 +1,7 @@
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 import { useEffect } from "react";
 import { FilterGrid } from "@/components/filter-grid";
+import { FilterRange } from "@/components/filter-number";
 import { FilterSelect } from "@/components/filter-select";
 import { ItemCard } from "@/components/inventory-item-card";
 import { prefetchImages } from "@/components/item-image";
@@ -24,14 +25,16 @@ import {
   type InventoryTabKey,
 } from "@/lib/inventory-entries";
 import {
+  activeFilterCount,
+  CLEARED_FILTERS,
   descending,
+  ducatChoicesFor,
+  hasDucatFilter,
   ORDERINGS,
   refinementsFor,
   type TabFilters,
   yesNoFiltersFor,
 } from "@/lib/inventory-filters";
-
-const MIN_PLAT_CHOICES = plainOptions(["5", "10", "15"]);
 
 export function InventoryTabView({
   tab,
@@ -67,10 +70,6 @@ export function InventoryTabView({
   }, [pageEntries]);
 
   const refinements = refinementsFor(tab);
-  const activeFilters =
-    Object.keys(filters.yesNo).length +
-    (filters.minPlat === null ? 0 : 1) +
-    (filters.refinement === null ? 0 : 1);
 
   return (
     <div className="flex flex-col gap-3">
@@ -112,10 +111,8 @@ export function InventoryTabView({
       </div>
 
       <FilterGrid
-        activeFilters={activeFilters}
-        onClear={() =>
-          updateFilters({ yesNo: {}, minPlat: null, refinement: null })
-        }
+        activeFilters={activeFilterCount(filters)}
+        onClear={() => updateFilters(CLEARED_FILTERS)}
       >
         {yesNoFiltersFor(tab).map((group) => (
           <FilterSelect
@@ -142,14 +139,23 @@ export function InventoryTabView({
             }
           />
         )}
-        <FilterSelect
-          label="Min plat"
-          value={filters.minPlat === null ? null : String(filters.minPlat)}
-          options={MIN_PLAT_CHOICES}
-          onChange={(value) =>
-            updateFilters({ minPlat: value === null ? null : Number(value) })
-          }
+        <FilterRange
+          label="Platinum"
+          min={filters.minPlat}
+          max={filters.maxPlat}
+          onMinChange={(minPlat) => updateFilters({ minPlat })}
+          onMaxChange={(maxPlat) => updateFilters({ maxPlat })}
         />
+        {hasDucatFilter(tab) && (
+          <FilterRange
+            label="Ducats"
+            choices={ducatChoicesFor(tab)}
+            min={filters.minDucats}
+            max={filters.maxDucats}
+            onMinChange={(minDucats) => updateFilters({ minDucats })}
+            onMaxChange={(maxDucats) => updateFilters({ maxDucats })}
+          />
+        )}
       </FilterGrid>
 
       {pageEntries.length === 0 ? (

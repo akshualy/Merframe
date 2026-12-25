@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
 
-export function useFilters<T extends { [K in keyof T]: string | null }>(
-  initial: T,
-) {
+export function useFilters<
+  T extends { [K in keyof T]: string | number | null },
+>(initial: T) {
   const [cleared] = useState(initial);
   const [values, setValues] = useState(initial);
 
