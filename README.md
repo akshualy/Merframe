@@ -14,15 +14,15 @@ Merframe displays information about:
  - Arcane collection and Vosfor packs
  - Relics
  - Rivens
- - Mastery
+ - Mastery and star chart progression
  - Resources
  - warframe.market trading
  - Trading Analytics
  - Stats
 
-In-game overlays show relic rewards, relic recommendations, riven grades, live Arbitration stats, in-game notifications and Ducatering (selling Prime parts at the Ducat Kiosk). They are available on Windows, X11 and XWayland (This includes Wayland and Hyprland since Proton uses XWayland). For more details, read the [Overlays Wiki page](https://github.com/akshualy/Merframe/wiki/Overlays).
+In-game overlays show relic rewards, relic recommendations, riven grades, live Arbitration stats, in-game notifications, Ducatering (selling Prime parts at the Ducat Kiosk) and the best move in Portau. They are available on Windows, X11 and XWayland (This includes Wayland and Hyprland since Proton uses XWayland). For more details, read the [Overlays Wiki page](https://github.com/akshualy/Merframe/wiki/Overlays).
 
-Notifications for fissures, rewards, Arbitrations, cycle timers, trades and new conversations are available as normal desktop notifications, in-game pop-ups, and a Discord webhook. For more info, check the [Notifications Wiki page](https://github.com/akshualy/Merframe/wiki/Notifications).
+Notifications for fissures, rewards, bounties, Arbitrations, cycle timers, trades and new conversations are available as normal desktop notifications, in-game pop-ups, and a Discord webhook. For more info, check the [Notifications Wiki page](https://github.com/akshualy/Merframe/wiki/Notifications).
 
 You can create scripts or allow other programs on your PC to listen to Merframe events through the [Event Feed](https://github.com/akshualy/Merframe/wiki/Event-Feed-for-other-applications). This is off by default.
 
@@ -126,7 +126,7 @@ Services Merframe talks to:
 Merframe reads out what the game stores in its own space on your computer - the game's memory - and reads the game's log file (`EE.log`).
 Reading memory is the same approach AlecaFrame uses (via Overwolf) for inventory data.
 
-Merframe goes a bit further and takes this approach for all data: Your current inventory, displayed riven, riven rolls, relic fissure & relic rewards, trades and the Ducat Kiosk. AlecaFrame uses OCR for most of this, which is arguably less risky.
+Merframe goes a bit further and takes this approach for all data: Your current inventory, displayed riven, riven rolls, relic fissure & relic rewards, trades, the Ducat Kiosk, shops and Portau matches. AlecaFrame uses OCR for most of this, which is arguably less risky.
 
 DE has so far tolerated memory reading, but they can not give a clear okay or recommendation for third-party tools.
 What that can mean for your account is on the [Legality & Risks Wiki page](https://github.com/akshualy/Merframe/wiki/Legality-&-Risks).
