@@ -292,7 +292,6 @@ export type * from "./UserStatus";
 export type * from "./VaultStatus";
 export type * from "./VeiledGroup";
 export type * from "./VeiledRiven";
-export type * from "./VendorKuvaCertainty";
 export type * from "./VendorWeeklyOffer";
 export type * from "./VosforPackCompletion";
 export type * from "./VosforPackNeededArcane";

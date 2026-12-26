@@ -167,11 +167,12 @@ pub struct OpenGameScreens {
     pub trade: watch::Sender<Option<Instant>>,
     pub kiosk: watch::Sender<Option<Instant>>,
     pub portau: watch::Sender<Option<Instant>>,
+    pub vendor_shop: watch::Sender<Option<Instant>>,
 }
 
 impl OpenGameScreens {
-    fn senders(&self) -> [&watch::Sender<Option<Instant>>; 3] {
-        [&self.trade, &self.kiosk, &self.portau]
+    fn senders(&self) -> [&watch::Sender<Option<Instant>>; 4] {
+        [&self.trade, &self.kiosk, &self.portau, &self.vendor_shop]
     }
 
     pub fn resume(&self) {

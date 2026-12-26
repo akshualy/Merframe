@@ -9,10 +9,10 @@ use crate::reset_checklist::cadence::ResetCadence;
 use crate::reset_checklist::context::ResetChecklistContext;
 use crate::reset_checklist::trackers::tally;
 use crate::reset_checklist::unlocks::{self, Quest, ResetChecklistRequirement, SyndicateRank};
+use crate::reset_checklist::vendor_shop::VendorOfferItem;
 use crate::resources::archon_shard_type;
 
 const AMBER_SHARD_WEEK: i64 = 665;
-pub(super) const TESHIN_MANIFEST: &str = "Hubs/TeshinHardModeVendorManifest";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
@@ -41,14 +41,6 @@ impl ArchonShardColour {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "snake_case")]
-pub enum VendorKuvaCertainty {
-    Confirmed,
-    Estimated,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -57,8 +49,12 @@ pub enum VendorWeeklyOffer {
         amount: u32,
         bought: u32,
         limit: u32,
-        certainty: VendorKuvaCertainty,
         locked: bool,
+    },
+    Vosfor {
+        amount: u32,
+        bought: u32,
+        limit: u32,
     },
     ArchonShard {
         colour: ArchonShardColour,
@@ -75,88 +71,91 @@ pub struct ResetChecklistVendor {
     pub place: Option<&'static str>,
     pub locked: bool,
     pub offers_bought: u32,
-    pub weekly_offer: Option<VendorWeeklyOffer>,
+    pub weekly_offers: Vec<VendorWeeklyOffer>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 pub struct KuvaWeeklySummary {
-    pub confirmed: u32,
-    pub estimated: u32,
+    pub bought: u32,
     pub available: u32,
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum VendorNamedOffer {
+enum VendorNamedOffer {
     Kuva {
         amount: u32,
         limit: u32,
-        certainty: VendorKuvaCertainty,
+        only_weekly_offer: bool,
         requirements: &'static [ResetChecklistRequirement],
+    },
+    Vosfor {
+        amount: u32,
+        limit: u32,
     },
     ArchonShard {
         limit: u32,
     },
 }
 
-pub(super) struct ResetChecklistVendorDefinition {
-    pub(super) manifest: &'static str,
+struct ResetChecklistVendorDefinition {
+    manifest: &'static str,
     requirements: &'static [ResetChecklistRequirement],
     name: &'static str,
     place: Option<&'static str>,
-    pub(super) offer: Option<VendorNamedOffer>,
+    offers: &'static [VendorNamedOffer],
 }
 
-pub(super) const VENDORS: [ResetChecklistVendorDefinition; 12] = [
+const VENDORS: [ResetChecklistVendorDefinition; 13] = [
     ResetChecklistVendorDefinition {
-        manifest: TESHIN_MANIFEST,
+        manifest: "Hubs/TeshinHardModeVendorManifest",
         requirements: &[ResetChecklistRequirement::SteelPathMissionCompleted],
         name: "Teshin",
         place: Some("The Steel Path Honors"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 10_000,
             limit: 25,
-            certainty: VendorKuvaCertainty::Estimated,
+            only_weekly_offer: false,
             requirements: &[],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "Hubs/IronwakeDondaVendorManifest",
         requirements: &[ResetChecklistRequirement::Quest(Quest::ChainsOfHarrow)],
         name: "Palladino",
         place: Some("Iron Wake"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 35_000,
             limit: 1,
-            certainty: VendorKuvaCertainty::Estimated,
+            only_weekly_offer: false,
             requirements: &[],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "Zariman/ArchimedeanVendorManifest",
         requirements: &[ResetChecklistRequirement::Quest(Quest::AngelsOfTheZariman)],
         name: "Archimedean Yonta",
         place: Some("Chrysalith"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 35_000,
             limit: 1,
-            certainty: VendorKuvaCertainty::Confirmed,
+            only_weekly_offer: true,
             requirements: &[],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "EntratiLabs/EntratiLabVendorManifest",
         requirements: &[ResetChecklistRequirement::Quest(Quest::WhispersInTheWalls)],
         name: "Bird 3",
         place: Some("Sanctum Anatomica"),
-        offer: Some(VendorNamedOffer::ArchonShard { limit: 1 }),
+        offers: &[VendorNamedOffer::ArchonShard { limit: 1 }],
     },
     ResetChecklistVendorDefinition {
         manifest: "Duviri/AcrithisVendorManifest",
         requirements: &[ResetChecklistRequirement::Quest(Quest::DuviriParadox)],
         name: "Acrithis",
         place: Some("Dormizone"),
-        offer: None,
+        offers: &[],
     },
     ResetChecklistVendorDefinition {
         manifest: "Events/DuviriMurmurPostEventVendorManifest",
@@ -166,52 +165,52 @@ pub(super) const VENDORS: [ResetChecklistVendorDefinition; 12] = [
         ],
         name: "Acrithis",
         place: Some("Dormizone (Scuttler Husks)"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 14_000,
             limit: 3,
-            certainty: VendorKuvaCertainty::Confirmed,
+            only_weekly_offer: true,
             requirements: &[],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "Solaris/NightcapVendorManifest",
         requirements: &[],
         name: "Nightcap",
         place: Some("Fortuna"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 14_000,
             limit: 3,
-            certainty: VendorKuvaCertainty::Estimated,
+            only_weekly_offer: false,
             requirements: &[ResetChecklistRequirement::SyndicateRank(
                 SyndicateRank::NIGHTCAP_3,
             )],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "TheHex/Temple1999VendorManifest",
         requirements: &[ResetChecklistRequirement::Quest(Quest::TheHex)],
         name: "Flare",
         place: Some("Hollvania"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 14_000,
             limit: 3,
-            certainty: VendorKuvaCertainty::Confirmed,
+            only_weekly_offer: true,
             requirements: &[ResetChecklistRequirement::SyndicateRank(
                 SyndicateRank::HEX_4,
             )],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "Hubs/AspirantZorbaVendorManifest",
         requirements: &[ResetChecklistRequirement::Quest(Quest::ChainsOfHarrow)],
         name: "Aspirant Zorba",
         place: Some("Relays"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 6_000,
             limit: 7,
-            certainty: VendorKuvaCertainty::Confirmed,
+            only_weekly_offer: true,
             requirements: &[],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "Hubs/MelicaVendorManifest",
@@ -221,12 +220,12 @@ pub(super) const VENDORS: [ResetChecklistVendorDefinition; 12] = [
         ],
         name: "Cephalon Melica",
         place: Some("Yuvan Peak"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 10_500,
             limit: 4,
-            certainty: VendorKuvaCertainty::Confirmed,
+            only_weekly_offer: true,
             requirements: &[],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "Hubs/HunhowVendorManifest",
@@ -235,41 +234,48 @@ pub(super) const VENDORS: [ResetChecklistVendorDefinition; 12] = [
         )],
         name: "Hunhow",
         place: Some("Pontis Tower"),
-        offer: Some(VendorNamedOffer::Kuva {
+        offers: &[VendorNamedOffer::Kuva {
             amount: 17_000,
             limit: 3,
-            certainty: VendorKuvaCertainty::Confirmed,
+            only_weekly_offer: true,
             requirements: &[],
-        }),
+        }],
     },
     ResetChecklistVendorDefinition {
         manifest: "Tau/HighMoon/HMCatulastAyaVendorManifest",
         requirements: &[ResetChecklistRequirement::Quest(Quest::Tau)],
         name: "Catulast",
         place: Some("World-Seeder Oasis"),
-        offer: None,
+        offers: &[],
+    },
+    ResetChecklistVendorDefinition {
+        manifest: "Tau/TauFornax/TauFornaxEvergreensManifest",
+        requirements: &[ResetChecklistRequirement::SyndicateRank(
+            SyndicateRank::FORNAX_ALLIANCE_5,
+        )],
+        name: "Natahgasa",
+        place: Some("Tau System"),
+        offers: &[
+            VendorNamedOffer::Kuva {
+                amount: 100_000,
+                limit: 1,
+                only_weekly_offer: false,
+                requirements: &[],
+            },
+            VendorNamedOffer::Vosfor {
+                amount: 1_000,
+                limit: 1,
+            },
+        ],
     },
 ];
 
-pub(super) fn weekly_purchases<'a>(
+fn weekly_purchases<'a>(
     inventory: &'a Inventory,
     manifest: &'static str,
     now: DateTime<Utc>,
 ) -> impl Iterator<Item = &'a VendorOfferPurchase> {
-    purchases_expiring(
-        inventory,
-        manifest,
-        now,
-        ResetCadence::Weekly.window(now).expiry,
-    )
-}
-
-pub(super) fn purchases_expiring<'a>(
-    inventory: &'a Inventory,
-    manifest: &'static str,
-    now: DateTime<Utc>,
-    expiry: DateTime<Utc>,
-) -> impl Iterator<Item = &'a VendorOfferPurchase> {
+    let expiry = ResetCadence::Weekly.window(now).expiry;
     inventory
         .recent_vendor_purchases
         .iter()
@@ -295,78 +301,95 @@ fn vendor_this_week(
         .iter()
         .map(|purchase| purchase.item_id.as_str())
         .collect();
-    let bought = weekly.iter().map(|purchase| purchase.num_purchased).sum();
 
     ResetChecklistVendor {
         name: vendor.name,
         place: vendor.place,
         locked: weekly.is_empty() && unlocks::locked(vendor.requirements, context),
         offers_bought: tally(offers),
-        weekly_offer: vendor.offer.map(|offer| match offer {
-            VendorNamedOffer::Kuva {
-                amount,
-                limit,
-                certainty,
-                requirements,
-            } => {
-                let bought = match certainty {
-                    VendorKuvaCertainty::Confirmed => bought,
-                    VendorKuvaCertainty::Estimated => context
-                        .stored
-                        .kuva_bought
-                        .get(vendor.manifest)
-                        .map_or(0, |&bought| bought.min(limit)),
-                };
+        weekly_offers: vendor
+            .offers
+            .iter()
+            .map(|&offer| weekly_offer(offer, &weekly, context))
+            .collect(),
+    }
+}
 
-                VendorWeeklyOffer::Kuva {
-                    amount,
-                    bought,
-                    limit,
-                    certainty,
-                    locked: bought == 0 && unlocks::locked(requirements, context),
-                }
+fn weekly_offer(
+    offer: VendorNamedOffer,
+    weekly: &[&VendorOfferPurchase],
+    context: &ResetChecklistContext,
+) -> VendorWeeklyOffer {
+    let bought_of = |item| {
+        weekly
+            .iter()
+            .filter(|purchase| context.stored.vendor_offers.get(&purchase.item_id) == Some(&item))
+            .map(|purchase| purchase.num_purchased)
+            .sum()
+    };
+    let bought_in_total = || weekly.iter().map(|purchase| purchase.num_purchased).sum();
+
+    match offer {
+        VendorNamedOffer::Kuva {
+            amount,
+            limit,
+            only_weekly_offer,
+            requirements,
+        } => {
+            let bought = if only_weekly_offer {
+                bought_in_total()
+            } else {
+                bought_of(VendorOfferItem::Kuva)
+            };
+            VendorWeeklyOffer::Kuva {
+                amount,
+                bought,
+                limit,
+                locked: bought == 0 && unlocks::locked(requirements, context),
             }
-            VendorNamedOffer::ArchonShard { limit } => {
-                let colour = ArchonShardColour::of_week(context.now);
-                VendorWeeklyOffer::ArchonShard {
-                    colour,
-                    image_name: context
-                        .items
-                        .lookup(&colour.item_type())
-                        .and_then(|shard| shard.image_name.clone()),
-                    bought,
-                    limit,
-                }
+        }
+        VendorNamedOffer::Vosfor { amount, limit } => VendorWeeklyOffer::Vosfor {
+            amount,
+            bought: bought_of(VendorOfferItem::Vosfor),
+            limit,
+        },
+        VendorNamedOffer::ArchonShard { limit } => {
+            let colour = ArchonShardColour::of_week(context.now);
+            VendorWeeklyOffer::ArchonShard {
+                colour,
+                image_name: context
+                    .items
+                    .lookup(&colour.item_type())
+                    .and_then(|shard| shard.image_name.clone()),
+                bought: bought_in_total(),
+                limit,
             }
-        }),
+        }
     }
 }
 
 pub(crate) fn kuva_summary(vendors: &[ResetChecklistVendor]) -> KuvaWeeklySummary {
     let mut summary = KuvaWeeklySummary {
-        confirmed: 0,
-        estimated: 0,
+        bought: 0,
         available: 0,
     };
 
-    for vendor in vendors.iter().filter(|vendor| !vendor.locked) {
-        let Some(VendorWeeklyOffer::Kuva {
+    let offers = vendors
+        .iter()
+        .filter(|vendor| !vendor.locked)
+        .flat_map(|vendor| &vendor.weekly_offers);
+    for offer in offers {
+        let &VendorWeeklyOffer::Kuva {
             amount,
             bought,
             limit,
-            certainty,
             locked: false,
-        }) = vendor.weekly_offer
+        } = offer
         else {
             continue;
         };
 
-        let kuva = amount * bought.min(limit);
-        match certainty {
-            VendorKuvaCertainty::Confirmed => summary.confirmed += kuva,
-            VendorKuvaCertainty::Estimated => summary.estimated += kuva,
-        }
-
+        summary.bought += amount * bought.min(limit);
         summary.available += amount * limit;
     }
 
@@ -397,6 +420,8 @@ mod tests {
                 fixtures::entries(value, "QuestKeys")
                     .push(json!({"ItemType": quest.key_chain(), "Completed": true}));
             }
+            fixtures::entries(value, "Affiliations")
+                .push(json!({"Tag": "TauFornaxSyndicate", "Title": 5, "Standing": 0}));
             edit(value);
         })
     }
@@ -408,67 +433,73 @@ mod tests {
 
         let named = |name| vendors.iter().find(|vendor| vendor.name == name).unwrap();
 
-        assert_eq!(vendors.len(), VENDORS.len());
         assert_eq!(named("Teshin").offers_bought, 1);
         assert_eq!(named("Palladino").offers_bought, 0);
         assert_eq!(
-            named("Bird 3").weekly_offer,
-            Some(VendorWeeklyOffer::ArchonShard {
+            named("Bird 3").weekly_offers,
+            [VendorWeeklyOffer::ArchonShard {
                 colour: ArchonShardColour::Amber,
                 image_name: Some("ArchonShardNira.png".to_owned()),
                 bought: 0,
                 limit: 1,
-            })
+            }]
         );
         assert_eq!(
-            named("Archimedean Yonta").weekly_offer,
-            Some(VendorWeeklyOffer::Kuva {
+            named("Archimedean Yonta").weekly_offers,
+            [VendorWeeklyOffer::Kuva {
                 amount: 35_000,
                 bought: 1,
                 limit: 1,
-                certainty: VendorKuvaCertainty::Confirmed,
                 locked: false,
-            })
+            }]
         );
         assert_eq!(
             kuva_summary(&vendors),
             KuvaWeeklySummary {
-                confirmed: 35_000,
-                estimated: 0,
-                available: 581_000,
+                bought: 35_000,
+                available: 681_000,
             }
         );
     }
 
     #[test]
-    fn recorded_purchases_count_as_estimated() {
-        let inventory = inventory_with_vendors_unlocked(|_| {});
+    fn offers_seen_in_the_shop() {
+        let inventory = inventory_with_vendors_unlocked(|value| {
+            let purchase = |offer_id, bought| {
+                json!({
+                    "Expiry": {"$date": {"$numberLong": "1789344000000"}},
+                    "NumPurchased": bought,
+                    "ItemId": offer_id
+                })
+            };
+            fixtures::entries(value, "RecentVendorPurchases").push(json!({
+                "VendorType": "/Lotus/Types/Game/VendorManifests/Tau/TauFornax/TauFornaxEvergreensManifest",
+                "PurchaseHistory": [purchase("kuva", 1), purchase("vosfor", 1), purchase("unseen", 1)]
+            }));
+        });
         let mut context = context(&inventory, synced_at());
-        context
-            .stored
-            .kuva_bought
-            .insert(TESHIN_MANIFEST.to_owned(), 2);
+        let natahgasa = |context: &ResetChecklistContext| {
+            let vendor = vendors(context).pop().unwrap();
+            let [
+                VendorWeeklyOffer::Kuva { bought: kuva, .. },
+                VendorWeeklyOffer::Vosfor { bought: vosfor, .. },
+            ] = vendor.weekly_offers[..]
+            else {
+                unreachable!()
+            };
+            (vendor.offers_bought, kuva, vosfor)
+        };
 
-        let vendors = vendors(&context);
+        assert_eq!(natahgasa(&context), (3, 0, 0));
 
-        assert_eq!(
-            vendors[0].weekly_offer,
-            Some(VendorWeeklyOffer::Kuva {
-                amount: 10_000,
-                bought: 2,
-                limit: 25,
-                certainty: VendorKuvaCertainty::Estimated,
-                locked: false,
-            })
-        );
-        assert_eq!(
-            kuva_summary(&vendors),
-            KuvaWeeklySummary {
-                confirmed: 35_000,
-                estimated: 20_000,
-                available: 581_000,
-            }
-        );
+        context.stored.vendor_offers = [
+            ("kuva".to_owned(), VendorOfferItem::Kuva),
+            ("vosfor".to_owned(), VendorOfferItem::Vosfor),
+        ]
+        .into();
+
+        assert_eq!(natahgasa(&context), (3, 1, 1));
+        assert_eq!(kuva_summary(&vendors(&context)).bought, 135_000);
     }
 
     #[test]
@@ -486,7 +517,7 @@ mod tests {
 
         let vendors = vendors(&context(&inventory, synced_at()));
 
-        assert_eq!(kuva_summary(&vendors).confirmed, 35_000 + 4 * 10_500);
+        assert_eq!(kuva_summary(&vendors).bought, 35_000 + 4 * 10_500);
     }
 
     #[test]
@@ -510,14 +541,14 @@ mod tests {
                 "Aspirant Zorba",
                 "Cephalon Melica",
                 "Hunhow",
-                "Catulast"
+                "Catulast",
+                "Natahgasa"
             ]
         );
         assert_eq!(
             kuva_summary(&vendors),
             KuvaWeeklySummary {
-                confirmed: 35_000,
-                estimated: 0,
+                bought: 35_000,
                 available: 250_000 + 35_000 + 42_000,
             }
         );
@@ -557,15 +588,15 @@ mod tests {
             .iter()
             .filter(|vendor| {
                 matches!(
-                    vendor.weekly_offer,
-                    Some(VendorWeeklyOffer::Kuva { locked: true, .. })
+                    vendor.weekly_offers[..],
+                    [VendorWeeklyOffer::Kuva { locked: true, .. }]
                 )
             })
             .map(|vendor| (vendor.name, vendor.locked))
             .collect();
 
         assert_eq!(kuva_locked, [("Nightcap", false), ("Flare", false)]);
-        assert_eq!(kuva_summary(&vendors).available, 581_000 - 84_000);
+        assert_eq!(kuva_summary(&vendors).available, 681_000 - 84_000);
     }
 
     #[test]

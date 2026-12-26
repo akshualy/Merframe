@@ -15,6 +15,7 @@ mod shape;
 mod station;
 mod trade;
 mod upgrade;
+mod vendor_shop;
 
 #[cfg(test)]
 mod fake;
@@ -35,3 +36,4 @@ pub use shape::{GameScreen, GameScreenId, ScreenReader, ScreenScriptShape};
 pub use station::{RIVEN_STATION, StationRiven};
 pub use trade::{TRADE_SCREEN, TradeContents, TradeScreen, TradeSlot};
 pub use upgrade::upgrade_fingerprint;
+pub use vendor_shop::{VENDOR_SHOP, VendorShopOffer};

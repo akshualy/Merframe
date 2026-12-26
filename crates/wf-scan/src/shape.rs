@@ -32,6 +32,7 @@ pub enum GameScreenId {
     DucatKiosk,
     PortauMatch,
     Trade,
+    VendorShop,
 }
 
 pub struct GameScreen<T> {

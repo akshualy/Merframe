@@ -85,7 +85,7 @@ pub use relic_planner::{
 pub use reset_checklist::{
     ArchonShardColour, KuvaWeeklySummary, ResetChecklistGroup, ResetChecklistManualRowId,
     ResetChecklistProgress, ResetChecklistRow, ResetChecklistRowId, ResetChecklistRowPart,
-    ResetChecklistTab, ResetChecklistVendor, VendorKuvaCertainty, VendorWeeklyOffer,
+    ResetChecklistTab, ResetChecklistVendor, ScannedVendorOffer, VendorWeeklyOffer,
 };
 pub use resources::{
     ResourceQuery, ResourceRow, ResourceScope, ResourceSource, ResourceUse, ResourcesTab,
