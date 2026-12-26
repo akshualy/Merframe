@@ -5,12 +5,7 @@ export interface StatsHistoryItem {
   colorSlot: number;
 }
 export type TimeframeCard =
-  | "history"
-  | "items"
-  | "changes"
-  | "relics"
-  | "trades"
-  | "tradeHistory";
+  "history" | "items" | "changes" | "relics" | "trades" | "tradeHistory";
 export type Theme = "system" | "dark" | "light" | "custom" | "gtk";
 export type ThemeScheme = "dark" | "light";
 export type ThemeColour =

@@ -81,8 +81,7 @@ const COLOURED_GLYPHS = [
 ] as const;
 
 export type GameIconName =
-  | (typeof MONOCHROME_GLYPHS)[number]
-  | (typeof COLOURED_GLYPHS)[number];
+  (typeof MONOCHROME_GLYPHS)[number] | (typeof COLOURED_GLYPHS)[number];
 
 const MONOCHROME: ReadonlySet<GameIconName> = new Set(MONOCHROME_GLYPHS);
 

@@ -41,8 +41,7 @@ function ItemBadges({
 }
 
 type Editing =
-  | { kind: "new" }
-  | { kind: "edit" | "delete"; trade: StoredTrade };
+  { kind: "new" } | { kind: "edit" | "delete"; trade: StoredTrade };
 
 export function TradesSection({
   trades,
