@@ -10,8 +10,12 @@ describe("market listings store", () => {
   });
 
   it("keeps the side a snapshot leaves out", () => {
-    const { setListings, applySnapshot } = useMarketListingsStore.getState();
-    setListings({ items: [], rows: [] }, [AUCTION], "2026-10-04T10:00:00Z");
+    const { applySnapshot } = useMarketListingsStore.getState();
+    applySnapshot({
+      orders: { items: [], rows: [] },
+      auctions: [AUCTION],
+      at: "2026-10-04T10:00:00Z",
+    });
     const fresh: MarketOrders = { items: [], rows: [] };
     applySnapshot({
       orders: fresh,

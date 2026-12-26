@@ -387,12 +387,6 @@ pub struct MarketSnapshot {
     pub at: DateTime<Utc>,
 }
 
-impl MarketSnapshot {
-    pub fn same_listings(&self, other: &Self) -> bool {
-        self.orders == other.orders && self.auctions == other.auctions
-    }
-}
-
 pub fn order_summary(item: &Item, record: &ItemRecord) -> ItemSummary {
     ItemSummary {
         name: market_name(item).to_owned(),
@@ -476,8 +470,15 @@ pub struct OwnListings {
 }
 
 #[derive(Default)]
+struct SentListings {
+    orders: Option<MarketOrders>,
+    auctions: Option<Vec<Auction>>,
+}
+
+#[derive(Default)]
 pub struct Listings {
     own: RwLock<OwnListings>,
+    sent: Mutex<SentListings>,
 }
 
 impl Listings {
@@ -514,7 +515,28 @@ impl Listings {
         lock(core).set_market_listings(listings);
     }
 
+    fn record_sent(&self, snapshot: &MarketSnapshot) -> bool {
+        let mut sent = lock(&self.sent);
+        let orders_changed = snapshot.orders.is_some() && snapshot.orders != sent.orders;
+        let auctions_changed = snapshot.auctions.is_some() && snapshot.auctions != sent.auctions;
+
+        if orders_changed {
+            sent.orders.clone_from(&snapshot.orders);
+        }
+
+        if auctions_changed {
+            sent.auctions.clone_from(&snapshot.auctions);
+        }
+
+        orders_changed || auctions_changed
+    }
+
+    pub fn forget_sent(&self) {
+        *lock(&self.sent) = SentListings::default();
+    }
+
     pub fn forget(&self, core: &Mutex<Core>) {
+        self.forget_sent();
         *write(&self.own) = OwnListings::default();
         lock(core).set_market_listings(MarketListings::default());
     }
@@ -565,7 +587,17 @@ pub(crate) async fn publish_orders<R: Runtime>(app: &AppHandle<R>, state: &Arc<A
         }
     };
     let snapshot = market_snapshot(state, Some(&orders), None).await;
-    runtime::emit(app, AppEvent::MarketUpdated(snapshot));
+    publish_listings(app, state, snapshot);
+}
+
+pub(crate) fn publish_listings<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    snapshot: MarketSnapshot,
+) {
+    if state.listings.record_sent(&snapshot) {
+        runtime::emit(app, AppEvent::MarketUpdated(snapshot));
+    }
 }
 
 pub(crate) async fn market_snapshot(
@@ -1274,7 +1306,7 @@ mod tests {
     }
 
     #[test]
-    fn same_listings_ignores_time() {
+    fn only_changed_listings_are_sent() {
         const AUCTIONS: &str =
             include_str!("../../../crates/wf-market/tests/fixtures/auctions_my.json");
         let market = Market::new();
@@ -1290,20 +1322,25 @@ mod tests {
             at: moment() + Duration::minutes(1),
             ..snapshot.clone()
         };
-        assert!(snapshot.same_listings(&later));
+        let listings = Listings::default();
+        assert!(listings.record_sent(&snapshot));
+        assert!(!listings.record_sent(&later));
 
-        let mut repriced = later.clone();
+        let mut repriced = later;
         repriced.orders.as_mut().unwrap().rows[0].platinum += 1;
-        assert!(!snapshot.same_listings(&repriced));
-
-        let mut closed = later.clone();
-        closed.auctions.as_mut().unwrap()[0].closed = true;
-        assert!(!snapshot.same_listings(&closed));
-
         let orders_only = MarketSnapshot {
             auctions: None,
-            ..later
+            ..repriced.clone()
         };
-        assert!(!snapshot.same_listings(&orders_only));
+        assert!(listings.record_sent(&orders_only));
+        assert!(!listings.record_sent(&orders_only));
+        assert!(!listings.record_sent(&repriced));
+
+        let mut closed = repriced;
+        closed.auctions.as_mut().unwrap()[0].closed = true;
+        assert!(listings.record_sent(&closed));
+
+        listings.forget_sent();
+        assert!(listings.record_sent(&closed));
     }
 }

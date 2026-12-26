@@ -6,16 +6,15 @@ use tracing::{debug, info, warn};
 use wf_market::MarketError;
 
 use super::{MARKET_SIGNED_OUT_POLL, market_refresh, refresh_failed};
-use crate::market::{MarketSnapshot, market_snapshot};
+use crate::market::{market_snapshot, publish_listings};
 use crate::market_session;
-use crate::runtime::{AppEvent, emit, update_status};
+use crate::runtime::update_status;
 use crate::settings::MarketAccount;
 use crate::state::{AppState, lock, read};
 
 pub(crate) async fn market_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppState>) -> ! {
     let mut failures: u32 = 0;
     let mut verified_at: Option<Instant> = None;
-    let mut emitted: Option<MarketSnapshot> = None;
     loop {
         if state.market().token().is_none() {
             failures = 0;
@@ -59,13 +58,7 @@ pub(crate) async fn market_task<R: Runtime>(app: AppHandle<R>, state: Arc<AppSta
                 "Market listings refreshed"
             );
 
-            if emitted
-                .as_ref()
-                .is_none_or(|last| !last.same_listings(&snapshot))
-            {
-                emit(&app, AppEvent::MarketUpdated(snapshot.clone()));
-                emitted = Some(snapshot);
-            }
+            publish_listings(&app, &state, snapshot);
         }
 
         tokio::time::sleep(poll_backoff(interval, failures)).await;

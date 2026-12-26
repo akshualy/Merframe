@@ -170,7 +170,7 @@ mod ee_log_fixture_tests {
         let own_relic_rewards: Vec<&str> = events
             .iter()
             .filter_map(|event| match event {
-                Event::OwnRelicReward { store_item, .. } => Some(store_item.as_str()),
+                Event::OwnRelicReward { store_item } => Some(store_item.as_str()),
                 _ => None,
             })
             .collect();

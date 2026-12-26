@@ -283,8 +283,15 @@ impl Core {
             }
             self.store.cache_inventory(json)?;
         }
-        tracing::info!(snapshot = id.0, changes, "Inventory ingested");
+
         self.latest_snapshot = self.store.snapshot(id)?;
+        tracing::info!(
+            snapshot = id.0,
+            changes,
+            plat = self.latest_snapshot.as_ref().map(|snapshot| snapshot.plat),
+            "Inventory ingested"
+        );
+
         self.inventory_at = Some(now);
         let events = events::inventory_events(&inventory, changes);
         self.adopt_inventory(inventory);
@@ -397,7 +404,7 @@ impl Core {
         secs: f64,
     ) -> Result<Vec<CoreEvent>> {
         match event {
-            LogEvent::OwnRelicReward { store_item, .. } => {
+            LogEvent::OwnRelicReward { store_item } => {
                 self.own_relic_reward = Some(store_item.clone());
             }
             LogEvent::RelicRewardScreenOpened => {
@@ -607,6 +614,8 @@ impl Core {
     }
 
     fn close_reward_screen(&mut self) {
+        self.own_relic_reward = None;
+
         let Some(OpenRelicRewardScreen {
             relic_type,
             pick: Some(pick),
@@ -633,6 +642,35 @@ impl Core {
         self.adopt_inventory(inventory);
     }
 
+    fn record_relic_opening(
+        &mut self,
+        relic: Option<&str>,
+        reward_count: usize,
+        now: DateTime<Utc>,
+    ) -> Result<()> {
+        let (Some(relic), Some(reward)) = (relic, self.own_relic_reward.as_deref()) else {
+            tracing::info!(
+                relic,
+                reward = self.own_relic_reward.as_deref(),
+                "Relic opening not recorded, relic or reward unknown"
+            );
+            return Ok(());
+        };
+
+        if self.reward_screen_recorded || relic.contains(REQUIEM_MARKER) {
+            return Ok(());
+        }
+
+        self.reward_screen_recorded = true;
+
+        let player_count =
+            u8::try_from(reward_count).map_err(|_| CoreError::RelicRewardCount(reward_count))?;
+        self.store
+            .record_relic_opening(now, relic, reward, player_count)?;
+        tracing::info!(relic, reward, player_count, "Relic opening recorded");
+        Ok(())
+    }
+
     fn record(&mut self, events: &[CoreEvent], now: DateTime<Utc>) -> Result<()> {
         for event in events {
             match event {
@@ -641,16 +679,7 @@ impl Core {
                 }
                 CoreEvent::MissionWon => self.store.set_setting(MISSION_WON_SETTING, &now)?,
                 CoreEvent::RelicRewardScreen { relic, screen } => {
-                    if let (Some(relic), Some(reward)) = (relic, &self.own_relic_reward)
-                        && !relic.contains(REQUIEM_MARKER)
-                        && !std::mem::replace(&mut self.reward_screen_recorded, true)
-                    {
-                        let reward_count = screen.ranked.len();
-                        let player_count = u8::try_from(reward_count)
-                            .map_err(|_| CoreError::RelicRewardCount(reward_count))?;
-                        self.store
-                            .record_relic_opening(now, relic, reward, player_count)?;
-                    }
+                    self.record_relic_opening(relic.as_deref(), screen.ranked.len(), now)?;
                 }
                 _ => {}
             }
@@ -928,10 +957,21 @@ impl Core {
             .account
             .as_ref()
             .map(|account| stats::summary(account, &series));
+        let days_played = stats::daily_counts(series.iter().map(|point| point.at), span);
+
+        tracing::info!(
+            span_days = days_played.len(),
+            days_with_snapshot = series.len(),
+            relics = openings.len(),
+            trades = trades.len(),
+            plat = series.last().map(|point| point.plat),
+            "Stats history loaded"
+        );
+
         Ok(StatsTab {
             relics_per_day: stats::daily_counts(openings.iter().map(|opening| opening.at), span),
             trades_per_day: stats::daily_counts(trades.iter().map(|trade| trade.at), span),
-            days_played: stats::daily_counts(series.iter().map(|point| point.at), span),
+            days_played,
             series,
             trade_plat: trades.iter().map(|trade| trade.trade.plat).sum(),
             summary,
@@ -1521,7 +1561,6 @@ mod tests {
 
         core.handle_log_event(
             &LogEvent::OwnRelicReward {
-                account_id: "5f0a1b2c3d4e5f6a7b8c9d0e".to_owned(),
                 store_item: "/Lotus/StoreItems/Upgrades/Mods/Immortal/RequiemModA".to_owned(),
             },
             now,
@@ -1548,6 +1587,40 @@ mod tests {
         assert_eq!(events.len(), 1);
 
         assert!(core.relic_openings(TimeRange::all()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn closed_reward_screen_forgets_own_reward() {
+        const REWARD: &str =
+            "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/StyanaxPrimeBlueprint";
+        const RELIC: &str = "/Lotus/Types/Game/Projections/T4VoidProjectionStyanaxPrimeAGold";
+        let mut core = core();
+        let now = at(3_000_000);
+        let own_reward = LogEvent::OwnRelicReward {
+            store_item: REWARD.to_owned(),
+        };
+        let screen_with_own_reward = vec![LogEvent::RelicRewardScreenOpened, own_reward];
+        let screen_without_own_reward = vec![LogEvent::RelicRewardScreenOpened];
+
+        for events in [screen_with_own_reward, screen_without_own_reward] {
+            for event in &events {
+                core.handle_log_event(event, now, 1.0).unwrap();
+            }
+
+            let screen = ScannedRewards {
+                own_relic_type: Some(RELIC.to_owned()),
+                rewards: vec![ScannedRelicReward {
+                    store_item: REWARD.to_owned(),
+                    count: 1,
+                }],
+            };
+            core.handle_reward_screen(now, core.reward_screen_generation(), screen)
+                .unwrap();
+            core.handle_log_event(&LogEvent::RelicRewardScreenClosed, now, 2.0)
+                .unwrap();
+        }
+
+        assert_eq!(core.relic_openings(TimeRange::all()).unwrap().len(), 1);
     }
 
     #[test]
@@ -1618,7 +1691,6 @@ mod tests {
 
         core.handle_log_event(
             &LogEvent::OwnRelicReward {
-                account_id: "5f0a1b2c3d4e5f6a7b8c9d0e".to_owned(),
                 store_item: "/Lotus/StoreItems/Types/Recipes/WarframeRecipes/StyanaxPrimeBlueprint"
                     .to_owned(),
             },

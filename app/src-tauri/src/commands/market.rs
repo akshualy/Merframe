@@ -16,7 +16,7 @@ use super::{Shared, ready};
 use crate::error::{CommandError, CommandResult};
 use crate::market::{
     self, MarketItems, MarketOrderIssue, MarketOrderRepair, MarketOrderRepairScope, MarketOrders,
-    MarketPresence, MarketPresenceChoice,
+    MarketPresence, MarketPresenceChoice, MarketSnapshot,
 };
 use crate::market_bulk::{self, MarketBulkOutcome, MarketBulkRun};
 use crate::market_session;
@@ -140,9 +140,34 @@ pub async fn market_item_orders(state: Shared<'_>, slug: String) -> CommandResul
 }
 
 #[tauri::command]
-pub async fn market_my_orders(state: Shared<'_>) -> CommandResult<MarketOrders> {
+pub async fn market_my_listings<R: Runtime>(
+    app: AppHandle<R>,
+    state: Shared<'_>,
+) -> CommandResult<MarketSnapshot> {
     let state = ready(&state).await?;
-    own_order_rows(&state).await
+
+    let loaded = load_own_listings(&state).await;
+    match &loaded {
+        Ok(snapshot) => market::publish_listings(&app, &state, snapshot.clone()),
+        Err(_) => state.listings.forget_sent(),
+    }
+
+    loaded
+}
+
+async fn load_own_listings(state: &Arc<AppState>) -> CommandResult<MarketSnapshot> {
+    let slug = state
+        .market_slug()
+        .ok_or_else(|| CommandError::from("Sign in to warframe.market first"))?;
+    let client = state.market();
+    let (orders, auctions) = tokio::try_join!(client.orders_my(), client.auctions_my(&slug))?;
+
+    let snapshot = market::market_snapshot(state, Some(&orders), Some(auctions)).await;
+    if snapshot.orders.is_none() {
+        return Err(unlisted_items());
+    }
+
+    Ok(snapshot)
 }
 
 async fn own_order_rows(state: &Arc<AppState>) -> CommandResult<MarketOrders> {
@@ -366,19 +391,6 @@ pub async fn market_post_riven(
     };
 
     Ok(state.market().create_auction(&payload).await?.id)
-}
-
-#[tauri::command]
-pub async fn market_my_auctions(state: Shared<'_>) -> CommandResult<Vec<Auction>> {
-    let state = ready(&state).await?;
-
-    let slug = state
-        .market_slug()
-        .ok_or_else(|| CommandError::from("Sign in to warframe.market first"))?;
-    let auctions = state.market().auctions_my(&slug).await?;
-
-    state.listings.remember(&state.core, None, Some(&auctions));
-    Ok(auctions)
 }
 
 #[tauri::command]

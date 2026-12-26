@@ -4,8 +4,7 @@ use tauri::{AppHandle, Runtime};
 use tracing::{info, warn};
 
 use super::market_refresh;
-use crate::market::market_snapshot;
-use crate::runtime::{AppEvent, emit};
+use crate::market::{market_snapshot, publish_listings};
 use crate::state::{AppState, read, write};
 
 pub(crate) fn last_trade_done<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>) {
@@ -48,7 +47,7 @@ async fn hide_listings<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>, au
     let refresh = market_refresh(state, &slug).await;
     if !refresh.is_empty() {
         let snapshot = market_snapshot(state, refresh.orders.as_deref(), refresh.auctions).await;
-        emit(app, AppEvent::MarketUpdated(snapshot));
+        publish_listings(app, state, snapshot);
     }
 }
 

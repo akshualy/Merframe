@@ -37,13 +37,13 @@ export function StatusBar() {
       return "Starting...";
     }
     if (source === "cached") {
-      const from = `showing inventory from ${ago(status?.last_sync_at ?? null)}`;
+      const from = `showing inventory from ${ago(status?.last_sync_at ?? null, now)}`;
       return detected
         ? `Waiting for a sync, ${from}`
         : `Game not running, ${from}`;
     }
     if (source === "live") {
-      return `Inventory synced ${ago(synced)}`;
+      return `Inventory synced ${ago(synced, now)}`;
     }
     return detected
       ? "Waiting for an inventory sync"

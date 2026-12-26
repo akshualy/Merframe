@@ -1137,7 +1137,7 @@
 8470.970 Sys [Info]: VoidProjections: OpenVoidProjectionRewardScreenRMI
 8470.971 Sys [Info]: Created /Lotus/Interface/ProjectionsCountdown.swf
 8471.104 Script [Info]: OverlayBackground.lua: DBG: HudVis 1
-8471.136 Sys [Info]: VoidProjections: 672c6a314e9a1465566bc265 gets reward /Lotus/StoreItems/Types/Recipes/Weapons/PrimeDaikyuBlueprint
+8471.136 Sys [Info]: VoidProjections: local player gets reward /Lotus/StoreItems/Types/Recipes/Weapons/PrimeDaikyuBlueprint
 8471.136 Sys [Info]: VoidProjections: Client got reward info from 672c6a314e9a1465566bc265
 8471.136 Sys [Info]: VoidProjections: Still waiting on response from 42a092177891781452d5359d
 8471.136 Sys [Info]: VoidProjections: Sending reward info from 672c6a314e9a1465566bc265 to host!
@@ -1274,7 +1274,7 @@
 11648.997 Sys [Info]: VoidProjections: Client got reward info from 40ff6cc3f2986375225de854
 11648.997 Sys [Info]: VoidProjections: Still waiting on response from 430e32609a511042e23a8710
 11648.997 Sys [Info]: VoidProjections: Still waiting on response from 1f9e4c01e28ebc77102d8ffa
-11649.029 Sys [Info]: VoidProjections: 672c6a314e9a1465566bc265 gets reward /Lotus/StoreItems/Types/Recipes/WarframeRecipes/SevagothPrimeSystemsBlueprint
+11649.029 Sys [Info]: VoidProjections: local player gets reward /Lotus/StoreItems/Types/Recipes/WarframeRecipes/SevagothPrimeSystemsBlueprint
 11649.029 Sys [Info]: VoidProjections: Client got reward info from 672c6a314e9a1465566bc265
 11649.029 Sys [Info]: VoidProjections: Still waiting on response from 430e32609a511042e23a8710
 11649.298 Script [Info]: ThemedSquadOverlay.lua: OnMasteryMaterialReady4(Loaded: /Lotus/Interface/Icons/MasteryRanks/NewMasteryRanks/Rank16to18)

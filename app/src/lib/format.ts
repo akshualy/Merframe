@@ -59,13 +59,16 @@ export function secondsUntil(iso: string, now: number = Date.now()): number {
   return Math.round((new Date(iso).getTime() - now) / 1000);
 }
 
-export function ago(iso: string | null | undefined): string {
+export function ago(
+  iso: string | null | undefined,
+  now: number = Date.now(),
+): string {
   if (!iso) {
     return "never";
   }
   const seconds = Math.max(
     0,
-    Math.round((Date.now() - new Date(iso).getTime()) / 1000),
+    Math.round((now - new Date(iso).getTime()) / 1000),
   );
   if (seconds < 60) {
     return `${seconds}s ago`;

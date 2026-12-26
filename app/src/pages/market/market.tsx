@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { Ago } from "@/components/ago";
 import { Amount } from "@/components/currency";
 import { OptionTabsList } from "@/components/option-tabs";
 import { Page, Section, Stat } from "@/components/page";
@@ -25,7 +26,7 @@ import { useLatestAttempt } from "@/hooks/use-latest-attempt";
 import { useListen } from "@/hooks/use-listen";
 import { useTabParam } from "@/hooks/use-tab-param";
 import { api, logError, openExternal, reportError } from "@/lib/bridge";
-import { ago, MARKET_CHATS_URL, num } from "@/lib/format";
+import { MARKET_CHATS_URL, num } from "@/lib/format";
 import { OVER_LISTED_LABEL } from "@/lib/inventory-entries";
 import { signOutOfMarket } from "@/lib/market-session";
 import { notify } from "@/lib/toast";
@@ -59,12 +60,12 @@ function orderSideTotals(rows: OrderRow[], side: OrderType) {
 export function MarketPage() {
   const status = useAppStore((state) => state.status);
   const setStatus = useAppStore((state) => state.setStatus);
-  const { orders, auctions, refreshedAt, setListings } = useMarketListingsStore(
+  const { orders, auctions, updatedAt, applySnapshot } = useMarketListingsStore(
     useShallow((state) => ({
       orders: state.orders,
       auctions: state.auctions,
-      refreshedAt: state.at,
-      setListings: state.setListings,
+      updatedAt: state.at,
+      applySnapshot: state.applySnapshot,
     })),
   );
   const openListing = useMarketPanelStore((state) => state.openListing);
@@ -106,18 +107,15 @@ export function MarketPage() {
 
   const reload = useCallback(() => {
     setLoading(true);
-    return attempt(
-      () => Promise.all([api.marketMyOrders(), api.marketMyAuctions()]),
-      {
-        loaded: ([nextOrders, nextAuctions]) => {
-          setListings(nextOrders, nextAuctions, new Date().toISOString());
-          setError(null);
-        },
-        failed: setError,
-        settled: () => setLoading(false),
+    return attempt(api.marketMyListings, {
+      loaded: (snapshot) => {
+        applySnapshot(snapshot);
+        setError(null);
       },
-    );
-  }, [attempt, setListings]);
+      failed: setError,
+      settled: () => setLoading(false),
+    });
+  }, [attempt, applySnapshot]);
 
   useEffect(() => {
     const { at } = useMarketListingsStore.getState();
@@ -274,7 +272,13 @@ export function MarketPage() {
 
       <Section
         title="My Listings"
-        description={refreshedAt ? `Refreshed ${ago(refreshedAt)}` : undefined}
+        description={
+          updatedAt ? (
+            <>
+              Updated <Ago at={updatedAt} />
+            </>
+          ) : undefined
+        }
         action={
           <div className="flex flex-col items-end gap-2">
             <dl className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1 text-sm">

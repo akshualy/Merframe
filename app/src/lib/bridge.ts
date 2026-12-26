@@ -29,9 +29,9 @@ import type {
   MarketMover,
   MarketOrderIssue,
   MarketOrderRepairScope,
-  MarketOrders,
   MarketPresence,
   MarketPresenceChoice,
+  MarketSnapshot,
   MarketWindow,
   MasteryOrdering,
   MasteryTab,
@@ -214,7 +214,7 @@ export const api = {
   marketLogin: (email: string, password: string) =>
     call<MarketAccount>("market_login", { email, password }),
   marketLogout: () => call<void>("market_logout"),
-  marketMyOrders: () => call<MarketOrders>("market_my_orders"),
+  marketMyListings: () => call<MarketSnapshot>("market_my_listings"),
   marketSaleSafety: (itemId: string, saleSafety: SaleSafetySettings) =>
     call<MarketItemSaleSafety | null>("market_sale_safety", {
       itemId,
@@ -244,7 +244,6 @@ export const api = {
     call<ItemListings>("market_item_orders", { slug }),
   marketPostRiven: (itemId: string, choices: ListingChoices) =>
     call<string>("market_post_riven", { itemId, choices }),
-  marketMyAuctions: () => call<Auction[]>("market_my_auctions"),
   marketEditAuction: (id: string, choices: ListingChoices) =>
     call<Auction>("market_edit_auction", { id, choices }),
   marketSetAuctionVisible: (id: string, visible: boolean) =>

@@ -1,14 +1,15 @@
 use chrono::Utc;
 use tauri::{AppHandle, Runtime};
+use tracing::warn;
 use wf_core::{
-    ComparedStat, CraftDetails, DeltaRow, FoundryTab, InventoryTab, ItemSummary, MasteryOptions,
-    MasteryOrdering, MasteryTab, OpeningRow, RelicPlan, RelicPlannerTab, RelicSource,
-    ResetChecklistManualRowId, ResetChecklistTab, ResourceQuery, ResourcesTab, RivenComparables,
-    RivensTab, StatsItemHistory, StatsTab, StoredTrade, SyndicatesTab,
+    ComparedStat, CoreError, CraftDetails, DeltaRow, FoundryTab, InventoryTab, ItemSummary,
+    MasteryOptions, MasteryOrdering, MasteryTab, OpeningRow, RelicPlan, RelicPlannerTab,
+    RelicSource, ResetChecklistManualRowId, ResetChecklistTab, ResourceQuery, ResourcesTab,
+    RivenComparables, RivensTab, StatsItemHistory, StatsTab, StoredTrade, SyndicatesTab,
 };
 
 use super::{Shared, compute, missing_inventory, ready, since};
-use crate::error::CommandResult;
+use crate::error::{CommandResult, cause_chain};
 use crate::runtime::{self, AppEvent};
 use crate::settings::SaleSafetySettings;
 use crate::state::{lock, read};
@@ -114,10 +115,19 @@ pub async fn riven_comparables(
     Ok(Some(lock(&state.core).riven_comparables(&shown, &auctions)))
 }
 
+fn stats_result<T>(card: &str, loaded: Result<T, CoreError>) -> CommandResult<T> {
+    if let Err(error) = &loaded {
+        warn!(card, error = cause_chain(error), "Stats not loaded");
+    }
+
+    Ok(loaded?)
+}
+
 #[tauri::command]
 pub async fn stats_tab(state: Shared<'_>, since_ms: Option<i64>) -> CommandResult<StatsTab> {
     let state = ready(&state).await?;
-    Ok(lock(&state.core).stats_tab(since(since_ms), Utc::now())?)
+    let loaded = lock(&state.core).stats_tab(since(since_ms), Utc::now());
+    stats_result("history", loaded)
 }
 
 #[tauri::command]
@@ -126,7 +136,8 @@ pub async fn stats_deltas(
     since_ms: Option<i64>,
 ) -> CommandResult<Vec<DeltaRow>> {
     let state = ready(&state).await?;
-    Ok(lock(&state.core).stats_deltas(since(since_ms))?)
+    let loaded = lock(&state.core).stats_deltas(since(since_ms));
+    stats_result("changes", loaded)
 }
 
 #[tauri::command]
@@ -136,7 +147,8 @@ pub async fn stats_item_history(
     since_ms: Option<i64>,
 ) -> CommandResult<Vec<StatsItemHistory>> {
     let state = ready(&state).await?;
-    Ok(lock(&state.core).stats_item_history(&item_types, since(since_ms), Utc::now())?)
+    let loaded = lock(&state.core).stats_item_history(&item_types, since(since_ms), Utc::now());
+    stats_result("items", loaded)
 }
 
 #[tauri::command]
@@ -151,7 +163,8 @@ pub async fn stats_openings(
     since_ms: Option<i64>,
 ) -> CommandResult<Vec<OpeningRow>> {
     let state = ready(&state).await?;
-    Ok(lock(&state.core).relic_openings(since(since_ms))?)
+    let loaded = lock(&state.core).relic_openings(since(since_ms));
+    stats_result("relics", loaded)
 }
 
 #[tauri::command]
@@ -160,7 +173,8 @@ pub async fn stats_trades(
     since_ms: Option<i64>,
 ) -> CommandResult<Vec<StoredTrade>> {
     let state = ready(&state).await?;
-    Ok(lock(&state.core).store().trades(since(since_ms))?)
+    let loaded = lock(&state.core).store().trades(since(since_ms));
+    stats_result("trades", loaded)
 }
 
 #[tauri::command]

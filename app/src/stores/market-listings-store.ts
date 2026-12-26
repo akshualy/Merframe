@@ -5,7 +5,6 @@ interface MarketListingsState {
   orders: MarketOrders;
   auctions: Auction[];
   at: string | null;
-  setListings: (orders: MarketOrders, auctions: Auction[], at: string) => void;
   applySnapshot: (snapshot: MarketSnapshot) => void;
   clear: () => void;
 }
@@ -18,7 +17,6 @@ const EMPTY = {
 
 export const useMarketListingsStore = create<MarketListingsState>((set) => ({
   ...EMPTY,
-  setListings: (orders, auctions, at) => set({ orders, auctions, at }),
   applySnapshot: (snapshot) =>
     set((state) => ({
       orders: snapshot.orders ?? state.orders,

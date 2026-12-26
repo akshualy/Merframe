@@ -24,7 +24,6 @@ pub enum Event {
     ReturnedToShip,
     RelicRewardScreenOpened,
     OwnRelicReward {
-        account_id: String,
         store_item: String,
     },
     SquadRewardInfoReceived {
@@ -208,7 +207,7 @@ pub(crate) fn compiled(pattern: &str) -> Regex {
 
 static LOGGED_IN: LazyLock<Regex> = LazyLock::new(|| compiled(r"Logged in\s+([^\s(]+)"));
 static OWN_RELIC_REWARD: LazyLock<Regex> =
-    LazyLock::new(|| compiled(r"VoidProjections: ([0-9a-f]{24}) gets reward (\S+)$"));
+    LazyLock::new(|| compiled(r"VoidProjections: local player gets reward (\S+)"));
 static SQUAD_REWARD_INFO_RECEIVED: LazyLock<Regex> = LazyLock::new(|| {
     compiled(r"VoidProjections: (?:Client|Host) got reward info from ([0-9a-f]{24})$")
 });
@@ -317,8 +316,7 @@ fn relic_rewards(message: &str) -> Option<Event> {
     }
     if let Some(captures) = OWN_RELIC_REWARD.captures(message) {
         return Some(Event::OwnRelicReward {
-            account_id: captures[1].to_owned(),
-            store_item: captures[2].to_owned(),
+            store_item: captures[1].to_owned(),
         });
     }
     if let Some(captures) = SQUAD_REWARD_INFO_RECEIVED.captures(message) {
@@ -777,12 +775,11 @@ mod tests {
     #[test]
     fn own_relic_reward() {
         let event = classify(&line(
-            "VoidProjections: 5f0a1b2c3d4e5f6a7b8c9d0e gets reward /Lotus/StoreItems/Types/Recipes/Weapons/PrimeDaikyuBlueprint",
+            "VoidProjections: local player gets reward /Lotus/StoreItems/Types/Recipes/Weapons/PrimeDaikyuBlueprint",
         ));
         assert_eq!(
             event,
             Some(Event::OwnRelicReward {
-                account_id: "5f0a1b2c3d4e5f6a7b8c9d0e".to_owned(),
                 store_item: "/Lotus/StoreItems/Types/Recipes/Weapons/PrimeDaikyuBlueprint"
                     .to_owned(),
             })

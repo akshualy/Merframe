@@ -102,8 +102,7 @@ impl Engine {
                 };
                 Vec::new()
             }
-            LogEvent::OwnRelicReward { account_id, .. }
-            | LogEvent::SquadRewardInfoReceived { account_id } => {
+            LogEvent::SquadRewardInfoReceived { account_id } => {
                 self.reward_screen.players.insert(account_id.clone());
                 Vec::new()
             }
@@ -378,7 +377,7 @@ mod tests {
         let mut engine = Engine::new(AlertSettings::default());
         let now = at(0);
         assert_eq!(engine.reward_player_count(), 1);
-        for account in ["a", "b", "c"] {
+        for account in ["a", "b", "c", "a"] {
             engine.handle_log_event(
                 &LogEvent::SquadRewardInfoReceived {
                     account_id: account.to_owned(),
@@ -386,13 +385,6 @@ mod tests {
                 now,
             );
         }
-        engine.handle_log_event(
-            &LogEvent::OwnRelicReward {
-                account_id: "a".to_owned(),
-                store_item: "/Lotus/StoreItems/Types/Recipes/Components/FormaBlueprint".to_owned(),
-            },
-            now,
-        );
         assert_eq!(engine.reward_player_count(), 3);
         engine.handle_log_event(&LogEvent::RelicRewardScreenOpened, now);
         assert_eq!(engine.reward_player_count(), 1);

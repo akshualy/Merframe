@@ -2,6 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { check } from "@tauri-apps/plugin-updater";
 import { FolderOpen, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Ago } from "@/components/ago";
 import { Disclosure, TERMS_LINK } from "@/components/disclosure";
 import {
   ExternalLinkButton,
@@ -13,7 +14,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
 import { api, reportError } from "@/lib/bridge";
-import { ago } from "@/lib/format";
 import { notify } from "@/lib/toast";
 import { useAppStore } from "@/stores/app-store";
 
@@ -159,11 +159,15 @@ export function AboutPage() {
           </div>
           <div className="flex flex-col">
             <Hint as="dt">Last scan</Hint>
-            <dd className="text-sm">{ago(status?.last_scan_at)}</dd>
+            <dd className="text-sm">
+              <Ago at={status?.last_scan_at} />
+            </dd>
           </div>
           <div className="flex flex-col">
             <Hint as="dt">World state</Hint>
-            <dd className="text-sm">{ago(status?.world_state_at)}</dd>
+            <dd className="text-sm">
+              <Ago at={status?.world_state_at} />
+            </dd>
           </div>
           <div className="flex flex-col @sm:col-span-2">
             <Hint as="dt">Merframe log</Hint>
