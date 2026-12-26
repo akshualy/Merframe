@@ -29,6 +29,31 @@ pub(crate) const EQUIPMENT_CATEGORIES: [&str; 14] = [
     "DataKnives",
 ];
 
+pub(crate) fn category_name(category: &str) -> &str {
+    match category {
+        "MiscItems" => "Miscellaneous",
+        "Recipes" => "Blueprints",
+        "RawUpgrades" => "Mods and Arcanes",
+        "Consumables" => "Gear",
+        "LevelKeys" => "Keys",
+        "FusionTreasures" => "Ayatan Sculptures",
+        "Suits" => "Warframes",
+        "LongGuns" => "Primary Weapons",
+        "Pistols" => "Secondary Weapons",
+        "Melee" => "Melee Weapons",
+        "SpaceSuits" => "Archwings",
+        "SpaceGuns" => "Arch-guns",
+        "SpaceMelee" => "Arch-melee",
+        "SentinelWeapons" => "Companion Weapons",
+        "MechSuits" => "Necramechs",
+        "Hoverboards" => "K-Drives",
+        "MoaPets" => "MOAs and Hounds",
+        "KubrowPets" => "Beasts",
+        "DataKnives" => "Parazons",
+        _ => category,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemDelta {
     pub item_type: String,

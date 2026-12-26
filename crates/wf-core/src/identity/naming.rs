@@ -1,7 +1,5 @@
 use wf_data::{Component, Item};
 
-use crate::catalog::part_name;
-
 pub fn market_slug(display_name: &str) -> String {
     let mut slug = String::with_capacity(display_name.len());
     let mut pending_separator = false;
@@ -17,6 +15,18 @@ pub fn market_slug(display_name: &str) -> String {
         }
     }
     slug
+}
+
+pub(crate) fn part_name(item: &Item, component: &Component) -> String {
+    let names_item = item
+        .name
+        .split(' ')
+        .any(|word| component.name.starts_with(word));
+    if names_item {
+        component.name.clone()
+    } else {
+        format!("{} {}", item.name, component.name)
+    }
 }
 
 pub(crate) fn part_market_slug(item: &Item, component: &Component) -> String {
@@ -83,6 +93,21 @@ pub(crate) fn part_identity(unique_name: &str) -> &str {
 mod tests {
     use super::*;
     use crate::catalog::fixtures::{TRINITY_PRIME_SYSTEMS, TRINITY_PRIME_SYSTEMS_BLUEPRINT};
+
+    #[test]
+    fn part_name_of_broken_war() {
+        let items = r#"[{"uniqueName": "/Lotus/Weapons/BrokenWar", "name": "Broken War",
+            "category": "Melee", "type": "Melee", "tradable": false,
+            "components": [{"uniqueName": "/Lotus/Types/Recipes/WarBlade", "itemCount": 1}]}]"#;
+        let components = r#"[{"uniqueName": "/Lotus/Types/Recipes/WarBlade", "name": "War Blade",
+            "tradable": true}]"#;
+        let data = wf_data::GameData::from_json(items, "[]", components).unwrap();
+        let (item, component) = data
+            .component_by_unique_name("/Lotus/Types/Recipes/WarBlade")
+            .unwrap();
+
+        assert_eq!(part_name(item, component), "War Blade");
+    }
 
     #[test]
     fn component_blueprint_aliases() {

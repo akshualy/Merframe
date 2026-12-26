@@ -31,6 +31,15 @@ impl Refinement {
         }
     }
 
+    fn common_chance(self) -> f64 {
+        match self {
+            Self::Intact => 25.33,
+            Self::Exceptional => 23.33,
+            Self::Flawless => 20.0,
+            Self::Radiant => 16.67,
+        }
+    }
+
     pub fn projection_suffix(self) -> &'static str {
         match self {
             Self::Intact => "Bronze",
@@ -139,6 +148,17 @@ struct RawReward {
     item: RawRewardItem,
 }
 
+impl RawReward {
+    /// WFCD marks common rewards uncommon, only their chance tells them apart.
+    fn rarity(&self, refinement: Refinement) -> Rarity {
+        if (self.chance - refinement.common_chance()).abs() < 0.01 {
+            Rarity::Common
+        } else {
+            self.rarity
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct RawRewardItem {
     name: String,
@@ -177,6 +197,7 @@ pub(crate) fn parse_relics(json: &str) -> Result<Vec<Relic>> {
         let Some(name) = relic_name(&entry.name) else {
             continue;
         };
+
         let refinement = projection_refinement(&entry.unique_name);
         let relic = grouped
             .entry(projection_family(&entry.unique_name).to_owned())
@@ -195,12 +216,15 @@ pub(crate) fn parse_relics(json: &str) -> Result<Vec<Relic>> {
                 rewards: HashMap::new(),
                 drops: Vec::new(),
             });
+
         if let Some(image) = entry.image_name.clone() {
             relic.image_names.insert(refinement, image);
         }
+
         if relic.drops.is_empty() {
             relic.drops = best_chance_per_location(entry.drops);
         }
+
         relic.unique_names.insert(refinement, entry.unique_name);
         relic.rewards.insert(
             refinement,
@@ -208,15 +232,16 @@ pub(crate) fn parse_relics(json: &str) -> Result<Vec<Relic>> {
                 .rewards
                 .into_iter()
                 .map(|reward| RelicReward {
+                    rarity: reward.rarity(refinement),
                     item_name: reward.item.name,
                     item_unique_name: reward.item.unique_name,
-                    rarity: reward.rarity,
                     chance: reward.chance,
                     market_slug: reward.item.warframe_market.map(|slug| slug.url_name),
                 })
                 .collect(),
         );
     }
+
     Ok(grouped.into_values().collect())
 }
 
@@ -264,6 +289,28 @@ mod tests {
             .find(|reward| reward.item_name == "Forma Blueprint")
             .unwrap();
         assert_eq!(forma.market_slug, None);
+    }
+
+    #[test]
+    fn three_common_two_uncommon_one_rare() {
+        let relics = parse_relics(include_str!("../tests/fixtures/relics.json")).unwrap();
+        for relic in &relics {
+            for refinement in Refinement::ALL {
+                let count = |rarity| {
+                    relic
+                        .rewards_for(refinement)
+                        .iter()
+                        .filter(|reward| reward.rarity == rarity)
+                        .count()
+                };
+                assert_eq!(
+                    [Rarity::Common, Rarity::Uncommon, Rarity::Rare].map(count),
+                    [3, 2, 1],
+                    "{} {refinement:?}",
+                    relic.name
+                );
+            }
+        }
     }
 
     #[test]

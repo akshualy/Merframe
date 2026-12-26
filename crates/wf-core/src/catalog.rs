@@ -246,15 +246,6 @@ pub(crate) fn is_part(component: &Component) -> bool {
     component.unique_name.starts_with(RECIPE_PREFIX)
 }
 
-pub(crate) fn part_name(item: &Item, component: &Component) -> String {
-    let set = item.name.split(' ').next().unwrap_or(&item.name);
-    if component.name.starts_with(set) {
-        component.name.clone()
-    } else {
-        format!("{} {}", item.name, component.name)
-    }
-}
-
 pub(crate) fn display_name_from_path(path: &str) -> String {
     let tail = path.rsplit_once('/').map_or(path, |(_, tail)| tail);
     let mut out = String::with_capacity(tail.len() + 8);
@@ -601,6 +592,7 @@ pub mod fixtures {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::identity::part_name;
     use fixtures::{BRATON_PRIME_BARREL, TRINITY_PRIME_SYSTEMS, TRINITY_PRIME_SYSTEMS_BLUEPRINT};
     use wf_data::Refinement;
 

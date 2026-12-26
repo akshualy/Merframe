@@ -60,6 +60,25 @@ pub(super) fn endo_per_bundle(item_type: &str) -> Option<u32> {
         .map(|(_, endo)| *endo)
 }
 
+fn credits_per_pickup(item_type: &str) -> Option<u32> {
+    item_type
+        .strip_prefix(CREDITS_DIRECTORY)?
+        .strip_suffix("Credits")?
+        .parse()
+        .ok()
+}
+
+pub(super) fn reward_label(record: &ItemRecord, count: u32) -> String {
+    let amount = |per_reward: u32| thousands(i64::from(count * per_reward));
+    if let Some(endo) = endo_per_bundle(&record.unique_name) {
+        format!("{} Endo", amount(endo))
+    } else if let Some(credits) = credits_per_pickup(&record.unique_name) {
+        format!("{} Credits", amount(credits))
+    } else {
+        counted_label(i64::from(count), &record.name)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
 #[serde(default)]
@@ -222,12 +241,8 @@ fn world_bounty_rewards(
         .into_iter()
         .map(|reward| {
             let record = holdings.items.resolve(&reward.store_item);
-            let label = match endo_per_bundle(&record.unique_name) {
-                Some(endo) => format!("{} Endo", thousands(i64::from(reward.item_count * endo))),
-                None => counted_label(i64::from(reward.item_count), &record.name),
-            };
             WorldBountyReward {
-                label,
+                label: reward_label(&record, reward.item_count),
                 image_name: reward_image_name(&record),
                 chance: reward.probability,
                 wanted: matching.iter().any(|filter| filter.wants_reward(reward)),
@@ -491,7 +506,7 @@ pub(super) mod tests {
         "/Lotus/Types/Game/MissionDecks/VenusJobMissionRewards/VenusTierBTableARewards": [],
         "/Lotus/Types/Game/MissionDecks/VenusJobMissionRewards/VenusTierCTableBRewards": [],
         "/Lotus/Types/Game/MissionDecks/VenusJobMissionRewards/VenusTierCTableARewards": [
-            [{"type":"/Lotus/StoreItems/Types/PickUps/Credits/1500Credits","itemCount":1,"probability":1.0}]
+            [{"type":"/Lotus/StoreItems/Types/PickUps/Credits/1500Credits","itemCount":3,"probability":1.0}]
         ]
     }"#;
     const BOUNTIES: &str = r#"{
@@ -553,6 +568,7 @@ pub(super) mod tests {
         assert_eq!(unlisted.name, "Unlisted");
         assert_eq!(unlisted.level_range, "100");
         assert_ne!(unlisted.key, spy.key);
+        assert_eq!(credits.rewards[0].label, "4,500 Credits");
         assert_eq!(
             credits.rewards[0].image_name.as_deref(),
             Some("game/credits.png")

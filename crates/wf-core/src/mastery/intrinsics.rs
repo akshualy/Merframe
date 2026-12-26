@@ -58,7 +58,12 @@ pub(super) fn routes(inventory: &Inventory) -> [LevelUpRoute; 2] {
     ]
 }
 
-pub(super) fn row(kind: &'static str, name: &str, image_name: &str) -> MasteryItem {
+pub(super) fn row(
+    kind: &'static str,
+    name: &str,
+    image_name: &str,
+    totals: CategoryTotals,
+) -> MasteryItem {
     MasteryItem {
         unique_name: kind.to_owned(),
         name: name.to_owned(),
@@ -70,7 +75,7 @@ pub(super) fn row(kind: &'static str, name: &str, image_name: &str) -> MasteryIt
         level: Level {
             current: 0,
             max: 0,
-            xp_remaining: INTRINSIC_MASTERY_XP,
+            xp_remaining: u64::from(totals.max - totals.current) * INTRINSIC_MASTERY_XP,
         },
         acquisition: Acquisition {
             missing_parts: INTRINSIC_RANKS_PER_SCHOOL as usize,
@@ -100,5 +105,12 @@ mod tests {
         assert_eq!(railjack.max, 50);
         assert_eq!(duviri.current, 40);
         assert_eq!(duviri.max, 40);
+    }
+
+    #[test]
+    fn row_counts_every_open_rank() {
+        let railjack = row("railjackIntrinsics", "", "", CategoryTotals::new(1, 50));
+
+        assert_eq!(railjack.level.xp_remaining, 73_500);
     }
 }

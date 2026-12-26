@@ -224,6 +224,7 @@ export function MarketPanel() {
       return;
     }
     if (!signedIn) {
+      hide();
       navigate("/market");
       return;
     }
@@ -267,6 +268,7 @@ export function MarketPanel() {
   }, [
     selected,
     signedIn,
+    hide,
     navigate,
     platinum,
     quantity,
@@ -311,7 +313,7 @@ export function MarketPanel() {
   return (
     <aside
       className={cn(
-        "bg-card flex w-96 shrink-0 flex-col border-l",
+        "bg-card max-xl:animate-in max-xl:slide-in-from-right flex w-96 shrink-0 flex-col border-l max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-30 max-xl:shadow-lg",
         !open && "hidden",
       )}
     >

@@ -8,7 +8,7 @@ import {
 } from "recharts";
 import { readingsTooltip } from "@/components/chart-hover";
 import { Hint } from "@/components/ui/hint";
-import { percent } from "@/lib/format";
+import { share } from "@/lib/format";
 
 export interface Slice {
   key: string;
@@ -62,7 +62,7 @@ export function PieChart({
                     key: slice.key,
                     color: slice.color,
                     text: format(slice.value),
-                    note: percent(slice.value / total, 0),
+                    note: share(slice.value, total),
                   },
                 ])}
               />
@@ -80,11 +80,11 @@ export function PieChart({
               <span className="text-foreground flex-1 truncate">
                 {slice.label}
               </span>
-              <span className="text-foreground font-bold tabular-nums">
+              <span className="text-foreground font-bold">
                 {format(slice.value)}
               </span>
-              <span className="text-muted-foreground w-10 text-right text-xs tabular-nums">
-                {percent(slice.value / total, 0)}
+              <span className="text-muted-foreground w-10 text-right text-xs">
+                {share(slice.value, total)}
               </span>
             </li>
           ))}

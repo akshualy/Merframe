@@ -11,6 +11,7 @@ import {
   percent,
   plat,
   secondsUntil,
+  share,
   spansYears,
 } from "@/lib/format";
 
@@ -74,6 +75,13 @@ describe("percent", () => {
 
   it("dash for missing", () => {
     expect(percent(undefined)).toBe("-");
+  });
+});
+
+describe("share", () => {
+  it("rounds and never shows a real share as zero", () => {
+    expect(share(96, 10_000)).toBe("1%");
+    expect(share(1, 1000)).toBe("<1%");
   });
 });
 

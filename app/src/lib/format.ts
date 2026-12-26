@@ -35,6 +35,11 @@ export function percent(value: number | null | undefined, digits = 1): string {
   return `${truncated}%`;
 }
 
+export function share(value: number, total: number): string {
+  const rounded = Math.round((value / total) * 100);
+  return rounded === 0 && value > 0 ? "<1%" : `${rounded}%`;
+}
+
 export function countdown(seconds: number): string {
   if (seconds <= 0) {
     return "ready";

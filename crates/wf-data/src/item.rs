@@ -1,6 +1,6 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::markup::without_markup;
+use crate::markup::{capital_numerals, without_markup};
 
 pub fn store_item_to_type(path: &str) -> String {
     path.replacen("/Lotus/StoreItems/", "/Lotus/", 1)
@@ -92,10 +92,15 @@ pub(crate) struct ItemRecord {
     pub(crate) item: Item,
 }
 
+fn item_name<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    String::deserialize(deserializer).map(|name| capital_numerals(&name))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Item {
     #[serde(rename = "uniqueName")]
     pub unique_name: String,
+    #[serde(deserialize_with = "item_name")]
     pub name: String,
     pub category: String,
     #[serde(rename = "type")]
@@ -142,6 +147,8 @@ pub struct Item {
     pub compat_name: Option<String>,
     #[serde(rename = "isAugment")]
     pub is_augment: Option<bool>,
+    #[serde(rename = "availableChallenges")]
+    pub available_challenges: Option<Vec<crate::riven::RivenChallengeText>>,
 }
 
 pub const DEFAULT_MAX_RANK: u32 = 30;
@@ -165,6 +172,13 @@ impl Item {
             .map(|text| without_markup(&text));
 
         augmented.into_iter().chain(description)
+    }
+
+    pub fn riven_challenge(&self, challenge: &str) -> Option<&crate::riven::RivenChallengeText> {
+        self.available_challenges
+            .iter()
+            .flatten()
+            .find(|text| text.unique_name == challenge)
     }
 
     pub fn masterable(&self) -> bool {
@@ -311,6 +325,7 @@ pub(crate) mod tests {
             description: None,
             compat_name: None,
             is_augment: None,
+            available_challenges: None,
         }
     }
 

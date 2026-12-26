@@ -323,6 +323,35 @@ pub fn rank_multiplier(rank: u32) -> f64 {
     f64::from(rank + 1) / 9.0
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RivenChallengeText {
+    #[serde(rename = "fullName")]
+    pub unique_name: String,
+    pub description: String,
+    #[serde(default)]
+    pub complications: Vec<RivenComplicationText>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RivenComplicationText {
+    #[serde(rename = "fullName")]
+    pub unique_name: String,
+    pub description: String,
+}
+
+impl RivenChallengeText {
+    pub fn without_count(&self) -> String {
+        without_markup(&self.description.replace("|COUNT| ", ""))
+    }
+
+    pub fn complication(&self, complication: &str) -> Option<String> {
+        self.complications
+            .iter()
+            .find(|text| text.unique_name == complication)
+            .map(|text| without_markup(text.description.trim_start_matches(", ")))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,6 +363,25 @@ mod tests {
     fn data() -> RivenData {
         let items: Vec<Item> = serde_json::from_str(ITEMS).unwrap();
         RivenData::from_items(&items)
+    }
+
+    #[test]
+    fn riven_complication_text() {
+        let text: RivenChallengeText = serde_json::from_value(serde_json::json!({
+            "fullName": "/Lotus/Types/Challenges/RandomizedKill",
+            "description": "Kill |COUNT| Enemies",
+            "complications": [{
+                "fullName": "/Lotus/Types/Challenges/Complications/SoloPlayer",
+                "description": ", while alone or in Solo Mode"
+            }]
+        }))
+        .unwrap();
+
+        assert_eq!(
+            text.complication("/Lotus/Types/Challenges/Complications/SoloPlayer")
+                .as_deref(),
+            Some("while alone or in Solo Mode")
+        );
     }
 
     #[test]

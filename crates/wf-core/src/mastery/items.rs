@@ -8,8 +8,8 @@ use super::{
     MasteryOptions,
 };
 use crate::account::Account;
-use crate::catalog::{Catalog, Stock, names_a_prime, part_name};
-use crate::identity::{ItemTable, part_identity};
+use crate::catalog::{Catalog, Stock, names_a_prime};
+use crate::identity::{ItemTable, part_identity, part_name};
 use crate::prices::PriceSource;
 use crate::view::View;
 

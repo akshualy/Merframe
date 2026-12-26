@@ -4,9 +4,9 @@ use wf_data::Refinement;
 use wf_inventory::{Inventory, ObjectId, Upgrade};
 
 use crate::account::change_stack;
-use crate::catalog::{Catalog, part_name};
+use crate::catalog::Catalog;
 use crate::events::{ScannedTrade, ScannedTradeItem};
-use crate::identity::ItemTable;
+use crate::identity::{ItemTable, part_name};
 use crate::rivens::traded_riven_name;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

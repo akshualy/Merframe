@@ -5,8 +5,8 @@ use wf_data::{Component, Item, base_warframe_name, helminth_ability};
 use wf_inventory::Inventory;
 use wf_worldstate::WorldState;
 
-use crate::catalog::{Catalog, is_adversary_weapon, is_umbra, names_a_prime, part_name, recipe_of};
-use crate::identity::ItemTable;
+use crate::catalog::{Catalog, is_adversary_weapon, is_umbra, names_a_prime, recipe_of};
+use crate::identity::{ItemTable, part_name};
 use crate::mastery::{MasteryGate, includes_founders, kind_of, masterable};
 use crate::resurgence::prime_resurgence;
 use crate::view::View;

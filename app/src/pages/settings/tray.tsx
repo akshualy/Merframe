@@ -33,7 +33,7 @@ export function TraySetting({
   return (
     <Section
       title="Tray"
-      description="How Merframe decides when to hide in the tray bar. Through the tray icon you can chose to show Merframe again, or fully close the app."
+      description="How Merframe decides when to hide in the tray bar. Through the tray icon you can choose to show Merframe again, or fully close the app."
     >
       <div className="grid gap-3 @sm:grid-cols-2">
         <SelectField

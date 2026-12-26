@@ -81,18 +81,10 @@ fn order_items(
                 })
                 .collect();
             rows.sort_by(|left, right| {
-                let rank = |item: &MasteryItem| {
-                    if item.owned {
-                        1
-                    } else {
-                        item.acquisition.missing_parts
-                    }
-                };
                 right
                     .owned
                     .cmp(&left.owned)
-                    .then_with(|| rank(left).cmp(&rank(right)))
-                    .then_with(|| right.level.xp_remaining.cmp(&left.level.xp_remaining))
+                    .then_with(|| left.level.xp_remaining.cmp(&right.level.xp_remaining))
                     .then_with(|| left.name.cmp(&right.name))
             });
             rows
@@ -147,6 +139,7 @@ fn unfinished_intrinsics(summary: &MasterySummary) -> Vec<MasteryItem> {
             "duviriIntrinsics",
             "Duviri intrinsics",
             "game/intrinsics-drifter.png",
+            summary.intrinsic_duviri,
         ));
     }
     if started(summary.intrinsic_railjack) {
@@ -154,6 +147,7 @@ fn unfinished_intrinsics(summary: &MasterySummary) -> Vec<MasteryItem> {
             "railjackIntrinsics",
             "Railjack intrinsics",
             "game/intrinsics-railjack.png",
+            summary.intrinsic_railjack,
         ));
     }
     extras
@@ -375,6 +369,15 @@ mod tests {
         if let (Some(first_unowned), Some(last_owned)) = (first_unowned, last_owned) {
             assert!(last_owned < first_unowned);
         }
+
+        let owned_xp_left: Vec<u64> = tab
+            .recommended
+            .iter()
+            .filter(|item| item.owned)
+            .map(|item| item.level.xp_remaining)
+            .collect();
+        assert!(owned_xp_left.is_sorted(), "{owned_xp_left:?}");
+
         assert!(
             !tab.recommended
                 .iter()

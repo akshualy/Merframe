@@ -117,7 +117,10 @@ export function rivenColumns(
           <span className="flex flex-wrap gap-1">
             {row.original.attributes.map((attribute) => (
               <span key={attribute.tag} className="flex items-center gap-1">
-                <Badge variant={attribute.curse ? "warning" : "secondary"}>
+                <Badge
+                  variant={attribute.curse ? "warning" : "secondary"}
+                  className="shrink whitespace-normal"
+                >
                   {attributeText(attribute)}
                 </Badge>
                 <SplicedMark attribute={attribute} />

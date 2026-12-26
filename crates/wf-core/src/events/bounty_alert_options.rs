@@ -5,7 +5,8 @@ use serde::Serialize;
 use wf_data::store_item_to_type;
 
 use super::bounties::{
-    BOUNTY_SYNDICATES, ISOLATION_VAULT, endo_per_bundle, reward_image_name, syndicate_name,
+    BOUNTY_SYNDICATES, ISOLATION_VAULT, endo_per_bundle, reward_image_name, reward_label,
+    syndicate_name,
 };
 use crate::catalog::Catalog;
 use crate::identity::ItemTable;
@@ -67,7 +68,7 @@ pub(crate) fn bounty_alert_options(catalog: &Catalog, items: &ItemTable) -> Boun
             BountyAlertOption {
                 name: match endo_per_bundle(&item_type) {
                     Some(endo) => format!("Endo ({endo} per bundle)"),
-                    None => record.name.clone(),
+                    None => reward_label(&record, 1),
                 },
                 image_name: reward_image_name(&record),
                 value: item_type,
@@ -116,7 +117,7 @@ mod tests {
         assert_eq!(
             names(&options.rewards),
             [
-                "1500 Credits",
+                "1,500 Credits",
                 "Cetus Wisp Item",
                 "Cryotic",
                 "Endo (50 per bundle)"

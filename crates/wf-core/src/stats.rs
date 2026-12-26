@@ -4,6 +4,7 @@ use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use serde::Serialize;
 
 use crate::account::Account;
+use crate::delta::category_name;
 use crate::identity::ItemTable;
 use crate::inventory_view::ItemSummary;
 use crate::store::{RelicOpening, StatPoint, StoredDelta, TimeRange};
@@ -33,7 +34,7 @@ pub(crate) fn delta_rows(items: &ItemTable, deltas: Vec<StoredDelta>) -> Vec<Del
         .map(|delta| DeltaRow {
             name: items.name(&delta.item_type),
             item_type: delta.item_type,
-            category: delta.category,
+            category: category_name(&delta.category).to_owned(),
             delta: delta.delta,
         })
         .collect()
@@ -376,6 +377,7 @@ mod naming_tests {
             }],
         );
         assert_eq!(deltas[0].name, format!("{} Relic (Radiant)", relic.name));
+        assert_eq!(deltas[0].category, "Miscellaneous");
         let openings = opening_rows(
             &items,
             vec![RelicOpening {

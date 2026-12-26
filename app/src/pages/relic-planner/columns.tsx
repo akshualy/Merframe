@@ -128,7 +128,7 @@ export function plannerColumns(
       meta: { numeric: true, label: "Expected plat" },
       accessorFn: (row) => row.value.expected_plat,
       cell: ({ row }) => (
-        <span className="flex flex-col justify-end">
+        <span className="flex flex-col items-end">
           <Amount currency="platinum" className="font-bold">
             {plat(row.original.value.expected_plat)}
           </Amount>

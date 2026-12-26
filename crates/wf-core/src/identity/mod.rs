@@ -13,7 +13,6 @@ use wf_inventory::RIVEN_MARKER;
 
 use crate::catalog::{
     Catalog, VaultStatus, component_image, display_name_from_path, is_fish, names_a_prime,
-    part_name,
 };
 use crate::inventory_view::ItemSummary;
 
@@ -23,7 +22,7 @@ pub(crate) use listing::traded_as;
 pub use naming::market_slug;
 pub(crate) use naming::{
     ambassador_blueprint, blueprint_of, component_of, held_names, is_landing_craft_part,
-    part_identity, part_market_slug, part_tradable,
+    part_identity, part_market_slug, part_name, part_tradable,
 };
 
 pub(crate) const OUBLIETTE_KEY: &str = "/Lotus/Types/Keys/Nightwave/GlassmakerBossFightKey";

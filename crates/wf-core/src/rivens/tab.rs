@@ -1,10 +1,11 @@
 use indexmap::IndexMap;
+use wf_data::RivenChallengeText;
 use wf_inventory::{Inventory, RivenChallenge, Upgrade};
 
 use super::grading::compat_path;
 use super::station::compat_weapon;
 use super::{Grader, RIVEN_MOD_SUFFIX, RivenRow, RivensTab, VeiledGroup, VeiledRiven};
-use crate::catalog::display_name_from_path;
+use crate::catalog::{Catalog, display_name_from_path};
 use crate::identity::ItemTable;
 use crate::listings::MarketListings;
 
@@ -38,21 +39,33 @@ impl VeiledRiven {
     }
 }
 
-fn veiled(inventory: &Inventory, items: &ItemTable) -> Vec<VeiledGroup> {
-    let mut groups: IndexMap<String, VeiledGroup> = IndexMap::new();
+fn veiled(inventory: &Inventory, items: &ItemTable, catalog: &Catalog) -> Vec<VeiledGroup> {
+    let mut groups: IndexMap<(String, Option<String>), VeiledGroup> = IndexMap::new();
     let mut push = |challenge_id: String, complication: Option<String>, riven: VeiledRiven| {
         let group = groups
-            .entry(challenge_id)
-            .or_insert_with_key(|challenge_id| VeiledGroup {
-                challenge_id: challenge_id.clone(),
-                challenge: display_name_from_path(challenge_id),
-                complication: complication.as_deref().map(display_name_from_path),
-                count: 0,
-                rivens: Vec::new(),
+            .entry((challenge_id, complication))
+            .or_insert_with_key(|(challenge_id, complication)| {
+                let text = catalog
+                    .item(&riven.item_type)
+                    .and_then(|item| item.riven_challenge(challenge_id));
+                VeiledGroup {
+                    challenge_id: challenge_id.clone(),
+                    challenge: text.map_or_else(
+                        || display_name_from_path(challenge_id),
+                        RivenChallengeText::without_count,
+                    ),
+                    complication: complication.as_deref().map(|complication| {
+                        text.and_then(|text| text.complication(complication))
+                            .unwrap_or_else(|| display_name_from_path(complication))
+                    }),
+                    count: 0,
+                    rivens: Vec::new(),
+                }
             });
         group.count += riven.count;
         group.rivens.push(riven);
     };
+
     for upgrade in inventory.rivens() {
         let Some(challenge) = upgrade
             .fingerprint()
@@ -60,6 +73,7 @@ fn veiled(inventory: &Inventory, items: &ItemTable) -> Vec<VeiledGroup> {
         else {
             continue;
         };
+
         push(
             challenge.challenge_type.clone(),
             challenge.complication.clone(),
@@ -72,6 +86,7 @@ fn veiled(inventory: &Inventory, items: &ItemTable) -> Vec<VeiledGroup> {
             ),
         );
     }
+
     for stack in inventory.pre_veiled_rivens() {
         push(
             "Unrevealed".to_owned(),
@@ -85,6 +100,7 @@ fn veiled(inventory: &Inventory, items: &ItemTable) -> Vec<VeiledGroup> {
             ),
         );
     }
+
     for group in groups.values_mut() {
         group.rivens.sort_by(|left, right| {
             left.name
@@ -92,6 +108,7 @@ fn veiled(inventory: &Inventory, items: &ItemTable) -> Vec<VeiledGroup> {
                 .then(left.riven_id.cmp(&right.riven_id))
         });
     }
+
     groups.into_values().collect()
 }
 
@@ -102,7 +119,7 @@ pub fn display_name(row: &RivenRow) -> Option<String> {
 impl Grader<'_> {
     pub(crate) fn tab(&self, inventory: &Inventory, listings: &MarketListings) -> RivensTab {
         RivensTab {
-            veiled: veiled(inventory, self.items),
+            veiled: veiled(inventory, self.items, self.catalog),
             unveiled: self.rows(inventory, listings),
             attribution: self.attribution(),
         }
@@ -343,8 +360,8 @@ mod tests {
             .iter()
             .find(|group| group.challenge_id == "/Lotus/Types/Challenges/RandomizedKill")
             .expect("kill group");
-        assert_eq!(kills.challenge, "Randomized Kill");
-        assert_eq!(kills.complication.as_deref(), Some("Reset On New Day"));
+        assert_eq!(kills.challenge, "Kill Enemies");
+        assert_eq!(kills.complication.as_deref(), Some("in one day"));
         assert_eq!(kills.rivens.len(), 1);
         assert_eq!(kills.rivens[0].count, 1);
         assert_eq!(kills.rivens[0].required, 128);
@@ -401,6 +418,31 @@ mod tests {
                 .rivens
                 .iter()
                 .all(|riven| riven.name.ends_with(RIVEN_MOD_SUFFIX))
+        );
+    }
+
+    #[test]
+    fn veiled_group_per_complication() {
+        let inventory = fixtures::inventory_replacing(&[(
+            "Challenges/HighExterminationUndetected",
+            "Challenges/RandomizedKill",
+        )]);
+        let tab = fixture()
+            .grader()
+            .tab(&inventory, &MarketListings::default());
+        let complications: Vec<_> = tab
+            .veiled
+            .iter()
+            .filter(|group| group.challenge_id == "/Lotus/Types/Challenges/RandomizedKill")
+            .map(|group| (group.complication.as_deref(), group.count))
+            .collect();
+
+        assert_eq!(
+            complications,
+            [
+                (Some("in one day"), 1),
+                (Some("Equipped Damage Debuff Key"), 1)
+            ]
         );
     }
 

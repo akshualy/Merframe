@@ -839,6 +839,18 @@
   "tradable": false,
   "imageName": "OmegaMod.png",
   "masterable": false,
+  "availableChallenges": [
+   {
+    "fullName": "/Lotus/Types/Challenges/RandomizedKill",
+    "description": "Kill |COUNT| Enemies",
+    "complications": [
+     {
+      "fullName": "/Lotus/Types/Challenges/Complications/ResetOnNewDay",
+      "description": "in one day"
+     }
+    ]
+   }
+  ],
   "upgradeEntries": [
    {
     "tag": "WeaponArmorPiercingDamageMod",

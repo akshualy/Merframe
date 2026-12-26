@@ -32,8 +32,9 @@ pub use misc_item::{catch_grade, catch_size, misc_item_name};
 pub use nightwave::{NightwaveAct, NightwaveActs};
 pub use relic::{Refinement, Relic, RelicDrop, RelicReward, projection_family};
 pub use riven::{
-    MAX_RANK, RivenData, RivenStat, RivenType, TraitMultipliers, UpgradeEntry, UpgradeValue,
-    rank_multiplier, roll_multiplier, roll_share, trait_multipliers,
+    MAX_RANK, RivenChallengeText, RivenComplicationText, RivenData, RivenStat, RivenType,
+    TraitMultipliers, UpgradeEntry, UpgradeValue, rank_multiplier, roll_multiplier, roll_share,
+    trait_multipliers,
 };
 pub use star_chart::{StarChart, StarChartEntryFee, StarChartNode, StarChartQuest};
 pub use syndicate::{

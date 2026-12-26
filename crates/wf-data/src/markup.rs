@@ -35,6 +35,26 @@ pub(crate) fn title_name(text: &str) -> String {
         .join(" ")
 }
 
+pub(crate) fn capital_numerals(name: &str) -> String {
+    let is_numeral = |word: &str| {
+        word.starts_with(['I', 'V', 'X'])
+            && word
+                .chars()
+                .all(|letter| matches!(letter.to_ascii_uppercase(), 'I' | 'V' | 'X'))
+    };
+
+    name.split(' ')
+        .map(|word| {
+            if is_numeral(word) {
+                word.to_ascii_uppercase()
+            } else {
+                word.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -44,6 +64,15 @@ mod tests {
         assert_eq!(
             without_markup("Kill |COUNT| Enemies with <DT_POISON>Toxin Damage."),
             "Kill |COUNT| Enemies with Toxin Damage."
+        );
+    }
+
+    #[test]
+    fn roman_numerals_only() {
+        assert_eq!(capital_numerals("Ekwana Ii Jai"), "Ekwana II Jai");
+        assert_eq!(
+            capital_numerals("Tennovip Xi'An 2026 Glyph"),
+            "Tennovip Xi'An 2026 Glyph"
         );
     }
 

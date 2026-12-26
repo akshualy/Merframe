@@ -185,7 +185,10 @@ export function RivensPage() {
             {data && data.veiled.length > 0 ? (
               <div className="flex flex-col gap-3">
                 {data.veiled.map((group) => (
-                  <VeiledChallenge key={group.challenge_id} group={group} />
+                  <VeiledChallenge
+                    key={`${group.challenge_id}:${group.complication}`}
+                    group={group}
+                  />
                 ))}
               </div>
             ) : (
