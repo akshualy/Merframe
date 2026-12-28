@@ -256,7 +256,7 @@ export function UpdateSection({
         onChange={(checked) => patch({ check_for_updates: checked })}
         hint="You can manually check for updates on the &quot;About&quot; page regardless of this setting."
       >
-        Check for updates on start
+        Check for updates automatically
       </SwitchRow>
       <SwitchRow
         checked={draft.show_release_notes}

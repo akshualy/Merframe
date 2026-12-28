@@ -13,6 +13,7 @@ interface AppState {
   world: WorldStateView | null;
   settings: Settings | null;
   update: Update | null;
+  offeredVersion: string | null;
   settingsEditor: SettingsEditor | null;
   setReady: (ready: boolean) => void;
   setBootError: (message: string | null) => void;
@@ -39,6 +40,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   world: null,
   settings: null,
   update: null,
+  offeredVersion: null,
   settingsEditor: null,
   setReady: (ready) => set({ ready }),
   setBootError: (bootError) => set({ bootError }),
@@ -60,7 +62,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       return message;
     }
   },
-  setUpdate: (update) => set({ update }),
+  setUpdate: (update) =>
+    set(update ? { update, offeredVersion: update.version } : { update: null }),
   setSettingsEditor: (settingsEditor) => set({ settingsEditor }),
 }));
 

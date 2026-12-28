@@ -118,7 +118,7 @@ Services Merframe talks to:
 - `api.merframe.net`: a price cache run by me, so that Merframe does not ask warframe.market for every item separately. The app fetches this every 15 minutes by default and only downloads it when it changed. The cache itself checks Prime parts and sets every 30 minutes, other items with orders every 4 hours, the rest daily, and refreshes trade volumes and the 90-day history once a day. A price in Merframe is for Prime items at most about half an hour old, for anything else likely a couple hours.
 - `raw.githubusercontent.com`: item data from WFCD's `warframe-items`, and the Nightwave acts, syndicates, vendors and item names from `warframe-public-export-plus`.
 - `cdn.warframestat.us`: item images, downloaded once and kept in the app data directory.
-- `github.com`: the update check on start, and the update itself if you use the in-app updater.
+- `github.com`: the update check on start and every 6 hours, and the update itself if you use the in-app updater.
 - A Discord webhook, only if you set one up under notifications. It receives the alert types you pick there.
 
 ## How does Merframe work?
