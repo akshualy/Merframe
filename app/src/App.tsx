@@ -1,4 +1,3 @@
-import { check } from "@tauri-apps/plugin-updater";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { toast } from "sonner";
@@ -18,6 +17,7 @@ import { WindowCloseDialog } from "@/components/window-close-dialog";
 import { useAppliedTheme } from "@/hooks/use-applied-theme";
 import { useDisplayPreferences } from "@/hooks/use-display-preferences";
 import { useLatestAttempt } from "@/hooks/use-latest-attempt";
+import { useUpdateCheck } from "@/hooks/use-update-check";
 import { api, logError } from "@/lib/bridge";
 import { useAppStore, useSettings } from "@/stores/app-store";
 import { useMarketItemsStore } from "@/stores/market-items-store";
@@ -170,20 +170,8 @@ function Shell({
   onSyncIntroOpenChange: (open: boolean) => void;
 }) {
   const settings = useSettings();
-  const setUpdate = useAppStore((state) => state.setUpdate);
   useDisplayPreferences(settings);
-
-  const checkForUpdates = settings.check_for_updates;
-  useEffect(() => {
-    if (!checkForUpdates) {
-      return;
-    }
-
-    api
-      .updatesSupported()
-      .then((supported) => (supported ? check() : null))
-      .then(setUpdate, (error) => logError("Update check", error));
-  }, [checkForUpdates, setUpdate]);
+  useUpdateCheck(settings.check_for_updates);
 
   return (
     <div className="flex h-full w-full overflow-hidden">
