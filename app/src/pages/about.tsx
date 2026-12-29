@@ -20,6 +20,7 @@ import { useAppStore } from "@/stores/app-store";
 const PROJECT_LINKS: ExternalLinkTarget[] = [
   { label: "yareli.net/merframe", url: "https://yareli.net/merframe" },
   { label: "GitHub", url: "https://github.com/akshualy/Merframe" },
+  { label: "Discord", url: "https://merframe.net/discord" },
 ];
 
 const LEGAL_LINKS: ExternalLinkTarget[] = [

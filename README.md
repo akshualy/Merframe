@@ -32,6 +32,8 @@ You can download the latest release on the [releases page](https://github.com/ak
 
 Bug reports, feature requests, and contributions are welcome.
 
+Got questions or just want to chat? Join the [Merframe Discord](https://merframe.net/discord).
+
 ![Preview of the Merframe UI](.github/Preview.png)
 
 ## Contents
