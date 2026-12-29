@@ -69,6 +69,7 @@ pub(super) fn bounds_for(
         Kind::Ducatering => (420.0 * text, 460.0 * text),
         Kind::Notification => (380.0 * text, 100.0 * text),
         Kind::ArbitrationLive | Kind::Portau => (420.0 * text, 190.0 * text),
+        Kind::LarvlingWeapon => (380.0 * text, 140.0 * text),
     };
     let width = width.round();
     let height = height.min(screen.height - 2.0 * MARGIN).round();
@@ -90,7 +91,8 @@ pub(super) fn bounds_for(
             | Kind::Ducatering
             | Kind::Notification
             | Kind::ArbitrationLive
-            | Kind::Portau => (middle, (screen.height / 2.0 - height / 2.0).round()),
+            | Kind::Portau
+            | Kind::LarvlingWeapon => (middle, (screen.height / 2.0 - height / 2.0).round()),
         },
     };
     Bounds {

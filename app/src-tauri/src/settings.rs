@@ -492,6 +492,8 @@ pub struct OverlaySettings {
     #[serde(flatten)]
     pub portau: PortauOverlaySettings,
     #[serde(flatten)]
+    pub larvling: LarvlingOverlaySettings,
+    #[serde(flatten)]
     pub riven: RivenOverlaySettings,
 }
 
@@ -546,6 +548,23 @@ impl Default for PortauOverlaySettings {
         Self {
             overlay_portau: true,
             overlay_portau_placement: OverlayPlacement::TopRight,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct LarvlingOverlaySettings {
+    pub overlay_larvling: bool,
+    pub overlay_larvling_placement: OverlayPlacement,
+}
+
+impl Default for LarvlingOverlaySettings {
+    fn default() -> Self {
+        Self {
+            overlay_larvling: true,
+            overlay_larvling_placement: OverlayPlacement::TopRight,
         }
     }
 }
@@ -718,6 +737,7 @@ impl Default for OverlaySettings {
             ducatering: DucateringSettings::default(),
             arbitration: ArbitrationOverlaySettings::default(),
             portau: PortauOverlaySettings::default(),
+            larvling: LarvlingOverlaySettings::default(),
             riven: RivenOverlaySettings::default(),
         }
     }

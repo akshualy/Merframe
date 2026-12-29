@@ -20,7 +20,7 @@ Merframe displays information about:
  - Trading Analytics
  - Stats
 
-In-game overlays show relic rewards, relic recommendations, riven grades, live Arbitration stats, in-game notifications, Ducatering (selling Prime parts at the Ducat Kiosk) and the best move in Portau. They are available on Windows, X11 and XWayland (This includes Wayland and Hyprland since Proton uses XWayland). For more details, read the [Overlays Wiki page](https://github.com/akshualy/Merframe/wiki/Overlays).
+In-game overlays show relic rewards, relic recommendations, riven grades, live Arbitration stats, in-game notifications, Ducatering (selling Prime parts at the Ducat Kiosk), the best move in Portau and whether you own the weapon a Kuva Larvling or Sister Candidate offers. They are available on Windows, X11 and XWayland (This includes Wayland and Hyprland since Proton uses XWayland). For more details, read the [Overlays Wiki page](https://github.com/akshualy/Merframe/wiki/Overlays).
 
 Notifications for fissures, rewards, bounties, Arbitrations, cycle timers, trades and new conversations are available as normal desktop notifications, in-game pop-ups, and a Discord webhook. For more info, check the [Notifications Wiki page](https://github.com/akshualy/Merframe/wiki/Notifications).
 

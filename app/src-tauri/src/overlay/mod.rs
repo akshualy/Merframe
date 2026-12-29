@@ -16,6 +16,7 @@ use crate::state::{AppState, lock, read};
 mod arbitration;
 mod broken;
 mod game_screen;
+mod larvling;
 mod log;
 mod portau;
 mod preview;
@@ -50,7 +51,7 @@ pub use state::{
 };
 use window::{open, park, place, retire, reveal, window_bounds};
 
-pub const KINDS: [Kind; 8] = [
+pub const KINDS: [Kind; 9] = [
     Kind::RelicReward,
     Kind::RelicRecommendation,
     Kind::Riven,
@@ -59,6 +60,7 @@ pub const KINDS: [Kind; 8] = [
     Kind::Notification,
     Kind::ArbitrationLive,
     Kind::Portau,
+    Kind::LarvlingWeapon,
 ];
 
 const NOTIFICATION_LIFETIME: Duration = Duration::from_millis(6500);
@@ -79,6 +81,7 @@ pub enum Kind {
     Notification,
     ArbitrationLive,
     Portau,
+    LarvlingWeapon,
 }
 
 impl Kind {
@@ -92,6 +95,7 @@ impl Kind {
             Self::Notification => "overlay-notify",
             Self::ArbitrationLive => "overlay-arbitration",
             Self::Portau => "overlay-portau",
+            Self::LarvlingWeapon => "overlay-larvling",
         }
     }
 
@@ -116,6 +120,7 @@ impl Kind {
             Self::Notification => "index.html#/overlay/notify",
             Self::ArbitrationLive => "index.html#/overlay/arbitration",
             Self::Portau => "index.html#/overlay/portau",
+            Self::LarvlingWeapon => "index.html#/overlay/larvling",
         }
     }
 
@@ -129,6 +134,7 @@ impl Kind {
             Self::Notification => "Merframe notification",
             Self::ArbitrationLive => "Merframe arbitration",
             Self::Portau => "Merframe Portau",
+            Self::LarvlingWeapon => "Merframe Kuva Larvling",
         }
     }
 }
@@ -146,6 +152,7 @@ pub fn enabled(settings: &Settings, kind: Kind) -> bool {
             Kind::Notification => settings.toasts.toasts_in_game,
             Kind::ArbitrationLive => settings.overlays.arbitration.overlay_arbitration,
             Kind::Portau => settings.overlays.portau.overlay_portau,
+            Kind::LarvlingWeapon => settings.overlays.larvling.overlay_larvling,
         }
 }
 
@@ -181,6 +188,7 @@ fn placement_of(settings: &Settings, kind: Kind) -> OverlayPlacement {
         Kind::Notification => settings.toasts.toasts_in_game_position.into(),
         Kind::ArbitrationLive => settings.overlays.arbitration.overlay_arbitration_placement,
         Kind::Portau => settings.overlays.portau.overlay_portau_placement,
+        Kind::LarvlingWeapon => settings.overlays.larvling.overlay_larvling_placement,
     }
 }
 
@@ -215,7 +223,12 @@ pub(crate) fn game_closed<R: Runtime>(app: &AppHandle<R>, state: &Arc<AppState>)
     lock(&overlays.broken_screens).close_all();
 
     let preview = lock(&overlays.state).preview;
-    for kind in [Kind::RelicReward, Kind::RelicRecommendation, Kind::Riven] {
+    for kind in [
+        Kind::RelicReward,
+        Kind::RelicRecommendation,
+        Kind::Riven,
+        Kind::LarvlingWeapon,
+    ] {
         if preview != Some(kind) {
             hide(app, state, kind);
         }
@@ -686,7 +699,8 @@ mod tests {
                 "overlay-ducatering",
                 "overlay-notify",
                 "overlay-arbitration",
-                "overlay-portau"
+                "overlay-portau",
+                "overlay-larvling"
             ]
         );
         assert!(Kind::Notification.permanent());

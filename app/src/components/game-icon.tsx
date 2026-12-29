@@ -78,6 +78,13 @@ const COLOURED_GLYPHS = [
   "ducats",
   "void-traces",
   "chips",
+  "damage-impact",
+  "damage-heat",
+  "damage-cold",
+  "damage-electricity",
+  "damage-toxin",
+  "damage-magnetic",
+  "damage-radiation",
 ] as const;
 
 export type GameIconName =

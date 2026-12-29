@@ -172,7 +172,7 @@ pub(crate) fn aliased_count(unique_name: &str, counted: impl Fn(&str) -> i64) ->
 
 const ADVERSARY_TAGS: [&str; 3] = ["Kuva Lich", "Tenet", "Technocyte Coda"];
 
-pub(crate) fn is_adversary_weapon(item: &Item) -> bool {
+pub fn is_adversary_weapon(item: &Item) -> bool {
     item.tags
         .iter()
         .flatten()

@@ -7,6 +7,7 @@ const RESETS_WHILE_LOADING: f64 = 0.5;
 const RESETS_WHILE_LOADING_AFTER_REWARDS: f64 = 3.5;
 const RIVEN_LINE_AFTER_POPUP: f64 = 2.0;
 const CYCLE_ANSWER_TIMEOUT: f64 = 300.0;
+const WEAPON_AFTER_MANIFEST: f64 = 2.0;
 
 #[derive(Debug, Default)]
 pub(super) struct Screens {
@@ -16,6 +17,8 @@ pub(super) struct Screens {
     pub(super) chat_link: ChatLink,
     purchase_dialog_layers: Option<PurchaseDialogLayers>,
     pub(super) cycling: Cycling,
+    adversary_manifest: Option<f64>,
+    pub(super) weapon_offer: WeaponOffer,
     generation: u64,
 }
 
@@ -79,6 +82,22 @@ impl Screens {
 
     pub(super) fn chat_link_pending(&self, generation: u64) -> bool {
         matches!(self.chat_link, ChatLink::Open { generation: open, .. } if open == generation)
+    }
+
+    pub(super) fn adversary_manifest_loaded(&mut self, at: f64) {
+        self.adversary_manifest = Some(at);
+    }
+
+    pub(super) fn adversary_weapon_loaded(&mut self, at: f64) -> Option<u64> {
+        self.adversary_manifest
+            .take_if(|loaded| (0.0..WEAPON_AFTER_MANIFEST).contains(&(at - *loaded)))?;
+
+        let generation = self.next_generation();
+        self.weapon_offer = WeaponOffer::Open {
+            since: at,
+            generation,
+        };
+        Some(generation)
     }
 }
 
@@ -283,6 +302,38 @@ impl Cycling {
     }
 }
 
+#[derive(Debug, Default, Clone, Copy)]
+pub(super) enum WeaponOffer {
+    #[default]
+    Closed,
+    Open {
+        since: f64,
+        generation: u64,
+    },
+}
+
+impl WeaponOffer {
+    pub(super) fn mission_ended(&mut self, at: f64) -> bool {
+        match *self {
+            Self::Open { since, .. } if at > since => {
+                *self = Self::Closed;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    pub(super) fn expired(&mut self, offer: u64) -> bool {
+        match *self {
+            Self::Open { generation, .. } if generation == offer => {
+                *self = Self::Closed;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -447,6 +498,46 @@ mod tests {
         assert!(cycling.is_open());
         assert!(cycling.scene_torn_down(51790.0));
         assert!(!cycling.scene_torn_down(51791.0));
+    }
+
+    #[test]
+    fn weapon_offer_needs_a_recent_manifest() {
+        let mut screens = Screens::default();
+        assert_eq!(screens.adversary_weapon_loaded(6112.071), None);
+
+        screens.adversary_manifest_loaded(6112.008);
+        assert!(matches!(screens.weapon_offer, WeaponOffer::Closed));
+        assert!(screens.adversary_weapon_loaded(6112.071).is_some());
+        assert_eq!(screens.adversary_weapon_loaded(6112.084), None);
+
+        screens.adversary_manifest_loaded(6419.61);
+        assert_eq!(screens.adversary_weapon_loaded(6419.6), None);
+        assert_eq!(screens.adversary_weapon_loaded(6480.0), None);
+    }
+
+    #[test]
+    fn weapon_offer_ends_with_the_mission() {
+        let mut screens = Screens::default();
+        screens.adversary_manifest_loaded(6112.008);
+        let offer = screens.adversary_weapon_loaded(6112.071).unwrap();
+
+        assert!(!screens.weapon_offer.mission_ended(6112.0));
+        assert!(screens.weapon_offer.mission_ended(6117.298));
+        assert!(!screens.weapon_offer.mission_ended(6117.679));
+        assert!(!screens.weapon_offer.expired(offer));
+    }
+
+    #[test]
+    fn old_timer_keeps_a_newer_weapon_offer() {
+        let mut screens = Screens::default();
+        screens.adversary_manifest_loaded(6112.008);
+        let first = screens.adversary_weapon_loaded(6112.071).unwrap();
+        screens.adversary_manifest_loaded(6130.0);
+        let second = screens.adversary_weapon_loaded(6130.049).unwrap();
+
+        assert!(!screens.weapon_offer.expired(first));
+        assert!(screens.weapon_offer.expired(second));
+        assert!(!screens.weapon_offer.expired(second));
     }
 
     #[test]

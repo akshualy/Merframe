@@ -13,6 +13,7 @@ use wf_scan::{
 use wf_worldstate::RelicTier;
 
 use super::broken::{check_screen_script, overlay};
+use super::larvling::{end_weapon_offer, on_store_weapon};
 use super::relic::scan_recommendation;
 use super::riven::{
     arm_station_answer, on_dialog_answer, riven_item_type, show_linked_riven,
@@ -94,10 +95,14 @@ pub fn on_log_event<R: Runtime>(
         LogEvent::WindowFocus { focused } => window_focus(app, state, *focused),
         LogEvent::DialogAnswered { accepted: true } => on_dialog_answer(app, state, at),
         LogEvent::DialogAnswered { accepted: false } => lock(screens).cycling.reject_answer(),
+        LogEvent::AdversaryManifestLoaded => lock(screens).adversary_manifest_loaded(at),
+        LogEvent::StoreWeaponLoaded { item_type } => on_store_weapon(app, state, item_type, at),
+        LogEvent::MissionLocationUnlocked => end_weapon_offer(app, state, at),
         LogEvent::SceneTornDown => {
             close_if(app, state, GameScreenId::RivenStation, |s| {
                 s.cycling.scene_torn_down(at)
             });
+            end_weapon_offer(app, state, at);
         }
         LogEvent::InventorySynced | LogEvent::InventoryCommitted => runtime::capture(app, state),
         LogEvent::DucatSale => ducat_sale(state),

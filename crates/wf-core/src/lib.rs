@@ -36,7 +36,7 @@ pub use arbitration_runs::{
     ArbitrationRun, ArbitrationRunReward, ArbitrationRunSource, ArbitrationRunStatus,
     MissionEndReward, svg_report, text_report,
 };
-pub use catalog::{Catalog, VaultStatus};
+pub use catalog::{Catalog, VaultStatus, is_adversary_weapon};
 pub use circuit::{CircuitReward, CircuitRotation};
 pub use comparables::{ComparableAttribute, ComparableListing, ComparedStat, RivenComparables};
 pub use delta::ItemDelta;
@@ -55,7 +55,7 @@ pub use events::{
     WorldBountyAlert, WorldBountyBoard, WorldBountyReward, WorldBountyRotation, WorldRewardAlert,
     WorldRewardAlertChoices, WorldRewardAlertGroup, WorldRewardAlertWeapons, tier_name,
 };
-pub use facade::{Core, RelicPlannerTab, StatsTab};
+pub use facade::{Core, LarvlingWeapon, RelicPlannerTab, StatsTab};
 pub use favourites::Favourites;
 pub use foundry::{
     CraftDetails, CraftNode, CraftRecipeTree, CraftSummary, FoundryComponent, FoundryIncarnon,

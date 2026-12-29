@@ -65,6 +65,10 @@ pub enum Event {
         count: u32,
     },
     RivenRerollScreenLoaded,
+    AdversaryManifestLoaded,
+    StoreWeaponLoaded {
+        item_type: String,
+    },
     SceneTornDown,
     ConsoleOpened,
     InputMappingReset,
@@ -166,6 +170,8 @@ impl Event {
             Self::RivenDialog { .. } => "RivenDialog",
             Self::PurchaseDialogHudVisibility { .. } => "PurchaseDialogHudVisibility",
             Self::RivenRerollScreenLoaded => "RivenRerollScreenLoaded",
+            Self::AdversaryManifestLoaded => "AdversaryManifestLoaded",
+            Self::StoreWeaponLoaded { .. } => "StoreWeaponLoaded",
             Self::SceneTornDown => "SceneTornDown",
             Self::ConsoleOpened => "ConsoleOpened",
             Self::InputMappingReset => "InputMappingReset",
@@ -281,6 +287,27 @@ fn confirm_dialog(call: &str) -> Option<Event> {
         _ => return None,
     };
     Some(Event::ConfirmDialog { buttons })
+}
+
+const ADVERSARY_MANIFESTS: [&str; 2] = [
+    "/Lotus/Types/Game/Nemesis/KuvaLich/KuvaLichManifest",
+    "/Lotus/Types/Enemies/Corpus/Lawyers/LawyerManifest",
+];
+
+fn resource_load(load: &str) -> Option<Event> {
+    let (_, load) = load.split_once(" (")?;
+    let (path, _) = load.split_once(") Found ")?;
+    if ADVERSARY_MANIFESTS
+        .iter()
+        .any(|manifest| path.starts_with(manifest))
+    {
+        return Some(Event::AdversaryManifestLoaded);
+    }
+
+    let weapon = path.strip_prefix("/Lotus/StoreItems/Weapons/")?;
+    Some(Event::StoreWeaponLoaded {
+        item_type: format!("/Lotus/Weapons/{weapon}"),
+    })
 }
 
 fn interface_state(message: &str) -> Option<Event> {
@@ -414,6 +441,9 @@ pub fn classify(line: &LogLine) -> Option<Event> {
     }
     if let Some(call) = message.strip_prefix("Dialog.lua: Dialog::") {
         return dialog(call);
+    }
+    if let Some(load) = message.strip_prefix("ResourceLoader ") {
+        return resource_load(load);
     }
     if message.ends_with("OmegaRerollSelection.lua: Diorama setup") {
         return Some(Event::RivenRerollScreenLoaded);
@@ -892,6 +922,59 @@ mod tests {
             classify(&line("OmegaRerollSelection.lua: Diorama setup")),
             Some(Event::RivenRerollScreenLoaded)
         );
+    }
+
+    #[test]
+    fn adversary_manifest_loaded() {
+        for message in [
+            "ResourceLoader 0x1B215284A60 (/Lotus/Types/Game/Nemesis/KuvaLich/KuvaLichManifestVersionSeven) Found 179 items to load (0ms) [Heap: 1,176,359,776/1,451,491,328 Footprint: 6,421,786,624 Handles: 1,323]",
+            "ResourceLoader 0x1B215284A60 (/Lotus/Types/Game/Nemesis/KuvaLich/KuvaLichManifestVersionEight) Found 185 items to load (0ms)",
+            "ResourceLoader 0xACE19E20 (/Lotus/Types/Enemies/Corpus/Lawyers/LawyerManifestVersionFive) Found 179 items to load",
+            "ResourceLoader 0xACE19E20 (/Lotus/Types/Enemies/Corpus/Lawyers/LawyerManifestVersionSix) Found 179 items to load",
+        ] {
+            assert_eq!(
+                classify(&line(message)),
+                Some(Event::AdversaryManifestLoaded),
+                "{message}"
+            );
+        }
+    }
+
+    #[test]
+    fn store_weapon_loaded() {
+        for (store_item, item_type) in [
+            (
+                "/Lotus/StoreItems/Weapons/Grineer/KuvaLich/LongGuns/Quartakk/KuvaQuartakk",
+                "/Lotus/Weapons/Grineer/KuvaLich/LongGuns/Quartakk/KuvaQuartakk",
+            ),
+            (
+                "/Lotus/StoreItems/Weapons/Grineer/HeavyWeapons/GrnHeavyGrenadeLauncher",
+                "/Lotus/Weapons/Grineer/HeavyWeapons/GrnHeavyGrenadeLauncher",
+            ),
+        ] {
+            assert_eq!(
+                classify(&line(&format!(
+                    "ResourceLoader 0x1B2904CE150 ({store_item}) Found 2 items to load (0ms) [Heap: 1,176,341,024/1,451,491,328 Footprint: 6,421,786,624 Handles: 1,322]"
+                ))),
+                Some(Event::StoreWeaponLoaded {
+                    item_type: item_type.to_owned()
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn other_resource_lines_are_not_events() {
+        for message in [
+            "Resloader 0x1B2904CE150 (/Lotus/StoreItems/Weapons/Grineer/KuvaLich/LongGuns/Quartakk/KuvaQuartakk) starting",
+            "Resource load completed 0x1B2904CE150 (/Lotus/StoreItems/Weapons/Grineer/KuvaLich/LongGuns/Quartakk/KuvaQuartakk) in one pass and 0.0s (I/O ~= 0.4%, inherited 0 of 2)",
+            "Resource load completed 0x1B215284A60 (/Lotus/Types/Game/Nemesis/KuvaLich/KuvaLichManifestVersionSeven) in one pass and 0.0s (I/O ~= 0.0%, inherited 161 of 179)",
+            "Spot-loading /Lotus/Scripts/Nemesis/SetupNemesis.lua (root-type: /Lotus/Types/Game/Nemesis/KuvaLich/KuvaLichManifestVersionSeven)",
+            "ResourceLoader 0x1B21555E1C0 (/Lotus/Interface/Icons/StoreIcons/Currency/Kuva.png) Found 1 items to load (0ms) [Heap: 1,176,393,072/1,451,491,328 Footprint: 6,421,786,624 Handles: 1,322]",
+            "ResourceLoader 0x1B1446EE2A0 spot-loaded in 614us",
+        ] {
+            assert_eq!(classify(&line(message)), None, "{message}");
+        }
     }
 
     #[test]

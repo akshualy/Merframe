@@ -19,6 +19,7 @@ const IDLE: OverlayState = {
   ducatering: null,
   arbitration: null,
   portau: null,
+  larvling: null,
   notification: null,
   preview: null,
   broken: [],

@@ -6,6 +6,7 @@ import { OverlayMonitorSelect } from "@/components/overlay-monitor";
 import {
   ArbitrationLiveSlot,
   DucateringSlot,
+  LarvlingSlot,
   PortauSlot,
   RecommendationSlot,
   RewardSlot,
@@ -51,7 +52,8 @@ type PlacementSetting =
   | "overlay_riven_placement"
   | "overlay_ducatering_placement"
   | "overlay_arbitration_placement"
-  | "overlay_portau_placement";
+  | "overlay_portau_placement"
+  | "overlay_larvling_placement";
 
 const REFINEMENTS: { value: RecommendationRefinement; label: string }[] = [
   { value: "radiant", label: "Always Radiant" },
@@ -150,6 +152,7 @@ export function OverlaysPage() {
   const ducatering = master && settings.overlay_ducatering;
   const arbitration = master && settings.overlay_arbitration;
   const portau = master && settings.overlay_portau;
+  const larvling = master && settings.overlay_larvling;
 
   const actions = (
     kind: OverlayKind,
@@ -486,6 +489,32 @@ export function OverlaysPage() {
       >
         <Focused trigger={portau ? overlays.portau : null}>
           <PortauSlot trigger={portau ? overlays.portau : null} />
+        </Focused>
+      </Section>
+
+      <Section
+        title="Kuva Larvlings and Sister Candidates"
+        controls={
+          <CardControls
+            name="larvling"
+            enabled={settings.overlay_larvling}
+            disabled={!master}
+            onEnabled={(enabled) => saveSettings({ overlay_larvling: enabled })}
+          />
+        }
+        action={actions(
+          "larvling_weapon",
+          "overlay_larvling_placement",
+          larvling,
+        )}
+        description={
+          larvling
+            ? "Shown when a downed Kuva Larvling or Sister Candidate displays its weapon."
+            : OFF
+        }
+      >
+        <Focused trigger={larvling ? overlays.larvling : null}>
+          <LarvlingSlot trigger={larvling ? overlays.larvling : null} />
         </Focused>
       </Section>
     </Page>

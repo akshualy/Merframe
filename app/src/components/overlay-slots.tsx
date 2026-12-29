@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { ArbitrationLiveOverlay } from "@/components/arbitration-live-overlay";
 import { DucateringOverlay } from "@/components/ducatering-overlay";
+import { LarvlingOverlay } from "@/components/larvling-overlay";
 import { EmptyNote } from "@/components/page";
 import { PortauOverlay } from "@/components/portau-overlay";
 import {
@@ -15,6 +16,7 @@ import { DEFAULT_SQUAD_SIZE } from "@/stores/preferences-store";
 import type {
   ArbitrationRun,
   DucateringProgress,
+  LarvlingWeapon,
   PortauTrigger,
   RecommendationRefinement,
   RecommendationTrigger,
@@ -165,6 +167,13 @@ export function ArbitrationLiveSlot({
     );
   }
   return <ArbitrationLiveOverlay run={trigger} />;
+}
+
+export function LarvlingSlot({ trigger }: { trigger: LarvlingWeapon | null }) {
+  if (!trigger) {
+    return <EmptyNote>No Kuva Larvling or Sister Candidate is down.</EmptyNote>;
+  }
+  return <LarvlingOverlay larvling={trigger} />;
 }
 
 export function DucateringSlot({

@@ -45,7 +45,7 @@ pub struct FoundryProgenitorBonus {
 }
 
 impl FoundryProgenitorBonus {
-    fn of_buff(buff: &ProgenitorBuff) -> Option<Self> {
+    pub(crate) fn of_buff(buff: &ProgenitorBuff) -> Option<Self> {
         let span = HIGHEST_PERCENT - LOWEST_PERCENT;
         let percent = LOWEST_PERCENT + span * f64::from(buff.value) / f64::from(MAX_ROLL);
         Some(Self {

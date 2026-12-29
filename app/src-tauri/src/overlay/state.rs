@@ -1,5 +1,7 @@
 use serde::Serialize;
-use wf_core::{ArbitrationRun, DucateringProgress, PortauResult, RewardScreen, RivenRow};
+use wf_core::{
+    ArbitrationRun, DucateringProgress, LarvlingWeapon, PortauResult, RewardScreen, RivenRow,
+};
 use wf_portau::{PortauAdvice, PortauSuit};
 
 use super::{Kind, OverlayMonitor, window_shows};
@@ -103,6 +105,7 @@ pub struct OverlayState {
     pub notification: Option<NotificationTrigger>,
     pub arbitration: Option<Box<ArbitrationRun>>,
     pub portau: Option<PortauTrigger>,
+    pub larvling: Option<LarvlingWeapon>,
     pub preview: Option<Kind>,
     pub broken: Vec<Kind>,
     pub monitors: Vec<OverlayMonitor>,
@@ -128,6 +131,7 @@ impl Default for OverlayState {
             notification: None,
             arbitration: None,
             portau: None,
+            larvling: None,
             preview: None,
             broken: Vec::new(),
             monitors: Vec::new(),
@@ -155,6 +159,7 @@ impl OverlayState {
             Kind::Notification => self.notification.is_some(),
             Kind::ArbitrationLive => self.arbitration.is_some(),
             Kind::Portau => self.portau.is_some(),
+            Kind::LarvlingWeapon => self.larvling.is_some(),
         }
     }
 
@@ -176,6 +181,7 @@ impl OverlayState {
             Kind::Notification => self.notification = None,
             Kind::ArbitrationLive => self.arbitration = None,
             Kind::Portau => self.portau = None,
+            Kind::LarvlingWeapon => self.larvling = None,
         }
     }
 }

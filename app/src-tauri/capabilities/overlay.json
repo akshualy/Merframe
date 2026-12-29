@@ -10,7 +10,8 @@
     "overlay-ducatering",
     "overlay-notify",
     "overlay-arbitration",
-    "overlay-portau"
+    "overlay-portau",
+    "overlay-larvling"
   ],
   "permissions": ["core:default"]
 }
