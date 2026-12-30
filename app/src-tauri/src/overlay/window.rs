@@ -6,6 +6,8 @@ use tauri::{
 };
 use tracing::{debug, warn};
 
+#[cfg(target_os = "linux")]
+use super::KINDS;
 use super::game_screen::ScaledBounds;
 use super::{Kind, placement_of};
 use crate::settings::{OverlayPlacement, Settings, TextSize};
@@ -157,8 +159,52 @@ pub(super) fn reveal<R: Runtime>(app: &AppHandle<R>, kind: Kind) {
     }
 }
 
+/// Web process sharing only works on Linux. Windows does it's own stuff.
+#[cfg(target_os = "linux")]
 pub(super) fn open<R: Runtime>(app: &AppHandle<R>, kind: Kind, target: ScaledBounds) {
-    let built = WebviewWindowBuilder::new(
+    let owned = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        for other in KINDS {
+            build_related(&owned, other, kind, target);
+        }
+
+        if owned.get_webview_window(kind.label()).is_none() {
+            build(builder(&owned, kind), kind, target);
+        }
+    });
+    if let Err(error) = queued {
+        warn!(label = kind.label(), %error, "Overlay window build failed");
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn build_related<R: Runtime>(app: &AppHandle<R>, opened: Kind, kind: Kind, target: ScaledBounds) {
+    let Some(window) = app.get_webview_window(opened.label()) else {
+        return;
+    };
+
+    let owned = app.clone();
+    let queued = window.with_webview(move |webview| {
+        if owned.get_webview_window(kind.label()).is_none() {
+            let related = builder(&owned, kind).with_related_view(webview.inner());
+            build(related, kind, target);
+        }
+    });
+    if let Err(error) = queued {
+        warn!(label = opened.label(), %error, "Overlay window not reachable");
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(super) fn open<R: Runtime>(app: &AppHandle<R>, kind: Kind, target: ScaledBounds) {
+    build(builder(app, kind), kind, target);
+}
+
+fn builder<R: Runtime>(
+    app: &AppHandle<R>,
+    kind: Kind,
+) -> WebviewWindowBuilder<'_, R, AppHandle<R>> {
+    WebviewWindowBuilder::new(
         app,
         kind.label(),
         WebviewUrl::App(PathBuf::from(kind.route())),
@@ -172,8 +218,14 @@ pub(super) fn open<R: Runtime>(app: &AppHandle<R>, kind: Kind, target: ScaledBou
     .resizable(cfg!(target_os = "linux"))
     .shadow(false)
     .visible(false)
-    .build();
-    match built {
+}
+
+fn build<R: Runtime>(
+    builder: WebviewWindowBuilder<'_, R, AppHandle<R>>,
+    kind: Kind,
+    target: ScaledBounds,
+) {
+    match builder.build() {
         Ok(window) => {
             place(&window, target);
 

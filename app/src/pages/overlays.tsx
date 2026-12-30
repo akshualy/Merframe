@@ -483,7 +483,7 @@ export function OverlaysPage() {
         action={actions("portau", "overlay_portau_placement", portau)}
         description={
           portau
-            ? "Shown during a Portau match against the House: the best move on your turn and your chance to win. Never shown in matches against other players."
+            ? "Shown during a Portau match when playing against the House, displaying the highest winning move."
             : OFF
         }
       >
